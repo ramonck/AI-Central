@@ -24,6 +24,8 @@ Web page > server (queue, schedule, orchestrator) > your computer: Claude Code, 
 
 The page shows, live, what each AI says to the others, the step each task is in, why a task is waiting, and the cost and tokens of each AI. The image uses invented data. To see it on your machine without any account: `python3 server/demo.py`.
 
+**Money appears only for pay-per-use AIs**, such as OpenRouter and other API keys. Monthly plans, such as Claude and ChatGPT, show tokens and, when Claude Code reports it, the share of the quota used. They never count as spending. Providers charge in dollars; the page in Portuguese shows reais, converted with the daily selling rate of the Central Bank of Brazil (PTAX), without card taxes.
+
 When a provider does not report the cost, fill in its prices when adding the AI and the page shows an estimate, marked with ≈, that also counts towards the cap. Without prices it says "cost not reported".
 
 ## Projects

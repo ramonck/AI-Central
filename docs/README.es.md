@@ -24,6 +24,8 @@ Página web > servidor (cola, agenda, orquestador) > tu computadora: Claude Code
 
 La página muestra, en vivo, qué dice cada IA a las demás, en qué etapa está cada tarea, por qué una tarea espera, y el costo y los tokens de cada IA. La imagen usa datos inventados. Para verlo en tu máquina, sin ninguna cuenta: `python3 server/demo.py`.
 
+**Solo aparece dinero para las IA de pago por uso**, como OpenRouter y otras claves de API. Los planes mensuales, como Claude y ChatGPT, muestran los tokens y, cuando Claude Code lo informa, qué parte de la cuota se usó. Nunca cuentan como gasto. Los proveedores cobran en dólares; la página en portugués muestra reales, convertidos con la cotización diaria de venta del Banco Central de Brasil (PTAX), sin impuestos de la tarjeta.
+
 Cuando un proveedor no informa el costo, completa los precios al añadir la IA y la página muestra una estimación, marcada con ≈, que también cuenta para el límite. Sin precios aparece "costo no informado".
 
 ## Proyectos

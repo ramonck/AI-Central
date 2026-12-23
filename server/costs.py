@@ -1,4 +1,5 @@
-"""Pay-per-use spending, its monthly cap and what each AI used."""
+"""Pay-per-use spending and its monthly cap, in dollars. Monthly plans count only tokens and quota, never money."""
+import time
 from datetime import datetime
 
 from core import TZ, one, setting, sql
@@ -41,9 +42,22 @@ def record_usage(ai, tokens, cost):
         datetime.now(TZ).strftime("%Y-%m-%d"), ai, tokens, cost or 0, int(cost is None))
 
 
+def record_quota(via, quota):
+    """Share of each limit of a monthly plan already used, when the program says it. quota: {span: [share from 0 to 1, when it resets]}."""
+    ai = one("SELECT name FROM ais WHERE via=?", via)
+    for span, value in list(quota.items())[:10] if ai and isinstance(quota, dict) else ():
+        if isinstance(value, list) and len(value) == 2 and all(type(v) in (int, float) for v in value) and 0 <= value[0] <= 10:
+            sql("INSERT OR REPLACE INTO quotas VALUES(?,?,?,?)", ai["name"], str(span)[:40], min(value[0], 1), value[1])
+
+
 def costs():
-    today = datetime.now(TZ).strftime("%Y-%m-%d")
-    total = "COALESCE(SUM(cost),0) cost, COALESCE(SUM(tokens),0) tokens, COALESCE(SUM(calls),0) calls, COALESCE(SUM(unpriced),0) unpriced"
-    return {"today": dict(one(f"SELECT {total} FROM usage WHERE day=?", today)),
-            "month": dict(one(f"SELECT {total} FROM usage WHERE day LIKE ?", today[:7] + "%")),
-            "ais": [dict(r) for r in sql(f"SELECT ai, {total} FROM usage WHERE day LIKE ? GROUP BY ai ORDER BY 2 DESC, 3 DESC", today[:7] + "%")]}
+    """This month per AI, split into pay per use (money) and included (tokens and quota). Free API AIs count as included."""
+    today, now = datetime.now(TZ).strftime("%Y-%m-%d"), time.time()
+    plans = {a["name"] for a in sql("SELECT name FROM ais WHERE NOT paid")}
+    rows = [dict(r) for r in sql("SELECT ai, SUM(cost) cost, SUM(tokens) tokens, SUM(calls) calls, SUM(unpriced) unpriced, "
+                                 "SUM(cost*(day=?)) cost_today, SUM(tokens*(day=?)) tokens_today, SUM(calls*(day=?)) calls_today "
+                                 "FROM usage WHERE day LIKE ? GROUP BY ai", today, today, today, today[:7] + "%")]
+    paid = [r for r in rows if r["cost"] or r["unpriced"] or r["ai"] not in plans]
+    included = [dict(r, quota=[dict(q) for q in sql("SELECT span, used, resets FROM quotas WHERE ai=? AND resets>? ORDER BY resets", r["ai"], now)])
+                for r in rows if r not in paid]
+    return {"paid": sorted(paid, key=lambda r: (-r["cost"], -r["tokens"])), "included": sorted(included, key=lambda r: -r["tokens"])}

@@ -11,9 +11,11 @@ from pathlib import Path
 
 import api
 import core
+import costs
 import github
 import people
 import projects
+import rates
 import spec
 from orchestrator import reassess
 from routes import WebHandler
@@ -88,6 +90,9 @@ def main():
     for name in ("Claude", "ChatGPT"):
         enable_ai(name, name == "Claude")
     core.sql("INSERT INTO settings VALUES('demo','1')")
+    rates.latest = {"brl": 5.6635, "date": "22/12/2026"}
+    costs.record_usage("Claude", 84_200, 0)
+    costs.record_quota("claude", {"five_hour": [0.42, time.time() + 9000]})
     people.start()
     people.rows("UPDATE people SET name='Ana', key='ana', password=?", f"00:{core.hash_password('demo', '00')}")
     core.sql("INSERT INTO providers(name,url,key) VALUES('demo','http://127.0.0.1:1/','')")
