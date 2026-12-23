@@ -26,6 +26,15 @@ The page shows, live, what each AI says to the others, the step each task is in,
 
 When a provider does not report the cost, fill in its prices when adding the AI and the page shows an estimate, marked with ≈, that also counts towards the cap. Without prices it says "cost not reported".
 
+## Projects
+
+Each project is a folder on the page with its own repository, context, spec and history.
+
+- **Repository:** a folder connected from your computer, or just an address. With only the address, the AIs do not open the files.
+- **Spec first:** before the first change to files, an AI writes the project's spec, records its assumptions and goes on by itself. It asks you only when the context and the history are not enough. You can read and change the spec at any time.
+- **History:** requests, answers, questions and every version of the spec stay until you delete the project. Each new request takes along only the parts that matter, chosen without using tokens.
+- **Chat without history:** for quick things outside a project. "New chat" erases it, and so do 24 hours. For something simple, your usual AI is faster.
+
 ## How the AI is chosen
 
 Fixed rules decide, so choosing costs no tokens.
@@ -143,7 +152,7 @@ The server cannot change these permissions.
 - In projects over 100 KB, a cheaper AI, when there is one, reads only the project map and names the files. The main AI starts from them.
 - Thinking is limited by level: low, medium or high effort.
 - Dependencies, builds, logs, lock files and minified files are never read.
-- Follow-ups carry only the last request and a shortened answer.
+- A request takes along at most 3,000 characters of the project's history. A follow-up carries the last request and a shortened answer.
 - Keep a short `AGENTS.md` in each project.
 - Turn off paid extra usage in your Claude and ChatGPT accounts. Otherwise they may charge instead of reporting that the limit was reached.
 
@@ -154,7 +163,10 @@ The server cannot change these permissions.
 - Common secret formats are removed from results and excerpts. This filter cannot catch everything, so keep secrets out of projects.
 - Whoever controls the server can read tasks and create new ones, within the limits of each `config.json`.
 - Lost a token? Create it again with the same name, or run `sudo skynet revoke NAME`.
-- Tasks are deleted after 30 days.
+- **Encryption:** requests, answers, specs, context and history are encrypted in the database (AES-256-GCM). The key is in `/etc/skynet/history.key`, outside the data folder. **Keep a copy of it in a password manager: without it, nobody can recover the history.**
+- **What encryption covers:** someone who gets only the database, or a backup of it, cannot read the texts. It does not protect against someone who controls the running server or knows the page password, and the AIs you use receive the text they work on. Project names, dates, costs and API keys are not encrypted.
+- **Updating from an older version:** existing texts are encrypted at the first start. Backups made before that stay readable, so delete them. To go back, `sudo skynet decrypt FILE` saves a readable copy of the database.
+- Tasks leave the list after 30 days. The history of a project stays until you delete the project.
 
 ## Status
 
