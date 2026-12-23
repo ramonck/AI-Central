@@ -9,6 +9,7 @@ server/
 - `quality.py`: after an answer: check (`judge`), correction (`again`), `question`: history first, then the owner
 - `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests; `advance` turns a finished spec draft into the request it was for. `history.py`: permanent record, `recall`
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
+- `github.py`: access per person, repositories, and the server acting as a computer: reads a repository, delivers edits as a pull request
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
 - Channels that post by themselves: `channels.py`: create, change, state. `posts.py`: each post, plan > write > make > publish. `script.py`: prompts and rules of the scripts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: YouTube, Instagram, TikTok. `media.py`: public port of the files being posted. `fetch.py`: HTTP call to a service
 - `people.py`: accounts, invitations, tokens (`people.db`). `signin.py`: login, sessions

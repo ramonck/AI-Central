@@ -14,6 +14,7 @@ import threading
 import time
 from http.server import ThreadingHTTPServer
 
+import github
 import people
 import posts
 from api import work_api
@@ -41,7 +42,7 @@ def engine():
     return work_api()
 
 
-LOOPS = (engine, posts.engine)  # each runs in its own thread for each person, who is already set; so nobody waits for another's work, nor a task for a video
+LOOPS = (engine, github.work, posts.engine)  # each runs in its own thread for each person, who is already set; so nobody waits for another's work, nor a task for files or a video
 
 
 def run(loop, who):

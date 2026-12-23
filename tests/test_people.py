@@ -11,16 +11,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from common import PROJECTS, ROOT, Base
+from common import ROOT
 import central
 import core
-import history
+import github
 import networks
 import people
 import projects
-import routes
 import schedules
-import signin
 import spec
 import tasks
 import workers
@@ -126,12 +124,21 @@ class Accounts(People):
 class Apart(People):
     """Ana has one of everything. Bruno then tries every address, with her ids and names."""
 
+    def setUp(self):
+        super().setUp()
+        found = lambda address: {"name": github.name_of(address), "private": True, "push": True}
+        for name, value in (("API", "http://127.0.0.1:1"), ("look", found)):
+            p = mock.patch.object(github, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
     def fill(self, who, mark):
         with core.acting(who):
             workers.next_task(f"{mark} pc", [{"name": f"{mark} site", "edit": True, "share": True}], ["claude"])
             core.sql("INSERT INTO providers VALUES('openrouter','http://127.0.0.1:1/',?)", mark + "-KEY")
             core.sql("INSERT INTO ais(name,via,model,kinds,priority,enabled,level,provider,paid) VALUES(?,'api','m','text',1,1,'medium','openrouter',1)", mark + " AI")
-            p = projects.create(mark + " project", "https://example.com/" + mark, mark)
+            p = projects.create(mark + " project", "https://github.com/owner/" + mark, mark)
+            core.sql("INSERT INTO github(login,token) VALUES(?,?)", mark, mark + "-KEY")
             spec.accept(p, mark + " spec")
             t, _ = tasks.create_task(mark + " chat")
             t, _ = tasks.create_task(mark + " task", mark + " project")
@@ -166,9 +173,11 @@ class Apart(People):
             "/api/ai/enable": [{"name": mark + " AI", "enabled": False}, {"name": "Claude", "enabled": False}],
             "/api/ai/model": [{"name": "Claude", "model": "opus"}],
             "/api/ai/remove": [{"name": mark + " AI"}],
-            "/api/project": [{"name": "y", "repo": mark + " site"}],
-            "/api/project/save": [{"id": p, "repo": "https://example.com/z", "context": "z"}],
+            "/api/project": [{"name": "y", "repo": "https://github.com/z/y"}],
+            "/api/project/save": [{"id": p, "repo": "https://github.com/z/z", "context": "z"}],
             "/api/project/delete": [{"id": p}],
+            "/api/github": [{"token": "github_pat_" + "x" * 30}],
+            "/api/github/forget": [{}],
             "/api/spec": [{"id": p, "text": "z"}, {"id": p, "text": "z", "task": t}],
             "/api/spec/answer": [{"id": p, "task": t, "text": "z"}],
             "/api/spec/discard": [{"id": p}],
@@ -198,7 +207,7 @@ class Apart(People):
     def gets(self, a):
         n = {"talk": "task", "task": "task", "project": "project", "post": "episode"}
         ids = lambda kind: {a[n[kind]]} if kind in n else set(range(1, 40))
-        return ["/api/state", "/api/providers", "/api/hello"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post") for i in ids(k) | set(range(1, 9))]
+        return ["/api/state", "/api/providers", "/api/hello", "/api/github"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post") for i in ids(k) | set(range(1, 9))]
 
     def attack(self, cookie, a, mark):
         before, account = self.everything(a["who"]), tuple(people.find(a["who"]))
@@ -264,7 +273,7 @@ class Apart(People):
         connector = self.ask(bruno, "/api/computer", {"name": "muse", "type": "connector"})[1]["token"]
         work = lambda path, body: json.loads(self.call(self.web, "POST", path, body, Authorization="Bearer " + token)[1])
         # the same computer name and the same folder name still give him nothing
-        self.assertIsNone(work("/worker/next", {"projects": [{"name": MARK + " site", "edit": True, "share": True}], "vias": ["claude", "codex"]})["task"])
+        self.assertIsNone(work("/worker/next", {"projects": [{"name": MARK + " site", "edit": True, "share": True, "repo": "owner/" + MARK}], "vias": ["claude", "codex"]})["task"])
         before = self.everything(1)
         for i in range(1, t + 1):
             self.assertTrue(work("/worker/beat", {"id": i, "action": "x"})["cancel"])
