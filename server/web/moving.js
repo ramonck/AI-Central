@@ -59,8 +59,8 @@ $('allChats').onchange = () => {
   drawPick();
 };
 $('exportFile').onchange = async () => {
-  const file = $('exportFile').files[0];
-  if (!file) return;
+  const files = [...$('exportFile').files]; // a big export may come in several parts
+  if (!files.length) return;
   chats = [];
   picked = new Set();
   drawnPick = '';
@@ -69,16 +69,18 @@ $('exportFile').onchange = async () => {
   $('readState').textContent = t('mv_reading');
   drawPick();
   try {
-    const isZip = new TextDecoder().decode(await file.slice(0, 2).arrayBuffer()) === 'PK',
-      texts = isZip ? await readZip(file, /(^|\/)conversations(-\d+)?\.json$/) : [{ text: await file.text() }];
-    for (const { text } of texts) {
-      let json;
-      try {
-        json = JSON.parse(text);
-      } catch {
-        throw Object.assign(new Error('bad_zip'), { code: 'bad_zip' });
+    for (const file of files) {
+      const isZip = new TextDecoder().decode(await file.slice(0, 2).arrayBuffer()) === 'PK',
+        texts = isZip ? await readZip(file, /(^|\/)conversations(-\d+)?\.json$/) : [{ text: await file.text() }];
+      for (const { text } of texts) {
+        let json;
+        try {
+          json = JSON.parse(text);
+        } catch {
+          throw Object.assign(new Error('bad_zip'), { code: 'bad_zip' });
+        }
+        chats = chats.concat(readChats(json));
       }
-      chats = chats.concat(readChats(json));
     }
     if (!chats.length) throw Object.assign(new Error('no_chats'), { code: 'no_chats' });
     chats.sort((a, b) => b.at - a.at);
