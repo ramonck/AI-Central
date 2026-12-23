@@ -10,3 +10,4 @@
 .evals li>small{font-size:13px;text-align:right}.evals .yes>b{color:var(--green)}.evals .no>b{color:var(--red)}.evals .none>b{color:var(--orange)}
 .state.doubt,.state.question{color:var(--orange)}.link{display:inline-flex;align-items:center;min-height:44px}
 @media(max-width:520px){.creation .steps li{font-size:11px}.creation iframe{height:340px}.evals li{grid-template-columns:22px minmax(0,1fr)}.evals li>small{grid-column:2;text-align:left}}
+.film { width: min(100%, 320px); aspect-ratio: 9/16; border-radius: 12px; background: #000; display: block }

@@ -9,7 +9,7 @@ server/
 - `quality.py`: after an answer: check (`judge`), correction (`again`), `question`: history first, then the owner
 - `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests. `history.py`: permanent record, `recall`
 - `optimize.py`: measures (free) and optimizes each repository first. `parallel.py`: divides a request among AIs
-- Creations (rules in `docs/creation.md`): `creation.py`: flow. `stages.py`: prompts. `created.py`: evals, reads. `pages.py`: runs a page with its tests
+- Creations (rules in `docs/creation.md`): `creation.py`: flow. `stages.py`: prompts. `created.py`: evals, reads. `pages.py`: runs a page with its tests. `film.py`: a video
 - Attached files: `attachments.py`: upload, what an AI gets (`text_for`, `pictures_for`), erasing. `extract.py`: text of Office files. `pdf.py`, `pdf_text.py`, `glyphs.py`: PDF. `boxes.py`: encrypted files read in pieces. `uploads.py`: HTTP. `vision.py`: which AIs see
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
 - `github.py`: access per person, repositories; the server as a computer, edits become a pull request

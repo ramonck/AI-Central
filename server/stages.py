@@ -1,12 +1,14 @@
 """What each stage of a creation asks the AI (flow in creation.py, rules in docs/creation.md)."""
 import json
+import re
 
+import film
 import history
 import projects
 from orchestrator import computers
 from parallel import ASK_PARTS
 
-PAGES = {"app", "animation", "drawing", "video"}  # video: an animated page. A real video file would be made in creation.after_spec
+PAGES = {"app", "animation", "drawing", "video"}  # video: an animated page, when there is no service of pictures and voice. film: a real video file
 ALONE = "Nobody can answer questions now: decide yourself what is missing and write it down as an assumption."
 HTML = ("one complete HTML file, with its CSS and JavaScript inside. No external file, font, image or address: they are blocked, so draw with "
         "SVG, canvas or CSS. localStorage may be blocked: use it only inside try. It must work on phone and computer.")
@@ -41,6 +43,7 @@ FAILURES:
 {failures}""",
     "document": "Write the final document following the spec. Complete and ready to use, in Markdown, with no comment about how it was made. {alone}",
     "page": "Create the final result following the spec: {html} It must be finished: no placeholder, nothing left to do. {alone} Reply only with the HTML.",
+    "film": film.ASK,
     "folder": """Create it in this project's files, following the spec. First write automated tests for the evals in the project's own test framework, if it has one, then the \
 code that makes them pass. {alone}""",
 }
@@ -71,7 +74,8 @@ def material(c, project):
     stage, evals = c["stage"], json.loads(c["evals"] or "[]")
     page, options = c["type"] in PAGES, {"kind": "text", "level": "medium"}
     if stage == "analysis":
-        types = "document, app, animation, drawing or video" + ("; or folder, to create or change files of this project" if may_edit(project) else "")
+        real = " (a real file, of narrated pictures)" if film.ready() else ""
+        types = f"document, app, animation, drawing or video{real}" + ("; or folder, to create or change files of this project" if may_edit(project) else "")
         words = SAY[stage].format(types=types)
         more = {"From this project's history": history.recall(project["id"], c["request"], 4000)}
     elif stage == "research":
@@ -95,11 +99,18 @@ def material(c, project):
     else:
         words = SAY["page" if page else c["type"]].format(html=HTML, alone=ALONE)
         more = {"Analysis": c["analysis"], "Research": c["research"], "Tests it must pass": c["tests"], "Current version, to improve": c["result"] if c["type"] != "folder" else "",
-                "Problems found when it was tested, to correct": failures(c) if c["report"] else ""}
-        options.update(level=c["level"], kind="text" if c["type"] == "document" else "code", criteria=eval_lines(evals) + "\nCite the number of each eval that is not met.")
+                "Problems found when it was tested, to correct": failures(c) if c["report"] and page else ""}
+        options.update(level=c["level"], kind="text" if c["type"] in ("document", "film") else "code", criteria=eval_lines(evals) + "\nCite the number of each eval that is not met.")
         if c["type"] == "folder":
             options["edit"] = True
     if c["notes"]:
         more["Why the last attempt was not accepted"] = c["notes"]
     options["files"] = stage == "analysis" or options.get("edit", False)  # the other stages do not need to look at the files
     return f"{words}\n\nREQUEST:\n{c['request'][:5000]}", brief(c, **more), options
+
+
+def field(text, name):
+    """What an answer says on its line NAME:, or nothing."""
+    found = re.search(rf"^[\W_]*{name}[\W_]*:[ \t*_]*(.*)$", text, re.M | re.I)
+    value = found[1].strip(" *_`") if found else ""
+    return "" if re.match(r"(none|nenhuma?|ninguna?|no|n/a|não|-)\b\W*$", value, re.I) else value

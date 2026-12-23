@@ -55,7 +55,7 @@ def engine():
     start_api()
 
 
-LOOPS = (engine, github.work, posts.engine, push.engine)  # one pass of each, for each person, every 3 seconds
+LOOPS = (engine, github.work, posts.engine, push.engine, creation.make_films)  # one pass of each, for each person, every 3 seconds
 READY = 2  # threads that stay; more start while tasks, files or videos keep these busy, so nobody waits for another's work
 
 
