@@ -10,7 +10,7 @@ It works with a single AI or with many. None is mandatory.
 
 **Set it up:** [what the server needs](#what-the-server-needs) · [how it fits together](#how-it-fits-together) · [the steps, with links](#the-steps)
 
-- **Small server:** Python only, no dependencies. It used 30 to 46 MB of memory in tests.
+- **Small server:** Python only, no dependencies. In tests it used 33 MB of memory for one person and 61 MB with 50 accounts.
 - **Schedules:** daily or weekly tasks, showing in advance which AIs will work.
 - **Reviews:** a second AI can check the result.
 - **Languages:** English, Portuguese and Spanish.
@@ -44,7 +44,9 @@ When a provider does not report the cost, fill in its prices when adding the AI 
 
 ## Projects
 
-Each project is a folder on the page with its own repository, context, spec and history.
+![The sidebar with the projects, in the light and dark themes, with invented data](docs/themes.png)
+
+The projects are on the left: click one to open it, or "New project" to start another. Each has its own repository, context, spec and history. The button at the foot of the sidebar switches between the light and dark themes. "Settings" is where you add, change, test and remove AIs at any time.
 
 - **Starts from GitHub:** paste the address of a private or public repository, or choose it from the list after connecting GitHub on the page. Public ones can be read without connecting.
 - **No computer needed:** AIs by API read the repository straight from GitHub. Their changes go to a separate branch and arrive as a pull request, never on the main branch. Claude Code and Codex still work on your computer: when a connected folder comes from the same repository, Skynet recognizes it, and changes are saved in that folder.
@@ -133,7 +135,7 @@ A small cloud server (VPS), a mini PC or an old computer that stays on.
 |---|---|---|
 | System | Debian 11+ or Ubuntu 22.04+, with systemd | The installer uses `apt` and systemd |
 | Processor | 1 core | 2 cores make channel videos faster. No graphics card needed |
-| Memory | 1 GB | Skynet used 30 MB idle and 46 MB with API tasks running. Making a video added up to 170 MB. The service never passes 800 MB |
+| Memory | 1 GB | Idle, Skynet used 33 MB with one person and 61 MB with 50 accounts. Large texts, files and videos are read from disk in pieces. Making a video added up to 170 MB, one at a time. The service never passes 800 MB |
 | Disk | 10 GB | Skynet itself takes under 1 MB. The rest is for the system, ffmpeg, history, videos and temporary copies of repositories (up to 400 MB each) |
 | Software | Python 3.9+ | Already in these systems. The installer adds ffmpeg, used only by channels |
 | Network | Internet access, going out | No port to open on the router or firewall: Tailscale makes the private connection |

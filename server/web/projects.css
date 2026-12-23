@@ -1,10 +1,3 @@
-#projects > h2 { margin-top: 0 }
-#folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px 10px; margin: 18px 0 16px }
-.folder { position: relative; text-align: left; min-height: 72px; border-radius: 4px 12px 12px 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere }
-.folder::before { content: ''; position: absolute; left: -1px; top: -9px; width: 56px; height: 9px; border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; background: inherit }
-.folder.add, .folder.add::before { border-style: dashed }
-.folder[aria-pressed='true'], .folder[aria-pressed='true']::before { border-color: var(--brand); background: #26191d }
-.folder .mark { color: var(--orange) }
 .sheet { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px }
 .sheet p:not(.error) { margin: 0 0 10px; color: var(--soft); font-size: 14px }
 .sheet textarea { min-height: 200px; background: var(--bg); margin-bottom: 10px }
@@ -20,7 +13,6 @@
 .entry.answer { border-color: var(--green) }
 .entry.spec, .entry.draft, .entry.question { border-color: var(--orange) }
 .entry.failure { border-color: var(--red) }
-#columns > div:first-child > #projects { order: 0 }
 #githubConnect { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 14px }
 #githubConnect ol { margin: 0 0 12px; padding-left: 20px }
 #githubState { margin: 0 0 10px; color: var(--soft); font-size: 14px }

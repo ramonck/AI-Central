@@ -8,10 +8,10 @@ import time
 
 from checks import AI_KEYS, RUNNING, WINDOWS, kill
 from commands import ESCALATE
+from edits import MAX_RESULT
 from project import describe, redact
 from quota import seconds
 
-MAX_RESULT = 200_000
 QUOTA = re.compile(r"(hit|reached) your (?:\w+ ){0,3}limit|usage limit|out of (?:extra )?(?:usage|credits)", re.I)
 USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 

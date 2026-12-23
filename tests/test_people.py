@@ -320,17 +320,47 @@ class Apart(People):
 
         def loop():
             seen.add(core.person())
+        self.supervised((loop,), lambda: len(seen) == 2)
+        self.assertEqual(seen, set(people.everyone()))
+
+    def supervised(self, loops, done):
+        """Runs the engine with these loops until done() or 10 seconds."""
         stop = threading.Event()
-        with mock.patch.object(central, "LOOPS", (loop,)):
-            supervisor = threading.Thread(target=central.supervise, args=(stop,), daemon=True)
-            supervisor.start()
-            for _ in range(100):
-                if len(seen) == 2:
+        with mock.patch.object(central, "LOOPS", loops):
+            engine = threading.Thread(target=central.supervise, args=(stop,))
+            engine.start()
+            for _ in range(200):
+                if done():
                     break
                 time.sleep(0.05)
-            stop.set()  # left running, it would work on the databases of the next tests
-            supervisor.join()
-        self.assertEqual(seen, set(people.everyone()))
+            stop.set()
+            engine.join()
+
+    def test_long_work_holds_nobody_and_idle_people_cost_no_threads(self):
+        ana = self.sign("Ana")[2]
+        for name in ("Bruno", "Carla", "Davi", "Elisa"):
+            self.newcomer(ana, name)
+        free, passed, twice, threads = threading.Event(), [], [], set()
+
+        def video():
+            twice.append(core.person())
+            free.wait(20)
+
+        def light():
+            passed.append(core.person())
+            threads.add(threading.get_ident())
+        self.supervised((light,), lambda: len(passed) >= 5)
+        self.assertLessEqual(len(threads), central.READY)
+        passed.clear()
+        self.supervised((video, light), lambda: len(set(passed)) == 5 and len(twice) == 5)
+        self.assertEqual((sorted(set(passed)), sorted(twice)), (people.everyone(), people.everyone()))  # a pass still going never starts again
+        free.set()
+
+    def test_sign_in_survives_a_restart(self):
+        ana = self.sign("Ana")[2]
+        people.start()
+        self.assertEqual(self.ask(ana, "/api/state")[0], 200)
+        self.assertNotIn(ana.partition("=")[2], str([tuple(r) for r in people.rows("SELECT * FROM sessions")]))
 
 
 class Upgrade(unittest.TestCase):

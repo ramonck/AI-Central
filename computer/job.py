@@ -7,11 +7,11 @@ from pathlib import Path
 from checks import broken, changes, run_tests, snapshot, syntax
 from commands import LOCATE, WITHOUT_PROJECT, claude_command, codex_command
 from copies import Copy, undo
-from edits import FORMAT, Rejected, apply_edits
+from edits import FORMAT, MAX_RESULT, save_edits
 from project import excerpts, is_big, overview, project_map, real_places, redact
 from readiness import measure, read
 from rules import broken_rules
-from run import MAX_RESULT, run
+from run import run
 
 LOCKS = {}  # one per project: only one task at a time writes to the real folder
 
@@ -185,13 +185,6 @@ def work(server, c, programs, t, p):
             status, text, _, _ = save_edits(project["folder"], text)
         text = redact(text)[:MAX_RESULT]
     return status, text, tokens, resets
-
-
-def save_edits(folder, text):
-    try:
-        return "done", redact(apply_edits(folder, text))[:MAX_RESULT], 0, None
-    except Rejected as e:
-        return "rejected", f"No file was changed: {e}.", 0, None
 
 
 def chore(c, t):

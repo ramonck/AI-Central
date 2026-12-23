@@ -10,7 +10,7 @@ Funciona con una sola IA o con varias. Ninguna es obligatoria.
 
 **Cómo montarlo:** [qué necesita el servidor](#qué-necesita-el-servidor) · [cómo encajan las partes](#cómo-encajan-las-partes) · [los pasos, con enlaces](#los-pasos)
 
-- **Servidor ligero:** solo Python, sin dependencias. Usó de 30 a 46 MB de memoria en las pruebas.
+- **Servidor ligero:** solo Python, sin dependencias. En las pruebas usó 33 MB de memoria con una persona y 61 MB con 50 cuentas.
 - **Agenda:** tareas diarias o semanales, mostrando antes qué IA trabajarán.
 - **Revisión:** una segunda IA puede comprobar el resultado.
 - **Idiomas:** inglés, portugués y español.
@@ -44,7 +44,9 @@ Cuando un proveedor no informa el costo, completa los precios al añadir la IA y
 
 ## Proyectos
 
-Cada proyecto es una carpeta en la página, con su repositorio, contexto, especificación e historial.
+![La barra lateral con los proyectos, en los temas claro y oscuro, con datos inventados](themes.png)
+
+Los proyectos están a la izquierda: haz clic en uno para abrirlo, o en "Nuevo proyecto" para empezar otro. Cada uno tiene su repositorio, contexto, especificación e historial. El botón al pie de la barra cambia entre el tema claro y el oscuro. En "Ajustes" agregas, cambias, pruebas y quitas IA cuando quieras.
 
 - **Empieza en GitHub:** pega la dirección de un repositorio privado o público, o elígelo de la lista después de conectar GitHub en la página. Los públicos se pueden leer sin conectar.
 - **No hace falta una computadora:** las IA por API leen el repositorio directamente de GitHub. Los cambios van a una rama separada y llegan en un pull request, nunca a la rama principal. Claude Code y Codex siguen trabajando en tu computadora: cuando una carpeta conectada viene del mismo repositorio, Skynet la reconoce, y los cambios se guardan en esa carpeta.
@@ -133,7 +135,7 @@ Un servidor pequeño en la nube (VPS), un mini PC o una computadora vieja que qu
 |---|---|---|
 | Sistema | Debian 11+ o Ubuntu 22.04+, con systemd | El instalador usa `apt` y systemd |
 | Procesador | 1 núcleo | Con 2 núcleos, los videos de los canales se hacen más rápido. No necesita tarjeta gráfica |
-| Memoria | 1 GB | Skynet usó 30 MB en reposo y 46 MB con tareas por API en curso. Hacer un video sumó hasta 170 MB. El servicio nunca pasa de 800 MB |
+| Memoria | 1 GB | En reposo, Skynet usó 33 MB con una persona y 61 MB con 50 cuentas. Los textos, archivos y videos grandes se leen del disco por partes. Hacer un video sumó hasta 170 MB, uno a la vez. El servicio nunca pasa de 800 MB |
 | Disco | 10 GB | Skynet ocupa menos de 1 MB. El resto es para el sistema, ffmpeg, el historial, los videos y las copias temporales de repositorios (hasta 400 MB cada una) |
 | Programas | Python 3.9+ | Ya viene en estos sistemas. El instalador añade ffmpeg, que solo usan los canales |
 | Red | Acceso a internet, de salida | Ningún puerto que abrir en el router o el firewall: Tailscale hace la conexión privada |

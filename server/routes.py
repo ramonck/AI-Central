@@ -101,7 +101,7 @@ class ConnectorHandler(Handler):
         self.fail(405 if self.path == "/mcp" else 404, "not_found", "not found")
 
 
-# Every file in web/ is public and served as is: add a page file there and link it in index.html or scripts.html.
+# Every file in web/ is public and served as is: add a page file there and link it in index.html.
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
 PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'self'; "
