@@ -26,6 +26,15 @@ La página muestra, en vivo, qué dice cada IA a las demás, en qué etapa está
 
 Cuando un proveedor no informa el costo, completa los precios al añadir la IA y la página muestra una estimación, marcada con ≈, que también cuenta para el límite. Sin precios aparece "costo no informado".
 
+## Proyectos
+
+Cada proyecto es una carpeta en la página, con su repositorio, contexto, especificación e historial.
+
+- **Repositorio:** una carpeta conectada de tu computadora, o solo una dirección. Solo con la dirección, las IA no abren los archivos.
+- **Primero la especificación:** antes del primer cambio en los archivos, una IA escribe la especificación del proyecto, registra lo que supuso y sigue sola. Solo pregunta cuando el contexto y el historial no bastan. Puedes leer y cambiar la especificación cuando quieras.
+- **Historial:** pedidos, respuestas, preguntas y cada versión de la especificación se guardan hasta que elimines el proyecto. Cada pedido nuevo lleva solo las partes que importan, elegidas sin gastar tokens.
+- **Chat sin historial:** para cosas rápidas fuera de un proyecto. "Nuevo chat" lo borra todo, y 24 horas también. Para algo simple, tu IA de siempre es más rápida.
+
 ## Cómo se elige la IA
 
 Deciden reglas fijas, así que elegir no gasta tokens.
@@ -48,6 +57,24 @@ Qué puede hacer cada IA:
 | Claude Code | sí | sí | sí, en carpetas con Git |
 | Codex (ChatGPT) | sí | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 | API | sí, con lo que el modelo ya sabe | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
+
+## Verificación de calidad
+
+Skynet verifica el trabajo antes de entregarlo. El esfuerzo acompaña a la tarea:
+
+| Tarea | Verificación |
+|---|---|
+| Cualquier cambio de archivos | Gratuita, en tu computadora: archivos que dejaron de ser válidos (Python y JSON) y las pruebas del proyecto, si defines `check` |
+| Simple | Sin verificación por IA |
+| Media | Una verificación corta por una IA barata, que se omite si las pruebas del proyecto pasaron |
+| Difícil | Verificación por una IA media |
+
+- Un problema devuelve el trabajo para corregirlo: una vez como máximo en tareas simples y medias, y dos en las difíciles. Si queda algún problema, la tarea lo avisa en vez de parecer lista.
+- Los cambios escritos por API se verifican antes de tocar un archivo. Claude Code y Codex guardan primero, y la verificación lee lo que cambió.
+- Con varias IA, otra verifica cuando no cuesta más. Con una sola, verifica su propio trabajo en una conversación nueva, lo que encuentra menos errores.
+- Si falta algo esencial, Skynet busca primero en los trabajos anteriores del mismo proyecto, sin gastar tokens. Solo después la tarea muestra "Te necesita".
+- La página muestra el costo de las verificaciones en cada tarea y en el mes.
+- La verificación reduce errores. No garantiza que no haya ninguno.
 
 ## Instalación
 
@@ -113,23 +140,31 @@ En `config.json`, para cada proyecto:
 - `web`: Claude puede buscar en la web.
 - `share`: otras IA pueden recibir fragmentos de los archivos. Esos fragmentos van a la empresa dueña de la IA. Con `edit` también activo, pueden proponer cambios, que esta computadora comprueba y guarda.
 
+- `check`: el comando que prueba el proyecto, como `npm test`. Se ejecuta en tu computadora después de cada cambio, con el acceso de tu usuario, así que también ejecuta código que una IA acaba de cambiar. No lo pongas si no quieres eso.
+
 El servidor no puede cambiar estos permisos.
 
 ## Gastar menos tokens
 
 - Claude recibe un prompt corto, solo las herramientas necesarias y un mapa pequeño del proyecto. En una prueba, el contexto inicial bajó de 97.000 a unos 12.000 caracteres.
-- Al continuar una conversación, solo van el último pedido y la respuesta acortada.
+- En proyectos de más de 100 KB, una IA más barata, cuando la hay, lee solo el mapa del proyecto e indica los archivos. La IA principal empieza por ellos.
+- El razonamiento se limita por nivel: esfuerzo bajo, medio o alto.
+- Dependencias, builds, registros, archivos de bloqueo y archivos minificados nunca se leen.
+- Cada pedido lleva como máximo 3.000 caracteres del historial del proyecto. Al continuar una conversación, van el último pedido y la respuesta acortada.
 - Ten un `AGENTS.md` corto en cada proyecto.
 - Desactiva el uso extra de pago en tus cuentas de Claude y ChatGPT. Si está activo, pueden cobrar en lugar de avisar que se agotó el límite.
 
 ## Seguridad
 
-- Las IA no tienen terminal. Claude permanece en la carpeta del proyecto y no lee archivos `.env`, `.pem` ni `.key`.
+- Las IA no tienen terminal. Solo el comando `check` que tú definas se ejecuta solo. Claude permanece en la carpeta del proyecto y no lee archivos `.env`, `.pem` ni `.key`.
 - Los inicios de sesión de Claude y ChatGPT quedan en tus computadoras. Las claves de API quedan en el servidor, legibles solo por el servicio y root.
 - Los secretos en formatos comunes se eliminan de los resultados y fragmentos. El filtro no detecta todo, así que no guardes secretos en los proyectos.
 - Quien controle el servidor puede leer las tareas y crear otras, dentro de los límites de cada `config.json`.
 - ¿Perdiste un token? Créalo de nuevo con el mismo nombre o ejecuta `sudo skynet revoke NOMBRE`.
-- Las tareas se borran después de 30 días.
+- **Cifrado:** pedidos, respuestas, especificaciones, contexto e historial se cifran en la base de datos (AES-256-GCM). La clave está en `/etc/skynet/history.key`, fuera de la carpeta de datos. **Guarda una copia en un gestor de contraseñas: sin ella, nadie puede recuperar el historial.**
+- **Qué protege el cifrado:** quien consiga solo la base de datos, o una copia de ella, no puede leer los textos. No protege contra quien controle el servidor encendido o sepa la contraseña de la página, y las IA que usas reciben el texto en el que trabajan. Nombres de proyectos, fechas, costos y claves de API no se cifran.
+- **Actualizar desde una versión anterior:** los textos existentes se cifran la primera vez que Skynet inicia. Las copias hechas antes siguen legibles, así que bórralas. Para volver atrás, `sudo skynet decrypt ARCHIVO` guarda una copia legible de la base de datos.
+- Las tareas salen de la lista después de 30 días. El historial de un proyecto queda hasta que elimines el proyecto.
 
 ## Estado
 

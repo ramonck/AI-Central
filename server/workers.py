@@ -2,9 +2,10 @@
 import json
 import time
 
+from api import ask_api
 from core import Refused, VALID_NAME, lock, one, sql
 from costs import record_usage
-from orchestrator import model_for, reassess
+from orchestrator import check_level, locator, model_for, reassess
 from talk import CENTRAL, say
 from tasks import finish, full_prompt, housekeeping
 
@@ -39,9 +40,13 @@ def next_task(pc, projects, vias):
                 continue
             if project and (project not in allowed or (t["edit"] and not allowed[project]) or t["computer"] not in (None, pc)):
                 continue
-            now, level = time.time(), "medium" if reviewing else t["level"]
+            now, level = time.time(), check_level(t) if reviewing else t["level"]
             sql("UPDATE tasks SET status='running', executor=?, started=?, beat=?, action='', live=0 WHERE id=?", pc, now, now, t["id"])
-            return {"id": t["id"], "via": ai["via"], "gather": gather, "project": project, "prompt": full_prompt(t), "edit": bool(t["edit"]) and not reviewing,
+            finder = locator(t) if project and t["files"] is None else None
+            if finder and finder["via"] == "claude":
+                finder = {"via": "claude", "model": model_for(finder["name"], "simple")} if "claude" in vias else None
+            return {"id": t["id"], "via": ai["via"], "locator": finder and {"via": finder["via"], "model": finder["model"]}, "gather": gather,
+                    "project": project, "prompt": full_prompt(t), "words": t["prompt"], "edit": bool(t["edit"]) and not reviewing,
                     "level": level, "model": model_for(name, level), "web": not project and not reviewing and t["kind"] == "research"}
     return None
 
@@ -56,11 +61,29 @@ def heartbeat(pc, task_id, action, tokens=0):
         return bool(t["cancel"])
 
 
+LOCATE = "You only locate files. Reply with at most 10 lines, most useful first: path, then a few words on why. Do not do the task."
+
+
+def locate(pc, task_id, files_map):
+    """A cheap API AI reads the project map and names the files. Any trouble returns nothing: the task goes on without it."""
+    t = one("SELECT * FROM tasks WHERE id=? AND executor=? AND status='running' AND stage='do'", task_id, pc)
+    finder, began = t and locator(t), time.time()
+    if not finder or finder["via"] != "api":
+        return ""
+    try:
+        text, cost, tokens, _ = ask_api(finder["name"], f"Task:\n{t['prompt'][:4000]}\n\nProject map:\n{str(files_map)[:12_000]}", "simple", LOCATE)
+    except Refused:
+        return ""
+    sql("UPDATE tasks SET cost=cost+?, tokens=tokens+? WHERE id=?", cost or 0, tokens, task_id)
+    say(task_id, finder["name"], t["ai"], "locate", text, None, tokens, cost, time.time() - began)
+    return text[:3000]
+
+
 def whole(n):
     return n if type(n) is int and 0 <= n < 10**12 else 0
 
 
-def report(pc, task_id, status, result="", tokens=0, resets=None):
+def report(pc, task_id, status, result="", tokens=0, resets=None, problems="", diff=None, tested=False):
     """Besides the normal endings: 'escalate' (needs a stronger model), 'gathered' (project excerpts) and 'no_quota' (subscription limit reached)."""
     if status not in ("done", "failed", "cancelled", "escalate", "gathered", "no_quota"):
         raise Refused("bad_request", "Invalid status.")
@@ -68,10 +91,12 @@ def report(pc, task_id, status, result="", tokens=0, resets=None):
         t = one("SELECT * FROM tasks WHERE id=? AND executor=? AND status='running'", task_id, pc)
         if not t:
             return
-        tokens, ai = whole(tokens), t["reviewer"] if t["stage"] == "review" else t["ai"]
-        sql("UPDATE tasks SET tokens=tokens+?, live=0 WHERE id=?", tokens, task_id)
-        if status != "gathered" and t["stage"] != "apply":
-            record_usage(ai, tokens, 0)
+        reviewing, tokens = t["stage"] == "review", whole(tokens)
+        ai = t["reviewer"] if reviewing else t["ai"]
+        sql("UPDATE tasks SET tokens=tokens+?, check_tokens=check_tokens+?, live=0 WHERE id=?", tokens, tokens * reviewing, task_id)
+        if t["stage"] != "apply" and (status != "gathered" or tokens):
+            finder = locator(t) if status == "gathered" else None  # the computer used a cheap AI to choose the excerpts
+            record_usage(finder["name"] if finder else ai, tokens, 0)
         if status == "gathered":
             if t["cancel"]:
                 return finish(task_id, "cancelled", "")
@@ -81,7 +106,9 @@ def report(pc, task_id, status, result="", tokens=0, resets=None):
             say(task_id, CENTRAL, ai, "files", pc)
             return None
         if status != "no_quota":
-            return finish(task_id, status, str(result), *(() if t["stage"] == "apply" else (tokens, 0)))
+            diff = None if diff is None else str(diff)[:40_000]  # None: an older worker that does not send it
+            return finish(task_id, status, str(result), *(() if t["stage"] == "apply" else (tokens, 0)),
+                          problems=str(problems or "")[:4000], diff=diff, tested=tested is True)
         now = time.time()
         resets = resets if isinstance(resets, (int, float)) and now < resets < now + 8 * 86400 else now + 3600
         sql("UPDATE ais SET paused_until=? WHERE name=?", resets, ai)

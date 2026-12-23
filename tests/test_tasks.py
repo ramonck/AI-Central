@@ -17,7 +17,7 @@ class Tasks(Base):
 
     def test_follow_up_context_is_capped(self):
         self.connect()
-        a, _ = tasks.create_task("first")
+        a, _ = tasks.create_task("first", level="simple")
         self.connect()
         workers.report("pc", a, "done", "z" * 50_000)
         tasks.create_task("second", parent=a)

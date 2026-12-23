@@ -6,6 +6,7 @@
 <title>Skynet</title>
 <link rel="icon" href="skynet.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="projects.css">
 <link rel="stylesheet" href="live.css">
 </head>
 <body>
@@ -22,22 +23,52 @@
       <button id="logout" data-t="logout"></button></header>
     <p id="demo" data-t="demo" hidden></p>
     <div id="columns"><div>
-    <form id="new">
+    <section id="projects">
+      <h2 data-t="projects"></h2>
+      <div id="folders"></div>
+      <form id="newProject" hidden>
+        <label><span data-t="project_name"></span><input id="projectName" maxlength="60" autocomplete="off" required></label>
+        <label><span data-t="repo"></span><select id="projectRepo"></select></label>
+        <label id="repoBox" hidden><span data-t="repo_address"></span><input id="repoAddress" maxlength="300" placeholder="https://github.com/..." autocomplete="off"></label>
+        <small id="repoHelp" data-t="repo_help" hidden></small>
+        <label><span data-t="context"></span><textarea id="projectContext" maxlength="4000"></textarea></label>
+        <div class="actions"><button class="main" data-t="create"></button><button type="button" id="cancelProject" data-t="back"></button></div>
+        <p class="error" id="projectError" role="alert"></p>
+      </form>
+      <div id="chatPanel" class="sheet" hidden><p data-t="chat_note"></p><button type="button" id="newChat" data-t="new_chat"></button></div>
+      <div id="projectPanel" class="sheet" hidden>
+        <small id="projectInfo"></small>
+        <div id="draft" hidden>
+          <h3 id="draftTitle"></h3><small id="draftFor"></small><pre id="question"></pre>
+          <textarea id="draftText" maxlength="12000"></textarea>
+          <div class="actions"><button type="button" class="main" id="approve"></button><button type="button" id="discard" data-t="discard"></button></div>
+        </div>
+        <details><summary data-t="spec"></summary><p id="specHelp"></p>
+          <textarea id="specText" maxlength="12000"></textarea><button type="button" id="saveSpec" data-t="save"></button></details>
+        <details><summary data-t="context"></summary><p data-t="context_help"></p>
+          <textarea id="contextText" maxlength="4000"></textarea>
+          <div class="actions"><button type="button" id="saveContext" data-t="save"></button><button type="button" id="deleteProject" data-t="delete_project"></button></div></details>
+        <details id="historyBox"><summary><span data-t="history"></span> <span id="historyCount"></span></summary>
+          <div id="history"></div><button type="button" id="older" data-t="older"></button></details>
+        <p class="error" id="panelError" role="alert"></p>
+      </div>
+    </section>
+    <form id="new" hidden><input type="hidden" id="project">
       <div id="follow" hidden><small id="followText"></small><button type="button" id="unfollow" data-t="new_topic"></button></div>
       <label><span data-t="ask"></span><textarea id="prompt" maxlength="20000" required></textarea></label>
       <details id="options"><summary data-t="options"></summary>
         <div class="grid">
-          <label><span data-t="project"></span><select id="project"></select></label>
           <label><span data-t="kind"></span><select id="kind" data-o="text code research"></select></label>
           <label><span data-t="difficulty"></span><select id="level" data-o="auto_level simple medium hard"></select></label>
           <label><span data-t="ai"></span><select id="ai"></select></label>
-          <label><span data-t="when"></span><select id="frequency" data-o="once daily weekly"></select></label>
+          <label id="whenBox"><span data-t="when"></span><select id="frequency" data-o="once daily weekly"></select></label>
           <label id="dayBox" hidden><span data-t="day"></span><select id="day" data-o="monday tuesday wednesday thursday friday saturday sunday"></select></label>
           <label id="hourBox" hidden><span data-t="hour"></span><input id="hour" type="time" value="08:00"></label>
         </div>
         <div class="checks">
           <label class="check"><input type="checkbox" id="review"><span data-t="review"></span></label>
-          <label class="check"><input type="checkbox" id="edit"><span data-t="edit"></span></label>
+          <label class="check" id="editBox"><input type="checkbox" id="edit"><span data-t="edit"></span></label>
+          <label class="check" id="respecBox"><input type="checkbox" id="respec"><span data-t="respec"></span></label>
           <label class="check"><input type="checkbox" id="urgent"><span data-t="urgent"></span></label>
         </div>
       </details>
@@ -89,10 +120,13 @@
   </div>
 </main>
 <script src="text.js"></script>
+<script src="text_projects.js"></script>
 <script src="ui.js"></script>
+<script src="check.js"></script>
 <script src="lists.js"></script>
 <script src="connect.js"></script>
 <script src="live.js"></script>
+<script src="projects.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
