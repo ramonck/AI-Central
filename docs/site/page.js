@@ -15,7 +15,6 @@ function speak(next) {
   document.title = words.title; $("lang").value = lang;
   for (const e of document.querySelectorAll("[data-t]")) e.innerHTML = words[e.dataset.t]; // our own texts, from text.js
   for (const e of document.querySelectorAll("[data-alt]")) e.alt = words[e.dataset.alt];
-  document.querySelector(".os").ariaLabel = words === english ? "Your computer" : words.i2;
   const [guide, install, server] = {en: ["", "#install", "#a-server-that-stays-on-optional"], pt: ["/blob/main/docs/README.pt-BR.md", "#instalação", "#um-servidor-sempre-ligado-opcional"],
     es: ["/blob/main/docs/README.es.md", "#instalación", "#un-servidor-siempre-encendido-opcional"]}[lang];
   for (const a of document.querySelectorAll("[data-guide]")) a.href = "https://github.com/ramonck/Skynet" + guide + (a.dataset.guide === "server" ? server : install);

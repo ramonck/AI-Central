@@ -45,7 +45,8 @@
   <p class="intro" data-t="i3">It installs what is missing, connects the subscriptions you already have and opens the page. No server, no API key, no administrator.</p>
   <p class="away" data-t="i14" hidden>Open this page on your computer to install: ramonck.github.io/Skynet</p>
   <div class="box">
-    <div class="os" role="group" aria-label="Your computer"><button type="button" data-pick="mac" aria-pressed="true">Mac</button><button type="button" data-pick="windows" aria-pressed="false">Windows</button><button type="button" data-pick="linux" aria-pressed="false">Linux</button></div>
+    <span class="hide" id="os" data-t="i2">Your computer</span>
+    <div class="os" role="group" aria-labelledby="os"><button type="button" data-pick="mac" aria-pressed="true">Mac</button><button type="button" data-pick="windows" aria-pressed="false">Windows</button><button type="button" data-pick="linux" aria-pressed="false">Linux</button></div>
     <div class="code" data-os="mac linux"><pre><code>curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh</code></pre><button class="btn" data-t="copy">Copy</button></div>
     <div class="code" data-os="windows" hidden><pre><code>irm https://ramonck.github.io/Skynet/install.ps1 | iex</code></pre><button class="btn" data-t="copy">Copy</button></div>
     <ol class="how">
