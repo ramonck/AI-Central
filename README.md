@@ -206,7 +206,7 @@ Give the assistant `https://YOUR-SERVER.YOUR-TAILNET.ts.net:8443/mcp` with Beare
 
 ## Project settings
 
-In `config.json`, for each project:
+The installer keeps `config.json` in `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`). After changing it, stop and start Skynet. For each project:
 
 - `edit`: AIs may change files. Only works in Git folders, so you can undo. Commit first. AIs other than Claude also need `share`.
 - `web`: Claude may search the web.

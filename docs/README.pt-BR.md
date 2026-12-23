@@ -206,7 +206,7 @@ Informe ao assistente `https://SEU-SERVIDOR.SUA-REDE.ts.net:8443/mcp` com autent
 
 ## Ajustes de cada projeto
 
-No `config.json`, para cada projeto:
+O instalador guarda o `config.json` em `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`). Depois de mudar, pare e inicie o Skynet. Para cada projeto:
 
 - `edit`: as IAs podem alterar arquivos. Só funciona em pastas com Git, para você poder desfazer. Faça um commit antes. IAs que não são o Claude também precisam de `share`.
 - `web`: o Claude pode pesquisar na web.
