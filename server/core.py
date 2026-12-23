@@ -40,6 +40,8 @@ SECRET = {
     "channels": ("idea", "story", "style", "characters"),
     "episodes": ("script", "notes", "problem", "links"),
     "accounts": ("keys",),
+    "about": ("text",),
+    "devices": ("address",),
 }
 
 lock = threading.RLock()
@@ -171,6 +173,8 @@ def prepare(unlock):
       CREATE TABLE IF NOT EXISTS episodes(id INTEGER PRIMARY KEY AUTOINCREMENT, channel INTEGER, number INTEGER, trial INTEGER, due REAL,
         stage TEXT, task INTEGER, tries INTEGER DEFAULT 0, remakes INTEGER DEFAULT 0, retry REAL DEFAULT 0, script TEXT, notes TEXT, file TEXT,
         links TEXT, cost REAL DEFAULT 0, unseen INTEGER DEFAULT 0, problem TEXT, created REAL, finished REAL);
+      CREATE TABLE IF NOT EXISTS about(text TEXT);
+      CREATE TABLE IF NOT EXISTS devices(id INTEGER PRIMARY KEY AUTOINCREMENT, address TEXT, added REAL);
       CREATE TABLE IF NOT EXISTS accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, network TEXT, who TEXT, name TEXT, keys TEXT, problem TEXT);
     """)
     for table, column in (  # columns added after the first version

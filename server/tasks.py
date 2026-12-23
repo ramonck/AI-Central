@@ -4,6 +4,7 @@ import time
 from core import LEVELS, OFFLINE_AFTER, Refused, insert, lock, one, sql
 from orchestrator import ASK, check_level, computers, model_for, plan, reassess
 from quality import NEED_CONTEXT, after_work, check_prompt, fix_prompt, judge, question, release_stuck
+from moving import about_context
 from projects import by_id, context_for, ensure, folder
 from talk import CENTRAL, OWNER, say
 
@@ -58,7 +59,8 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
         answer = before["result"] or ""
         answer = answer[-5000:] if before["cut"] else answer[:5000]  # to go on from a cut answer, its end is what matters
         context += f"Earlier request:\n{before['prompt'][:1500]}\n\nEarlier answer:\n{answer}\n\nNew request:\n"
-    elif context:
+    context = about_context(origin) + context
+    if context and parent is None:
         context += "Request:\n"
     if purpose == "spec":
         context = DRAFT + (context or "Request:\n")

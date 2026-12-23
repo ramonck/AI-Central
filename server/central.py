@@ -17,6 +17,7 @@ from http.server import ThreadingHTTPServer
 import github
 import people
 import posts
+import push
 import rates
 from api import work_api
 from core import Gone, Refused, VALID_NAME, acting, decrypted_copy, is_open, sql
@@ -43,7 +44,7 @@ def engine():
     return work_api()
 
 
-LOOPS = (engine, github.work, posts.engine)  # each runs in its own thread for each person, who is already set; so nobody waits for another's work, nor a task for files or a video
+LOOPS = (engine, github.work, posts.engine, push.engine)  # each runs in its own thread for each person, who is already set; so nobody waits for another's work, nor a task for files or a video
 
 
 def run(loop, who):
