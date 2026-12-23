@@ -6,7 +6,7 @@ server/
 - `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending, cap, price of an answer, use per AI
 - `orchestrator.py`: `choose` picks the AI, `guess_level`, `plan`, `reassess`
 - `tasks.py`: create, cancel, `full_prompt`, `finish`. `schedules.py`: daily and weekly
-- `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests; spec draft, approve. `history.py`: permanent record, `recall`
+- `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests; `advance` turns a finished spec draft into the request it was for. `history.py`: permanent record, `recall`
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
 - `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`, login

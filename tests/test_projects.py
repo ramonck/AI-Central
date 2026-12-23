@@ -48,16 +48,12 @@ class Projects(Base):
         self.connect()
         made, a, _ = spec.request("Add a cart", project="site", edit=True, review=True)
         self.assertEqual(made, "spec")
-        t = self.do("# Goal\nA cart")
+        t = self.do("# Goal\nA small cart")
         self.assertFalse(t["edit"])
         self.assertIn("Do not do the request yet", t["prompt"])
-        self.refused("needs_spec", spec.request, "x", project="site", edit=True, frequency="daily", hour="08:00")
+        spec.advance()
+        spec.advance()  # only once
         site = projects.find("site")["id"]
-        draft = spec.pending(site)
-        self.assertEqual((draft["task"], draft["prompt"], draft["text"]), (a, "Add a cart", "# Goal\nA cart"))
-        self.refused("no_spec", spec.approve, site, " ", a)
-        spec.approve(site, "# Goal\nA small cart", a)
-        self.refused("no_task", spec.approve, site, "again", a)
         self.assertIsNone(spec.pending(site))
         t = self.connect()
         self.assertTrue(t["edit"])
@@ -65,23 +61,69 @@ class Projects(Base):
         self.assertTrue(t["prompt"].endswith("Add a cart"))
         self.assertEqual(self.task(t["id"])["review"], 1)
         self.assertEqual([h["kind"] for h in history.timeline(site)], ["spec", "draft", "request"])  # the request is there once
+        self.assertEqual(len(core.sql("SELECT * FROM tasks")), 2)
         self.assertEqual(spec.request("More", project="site", edit=True)[0], "task")
         self.assertEqual(spec.request("Change the goal", project="site", spec=True)[0], "spec")
 
-    def test_failed_approval_keeps_the_draft(self):
+    def test_question_only_when_context_is_missing(self):
         self.connect()
         _, a, _ = spec.request("Add a cart", project="site", edit=True)
-        self.do("draft")
+        self.do("NEED_CONTEXT: Which currency?")
+        spec.advance()
+        site = projects.find("site")["id"]
+        ask = spec.pending(site)
+        self.assertEqual((ask["task"], ask["question"], ask["text"]), (a, True, "Which currency?"))
+        self.assertIsNone(self.connect())  # nothing runs meanwhile
+        self.refused("no_prompt", spec.answer, site, a, " ")
+        spec.answer(site, a, "Reais")
+        self.refused("no_task", spec.answer, site, a, "again")
+        t = self.do("# Goal\nCart in reais")
+        self.assertIn("Which currency?\nReais", t["prompt"])
+        spec.advance()
+        self.assertTrue(self.connect()["edit"])
+        self.assertIn("Reais", history.recall(site, "currency"))
+
+    def test_two_requests_do_not_lose_each_others_spec(self):
+        self.connect()
+        spec.request("Add a cart", project="site", edit=True)
+        spec.request("Add a blog", project="site", edit=True)
+        self.do("cart spec")
+        self.do("blog spec")
+        spec.advance()
+        self.assertEqual(projects.find("site")["spec"], "cart spec")
+        self.assertTrue(self.do("built")["edit"])
+        t = self.do("cart and blog spec")
+        self.assertIn("cart spec", t["prompt"])
+        spec.advance()
+        self.assertEqual(projects.find("site")["spec"], "cart and blog spec")
+
+    def test_a_request_that_cannot_start_is_kept(self):
+        self.connect()
+        _, a, _ = spec.request("Add a cart", project="site", edit=True, ai="Claude")
+        self.do("spec")
         site = projects.find("site")["id"]
         limit, tasks.MAX_QUEUE = tasks.MAX_QUEUE, 0
-        try:
-            self.refused("queue_full", spec.approve, site, "text", a)
-        finally:
-            tasks.MAX_QUEUE = limit
-        self.assertEqual(projects.by_id(site)["version"], 0)
-        self.assertEqual(spec.pending(site)["task"], a)
-        spec.discard(site)
+        spec.advance()
+        tasks.MAX_QUEUE = limit
+        self.assertEqual((projects.by_id(site)["version"], spec.pending(site)), (0, None))  # tried again later
+        core.sql("UPDATE ais SET enabled=0")
+        spec.advance()
+        self.assertEqual((spec.pending(site)["task"], spec.pending(site)["question"], projects.by_id(site)["version"]), (a, False, 0))
+        core.sql("UPDATE ais SET enabled=1")
+        spec.accept(site, "spec", a)
+        self.assertTrue(self.connect()["edit"])
         self.assertIsNone(spec.pending(site))
+
+    def test_schedules_also_write_the_spec_first(self):
+        self.connect()
+        spec.request("Update the news", project="site", edit=True, frequency="daily", hour="08:00")
+        core.sql("UPDATE schedules SET next=1")
+        schedules.run_schedules(spec.request)
+        self.do("spec")
+        spec.advance()
+        t = self.connect()
+        self.assertTrue(t["edit"])
+        self.assertEqual((self.task(t["id"])["origin"], bool(self.task(t["id"])["schedule"])), ("schedule", True))
 
     def test_recall(self):
         self.connect()

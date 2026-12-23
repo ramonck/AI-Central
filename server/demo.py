@@ -62,6 +62,7 @@ def play():
         while core.one("SELECT 1 FROM tasks WHERE status='queued' AND project IS NULL"):
             time.sleep(2 * PACE)
             reassess()
+            spec.advance()
             api.work_api()
 
 
@@ -80,7 +81,7 @@ def main():
     core.sql("UPDATE computers SET beat=1")  # this computer is off, so its task explains why it waits
     core.sql("UPDATE ais SET kinds='code' WHERE name='Claude'")
     shop = projects.create(PROJECT, "https://github.com/exemplo/loja-de-cafe", "Loja on-line de café especial. Público: iniciantes. Tom simples e direto.")
-    spec.approve(shop, "# Objetivo\nVender café especial para quem está começando.\n\n# Requisitos\n- Comprar em até 3 passos\n- Aceitar Pix e cartão\n\n"
+    spec.accept(shop, "# Objetivo\nVender café especial para quem está começando.\n\n# Requisitos\n- Comprar em até 3 passos\n- Aceitar Pix e cartão\n\n"
                        "# Critérios de aceite\n- A página abre em menos de 2 segundos\n- Toda compra gera um e-mail de confirmação")
     create_task("Corrija o botão de comprar na loja", project="loja", kind="code", edit=True)
     api.ask_api = answer

@@ -11,9 +11,11 @@ MAX_PROMPT = 20_000
 MAX_RESULT = 200_000
 KEEP_DAYS = 30  # tasks only: the history of a project stays until the project is deleted
 CHAT_SECONDS = 86400  # a chat outside a project is erased after this, or by "new chat"
-DRAFT = """Do not do the request yet. First write this project's complete spec, updated to cover it: goal, requirements, out of scope, \
-acceptance criteria that can be checked, open questions. Keep what is still valid. At most 60 lines of Markdown, in the language of the \
-request. Reply only with the spec.
+NEED_CONTEXT = "NEED_CONTEXT"
+DRAFT = f"""Do not do the request yet. First write this project's complete spec, updated to cover it: goal, requirements, out of scope, \
+acceptance criteria that can be checked, assumptions. Keep what is still valid. Decide yourself what is missing, from the context, the \
+history and good practice, and list it as assumptions. Only if a wrong guess would make the result useless, reply just {NEED_CONTEXT}: and \
+up to 3 questions. Otherwise at most 60 lines of Markdown, in the language of the request. Reply only with the spec.
 
 """
 

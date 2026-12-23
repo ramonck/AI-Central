@@ -61,7 +61,7 @@ def use_tool(name, a):
         if made == "schedule":
             return f"Scheduled. With today's AIs: {plan_text(p)}. First run: {clock(x)}."
         if made == "spec":
-            return f"Task #{x} is writing the project's spec. The owner approves it on the Skynet page, and then the request runs."
+            return f"Task #{x} is writing the project's spec. The request runs right after."
         return f"Task #{x} created. {plan_text(p)}."
     if name == "view" and a.get("what") == "ais":
         def line(x):

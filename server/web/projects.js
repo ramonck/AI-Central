@@ -17,7 +17,10 @@ function go(to) {
   } catch {}
   unfollow();
   $('newError').textContent = $('panelError').textContent = '';
-  if (to === 'new') $('projectError').textContent = '';
+  if (to === 'new') {
+    $('projectError').textContent = '';
+    $('projectRepo').selectedIndex = 0;
+  }
   draw();
   preview();
   $(to === 'new' ? 'projectName' : 'prompt').focus();
@@ -84,10 +87,15 @@ async function loadPanel(p, now) {
     $('draft').hidden = !d.draft;
     if (d.draft) {
       if (shown.draft !== d.draft.task) delete $('draftText').dataset.dirty;
-      put('draftText', d.draft.text);
-      $('draftFor').textContent = t('draft_for', d.draft.ai, d.draft.prompt.slice(0, 200));
+      const ask = d.draft.question;
+      put('draftText', ask ? '' : d.draft.text);
+      $('question').hidden = !ask;
+      $('question').textContent = ask ? d.draft.text : '';
+      $('draftTitle').textContent = ask ? t('question_title', d.draft.ai) : t('draft_title');
+      $('draftFor').textContent = t('draft_request', d.draft.prompt.slice(0, 200));
+      $('approve').textContent = t(ask ? 'answer' : 'approve');
     }
-    shown = { id: p.id, now, draft: d.draft?.task, history: d.history };
+    shown = { id: p.id, now, draft: d.draft?.task, ask: d.draft?.question, history: d.history };
     drawHistory(d.history.length === 30);
   } catch (e) {
     $('panelError').textContent = why(e);
@@ -156,8 +164,8 @@ act('saveSpec', async () => {
   saved('saveSpec');
 });
 act('approve', async () => {
-  await api('/api/spec', { id: place, text: $('draftText').value, task: shown.draft });
-  delete $('specText').dataset.dirty;
+  await api(shown.ask ? '/api/spec/answer' : '/api/spec', { id: place, text: $('draftText').value, task: shown.draft });
+  delete $('draftText').dataset.dirty;
 });
 act('discard', () => confirm(t('sure_discard')) && api('/api/spec/discard', { id: place }));
 act('saveContext', async () => {

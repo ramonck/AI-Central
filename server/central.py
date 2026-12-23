@@ -20,6 +20,7 @@ from orchestrator import reassess
 from providers import PRESETS, chat_url, preset_url
 from routes import ConnectorHandler, WebHandler
 from schedules import run_schedules
+from spec import advance, request
 from tasks import housekeeping
 from vault import VaultError
 
@@ -31,7 +32,8 @@ def engine():
     while True:
         try:
             housekeeping()
-            run_schedules()
+            run_schedules(request)
+            advance()
             reassess()
             if work_api():
                 continue

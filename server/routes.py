@@ -204,8 +204,9 @@ class WebHandler(Handler):
         elif self.path == "/api/project/delete":
             delete_project(d.get("id"))
         elif self.path == "/api/spec":
-            p = spec.approve(d.get("id"), d.get("text"), d.get("task"))
-            return {"ok": True, "plan": p and explain(p)}
+            spec.accept(d.get("id"), d.get("text"), d.get("task"))
+        elif self.path == "/api/spec/answer":
+            spec.answer(d.get("id"), d.get("task"), d.get("text"))
         elif self.path == "/api/spec/discard":
             spec.discard(d.get("id"))
         elif self.path == "/api/chat/new":

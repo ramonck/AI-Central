@@ -70,7 +70,7 @@ def list_schedules():
     return out
 
 
-def run_schedules():
+def run_schedules(start=create_task):
     """Run what is due. After downtime each schedule runs once, without piling up."""
     now = time.time()
     for s in sql("SELECT * FROM schedules WHERE enabled=1 AND next<=?", now):
@@ -78,8 +78,8 @@ def run_schedules():
         if one("SELECT 1 FROM tasks WHERE schedule=? AND status IN ('queued','running')", s["id"]):
             continue
         try:
-            create_task(s["prompt"], s["project"], s["kind"], s["level"], s["ai"], bool(s["review"]), bool(s["edit"]),
-                        s["computer"], origin="schedule", schedule=s["id"])
+            start(s["prompt"], project=s["project"], kind=s["kind"], level=s["level"], ai=s["ai"], review=bool(s["review"]), edit=bool(s["edit"]),
+                  computer=s["computer"], origin="schedule", schedule=s["id"])
         except Refused as e:
             sql("INSERT INTO tasks(project_id,project,prompt,edit,origin,status,created,finished,kind,ai,schedule,result) "
                 "VALUES((SELECT id FROM projects WHERE name=?),?,?,?,'schedule','failed',?,?,?,?,?,?)", s["project"], s["project"], s["prompt"], s["edit"], now, now, s["kind"], s["ai"],
