@@ -38,6 +38,7 @@ def start(unlock=True):
           PRAGMA secure_delete=ON;
           CREATE TABLE IF NOT EXISTS people(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, key TEXT UNIQUE, password TEXT, created REAL, seen REAL, lang TEXT, theme TEXT);
           CREATE TABLE IF NOT EXISTS invites(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE, created REAL);
+          CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, ends REAL, person INTEGER, password TEXT);
           CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY, person INTEGER, name TEXT, type TEXT, UNIQUE(person, name));
         """)
         with acting(1):
@@ -184,6 +185,7 @@ def erase(who):
         raise Refused("first_person", "The person who installed the server cannot be removed.")
     with lock:
         rows("DELETE FROM tokens WHERE person=?", who)
+        rows("DELETE FROM sessions WHERE person=?", who)
         rows("DELETE FROM people WHERE id=?", who)
         core.erase_person(who)
 

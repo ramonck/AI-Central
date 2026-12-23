@@ -260,6 +260,7 @@ def download(token, name, sha, folder, beat):
         packed.seek(0)
         with tarfile.open(fileobj=packed, mode="r:gz") as tar:
             for m in tar:
+                tar.members = []  # tarfile would keep a record of every file
                 parts = m.name.split("/")[1:]
                 if not parts or m.isdir():
                     continue
