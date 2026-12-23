@@ -144,6 +144,7 @@ As linhas grossas são privadas, dentro da sua rede Tailscale. É sempre o seu c
 | 4. [Começar um projeto](#projetos) a partir de um repositório do GitHub | Página web | [Seus repositórios](https://github.com/settings/repositories) |
 | 5. Opcional: [canais que publicam sozinhos](#canais-que-publicam-sozinhos) | Página web | [Chave do Gemini](https://aistudio.google.com/apikey) |
 | 6. Opcional: [pedir por um assistente](#4-opcional-pedir-por-um-assistente) | Servidor | [tailscale funnel](https://tailscale.com/docs/reference/tailscale-cli/funnel) |
+| 7. Opcional: [convidar outras pessoas](#várias-pessoas) | Página web | [Compartilhar a máquina no Tailscale](https://login.tailscale.com/admin/machines) |
 
 ### 1. Servidor
 

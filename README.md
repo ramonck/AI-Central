@@ -144,6 +144,7 @@ Thick lines are private, inside your Tailscale network. Your computer always cal
 | 4. [Start a project](#projects) from a GitHub repository | Web page | [Your repositories](https://github.com/settings/repositories) |
 | 5. Optional: [channels that post by themselves](#channels-that-post-by-themselves) | Web page | [Gemini key](https://aistudio.google.com/apikey) |
 | 6. Optional: [talk through an assistant](#4-optional-talk-through-an-assistant) | Server | [tailscale funnel](https://tailscale.com/docs/reference/tailscale-cli/funnel) |
+| 7. Optional: [invite other people](#several-people) | Web page | [Share the machine in Tailscale](https://login.tailscale.com/admin/machines) |
 
 ### 1. Server
 
