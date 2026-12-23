@@ -5,12 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skynet</title>
 <link rel="icon" href="skynet.svg">
+<meta name="theme-color" content="#0e1318">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="projects.css">
 <link rel="stylesheet" href="live.css">
 <link rel="stylesheet" href="attach.css">
 <link rel="stylesheet" href="people.css">
 <link rel="stylesheet" href="channels.css">
+<link rel="stylesheet" href="nav.css">
 </head>
 <body>
 <main>
@@ -25,15 +28,22 @@
     <select id="loginLang" aria-label="Language"><option value="en">English</option><option value="pt">Português</option><option value="es">Español</option></select>
   </form>
   <div id="app" hidden>
-    <header><img src="skynet.svg" alt="" width="48" height="48"><h1>Skynet</h1>
-      <select id="lang" aria-label="Language"><option value="en">EN</option><option value="pt">PT</option><option value="es">ES</option></select>
-      <button id="me" aria-controls="myAccount" aria-expanded="false"></button></header>
-    <!-- include account.html -->
+    <aside id="nav">
+      <div class="brand"><img src="skynet.svg" alt="" width="36" height="36"><h1>Skynet</h1></div>
+      <button type="button" id="addProject">+ <span data-t="new_project"></span></button>
+      <nav><h2 data-t="projects"></h2><div id="folders"></div><div id="places"></div></nav>
+      <footer><button type="button" id="theme"></button>
+        <select id="lang" aria-label="Language"><option value="en">English</option><option value="pt">Português</option><option value="es">Español</option></select>
+        <button type="button" id="me"></button></footer>
+    </aside>
+    <button type="button" id="shade" tabindex="-1" aria-hidden="true"></button>
+    <div id="page">
+    <div id="bar"><button type="button" id="menu" aria-controls="nav" aria-expanded="false">☰</button><h2 id="where"></h2></div>
     <p id="demo" data-t="demo" hidden></p>
+    <p class="error" id="notice" role="status"></p>
+    <!-- include account.html -->
     <div id="columns"><div>
-    <section id="projects">
-      <h2 data-t="projects"></h2>
-      <div id="folders"></div>
+    <section id="projects" data-in="work new">
       <details id="ownProject" hidden><summary data-t="own_project"></summary><form id="newProject">
         <label><span data-t="repo"></span><input id="projectRepo" list="repos" maxlength="300" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://github.com/..." required></label>
         <datalist id="repos"></datalist>
@@ -69,7 +79,7 @@
       </div>
     </section>
     <!-- include create.html -->
-    <details id="quick" hidden><summary data-t="quick"></summary><form id="new"><input type="hidden" id="project">
+    <details id="quick" data-in="work" hidden><summary data-t="quick"></summary><form id="new"><input type="hidden" id="project">
       <div id="follow" hidden><small id="followText"></small><button type="button" id="unfollow" data-t="new_topic"></button></div>
       <label><span data-t="ask"></span><textarea id="prompt" maxlength="20000" required></textarea></label>
       <details id="options"><summary data-t="options"></summary>
@@ -91,68 +101,11 @@
       <p class="plan" id="plan" role="status"></p>
       <button class="main" data-t="send"></button><p class="error" id="newError" role="alert"></p>
     </form></details>
-    <p class="error" id="notice" role="status"></p>
-    <section id="channelsBox">
-      <h2 data-t="channels"></h2><div class="list" id="channels"></div>
-      <div class="actions"><button type="button" id="newChannel" data-t="new_channel"></button></div>
-      <form id="channel" hidden>
-        <div class="actions" id="examples"></div>
-        <label><span data-t="name"></span><input id="cName" maxlength="60" autocomplete="off" required></label>
-        <label><span data-t="ch_idea"></span><textarea id="cIdea" maxlength="3000" required></textarea></label>
-        <div class="grid">
-          <label><span data-t="ch_format"></span><select id="cFormat" data-o="video drawing"></select></label>
-          <label id="cScenesBox"><span data-t="ch_scenes"></span><input id="cScenes" type="number" min="3" max="12" value="6" required></label>
-          <label><span data-t="ch_language"></span><select id="cLanguage"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select></label>
-          <label><span data-t="when"></span><select id="cFrequency" data-o="daily weekly"></select></label>
-          <label id="cDayBox" hidden><span data-t="day"></span><select id="cDay" data-o="monday tuesday wednesday thursday friday saturday sunday"></select></label>
-          <label><span data-t="hour"></span><input id="cHour" type="time" value="18:00" required></label>
-        </div>
-        <div class="checks">
-          <label class="check"><input type="checkbox" id="cSerial" checked><span data-t="ch_serial"></span></label>
-          <label class="check"><input type="checkbox" id="cKids"><span data-t="ch_kids"></span></label>
-        </div>
-        <p data-t="ch_where"></p><div class="checks" id="cAccounts"></div>
-        <p class="plan" id="cCost" role="status"></p>
-        <div class="actions"><button class="main" data-t="save"></button><button type="button" id="cClose" data-t="back"></button></div>
-        <p class="error" id="channelError" role="alert"></p>
-      </form>
-      <details id="setup"><summary data-t="ch_setup"></summary>
-        <h3 data-t="s_title"></h3>
-        <form id="studio">
-          <p id="studioHelp" data-t="s_help"></p>
-          <div class="grid">
-            <label><span data-t="s_image"></span><select id="sImageProvider"></select></label>
-            <label><span data-t="model"></span><input id="sImageModel" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false" required></label>
-            <label><span data-t="s_image_price"></span><input id="sImagePrice" type="number" min="0" max="100" step="any" required></label>
-            <label><span data-t="s_eye"></span><select id="sEye"></select></label>
-            <label><span data-t="s_voice"></span><select id="sVoiceProvider"></select></label>
-            <label><span data-t="model"></span><input id="sVoiceModel" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
-            <label><span data-t="s_voice_price"></span><input id="sVoicePrice" type="number" min="0" max="100" step="any"></label>
-            <label><span data-t="s_voice_name"></span><input id="sVoice" maxlength="60" autocomplete="off"></label>
-          </div>
-          <button class="main" data-t="save"></button><p class="plan" id="studioDone" role="status"></p><p class="error" id="studioError" role="alert"></p>
-        </form>
-        <h3 data-t="a_title"></h3><div class="list" id="accounts"></div>
-        <form id="account">
-          <label><span data-t="a_network"></span><select id="aNetwork"><option value="youtube">YouTube</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option></select></label>
-          <p id="aHelp"></p><p><a id="aPage" target="_blank" rel="noopener noreferrer" data-t="a_page"></a></p>
-          <label id="aMediaBox"><span data-t="a_media"></span><input id="aMedia" type="url" placeholder="https://server.tailnet.ts.net:10000" autocomplete="off"></label>
-          <label id="aClientBox"><span data-t="a_client"></span><input id="aClient" maxlength="300" autocomplete="off" spellcheck="false"></label>
-          <label><span id="aSecretLabel"></span><input id="aSecret" type="password" maxlength="1000" autocomplete="off" spellcheck="false"></label>
-          <button class="main" id="aStart"></button>
-          <div id="aBackBox" hidden>
-            <p><a id="aAllow" target="_blank" rel="noopener noreferrer" data-t="a_allow"></a></p>
-            <label><span data-t="a_back"></span><input id="aBack" autocomplete="off" spellcheck="false" placeholder="http://localhost:8791/?state=..."></label>
-            <button type="button" class="main" id="aFinish" data-t="a_finish"></button>
-          </div>
-          <p class="error" id="accountError" role="alert"></p>
-        </form>
-      </details>
-    </section>
-    <h2 data-t="tasks"></h2><div class="list" id="tasks"></div>
-    <h2 data-t="schedules"></h2><div class="list" id="schedules"></div>
-    <h2 data-t="team"></h2><div class="list" id="ais"></div>
-    <section id="connect">
+    <!-- include channels.html -->
+    <section data-in="work"><h2 data-t="tasks"></h2><div class="list" id="tasks"></div></section>
+    <section id="schedulesBox" data-in="work"><h2 data-t="schedules"></h2><div class="list" id="schedules"></div></section>
+    <section data-in="team"><h2 data-t="team"></h2><div class="list" id="ais"></div></section>
+    <section id="connect" data-in="team">
       <h2 id="connectTitle"></h2>
       <p id="connectIntro" data-t="connect_intro"></p>
       <form id="provider">
@@ -185,17 +138,17 @@
         <p class="error" id="aiError" role="alert"></p>
       </form>
     </section>
-    <h2 data-t="computers"></h2><div class="list" id="computers"></div>
+    <section id="computersBox" data-in="team"><h2 data-t="computers"></h2><div class="list" id="computers"></div>
     <form id="newComputer"><small data-t="computer_help"></small>
       <label><span data-t="computer_name"></span><input id="computerName" maxlength="60" autocomplete="off" required></label>
       <button data-t="add_computer"></button>
       <div id="tokenBox" hidden><p data-t="token_help"></p><input id="token" readonly><button type="button" id="copyToken" data-t="copy"></button></div>
-      <p class="error" id="computerError" role="alert"></p></form>
-    </div><div id="side">
+      <p class="error" id="computerError" role="alert"></p></form></section>
+    </div><div id="side" data-in="work team">
       <h2 data-t="costs"></h2><div class="panel"><div class="tiles" id="tiles"></div><div id="shares"></div>
-        <form id="capForm"><label><span data-t="cap_label"></span><input id="cap" type="number" min="0" max="9999" step="0.01" required></label><button data-t="save"></button></form></div>
-      <h2 data-t="talk"></h2><div class="panel" id="talk"></div>
-    </div></div>
+        <form id="capForm" data-in="team"><label><span data-t="cap_label"></span><input id="cap" type="number" min="0" max="9999" step="0.01" required></label><button data-t="save"></button></form></div>
+      <section data-in="work"><h2 data-t="talk"></h2><div class="panel" id="talk"></div></section>
+    </div></div></div>
   </div>
 </main>
 <!-- include scripts.html -->

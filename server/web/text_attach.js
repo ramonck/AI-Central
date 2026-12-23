@@ -1,5 +1,6 @@
 // Texts of the attached files, in English|Portuguese|Spanish.
 Object.assign(TEXT, {
+  sees: 'sees pictures|enxerga imagens|ve imágenes',
   attach: 'Attach photo or file|Anexar foto ou arquivo|Adjuntar foto o archivo',
   file_reading: 'reading...|lendo...|leyendo...',
   file_part: 'large file: the AI gets the parts that matter to your request|arquivo grande: a IA recebe as partes ligadas ao seu pedido|archivo grande: la IA recibe las partes ligadas a tu pedido',

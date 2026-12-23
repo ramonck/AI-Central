@@ -92,6 +92,7 @@ function setLanguage(to) {
   } catch {}
   translate();
   attachers.forEach((a) => a.label());
+  drawTheme();
   drawConnect();
   drawLogin();
   if (data) {
@@ -104,4 +105,5 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && $('login').hidden) refresh();
 });
 translate();
+drawTheme();
 refresh();

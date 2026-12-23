@@ -50,16 +50,10 @@ $('logout').onclick = async () => {
   }
   startOver();
 };
-$('me').onclick = () => {
-  $('myAccount').hidden = !$('myAccount').hidden;
-  $('me').setAttribute('aria-expanded', !$('myAccount').hidden);
-};
 function drawPeople() {
   const { me } = data;
   if (!me.lang) savingLanguage || saveLanguage(); // the first time: keep what this browser was using
   else if (me.lang !== lang && !savingLanguage) return setLanguage(me.lang); // the person's choice follows them to any device
-  $('me').textContent = me.name;
-  $('myName').textContent = t('hello', me.name);
   $('peopleBox').hidden = !me.people;
   $('removeMe').hidden = me.id === 1;
   if (document.activeElement !== $('cap')) $('cap').value = data.cap;
