@@ -13,8 +13,9 @@ WATCH = """(() => {
   addEventListener('error', (e) => note(e.message ? e.message + ' (line ' + e.lineno + ')' : 'a file did not load'), true);
   addEventListener('unhandledrejection', (e) => note(e.reason));
   document.addEventListener('securitypolicyviolation', (e) => note('blocked from outside: ' + e.blockedURI));
-  window.check = (name, fn) => list.push([String(name), fn]);
-  window.wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const check = (name, fn) => list.push([String(name), fn]), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  // the tests get their tools as arguments, because a page may well have its own `check` or `wait`
+  Object.defineProperty(window, 'skynetTests', { value: (tests) => tests(check, wait).catch((e) => note('tests: ' + ((e && e.message) || e))) });
   const limit = (p, ms) => Promise.race([p, wait(ms).then(() => { throw new Error('took too long'); })]);
   const send = () => parent.postMessage({ skynet: TOKEN, report: r }, '*');
   addEventListener('load', async () => {
@@ -67,7 +68,7 @@ def runnable(page, tests, token):
     page = page[:at.end()] + head + page[at.end():] if at else head + page
     end = page.lower().rfind("</body>")
     end = end if end >= 0 else page.lower().rfind("</html>")
-    return page[:end] + script(tests or "") + page[end:]
+    return page[:end] + (script("skynetTests(async (check, wait) => {\n" + tests + "\n});") if tests else "") + page[end:]
 
 
 def clean_report(report):

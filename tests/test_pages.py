@@ -7,7 +7,7 @@ import browser
 import pages
 
 GOOD = """<!DOCTYPE html><html><head><title>x</title></head><body><button id="more">+</button><b id="n">0</b>
-<script>let n = 0; more.onclick = () => (document.getElementById('n').textContent = ++n); window.FINDINGS = ['peak: 40 per minute', { queue: 3 }];
+<script>let n = 0, wait = 3; const check = 1; more.onclick = () => (document.getElementById('n').textContent = ++n); window.FINDINGS = ['peak: 40 per minute', { queue: 3 }];
 let frames = 0; (function draw() { frames++; requestAnimationFrame(draw); })();</script></body></html>"""
 TESTS = """check('E1: counts', () => { more.click(); return document.getElementById('n').textContent === '1'; });
 check('E2: animates', async () => { const a = frames; await wait(300); if (frames <= a) throw new Error('still'); });
@@ -27,8 +27,8 @@ class Extract(unittest.TestCase):
 
     def test_watcher_comes_before_the_page(self):
         page = pages.runnable(GOOD, TESTS, 7)
-        self.assertLess(page.index("window.check ="), page.index("let n = 0"))
-        self.assertLess(page.index("let n = 0"), page.index("E1: counts"))
+        self.assertLess(page.index("skynetTests'"), page.index("let n = 0,"))
+        self.assertLess(page.index("let n = 0,"), page.index("E1: counts"))
         self.assertNotIn("wrong </script>", page)
 
     def test_report_is_never_trusted(self):
