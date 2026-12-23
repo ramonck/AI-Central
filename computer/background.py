@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Keeps the Skynet worker running without a window, from every login. Windows, Mac and Linux, with no administrator.
+"""Keeps the Skynet worker, and the server when it is on this same computer, running without a window, from every login. Windows, Mac and Linux, with no administrator.
 
 The system calls `background.py run` at login. People use install.py.
 """
+import json
 import os
 import plistlib
 import re
@@ -75,8 +76,37 @@ def end(p):
         p.kill()
 
 
+def central_environment(c, home=HOME):
+    """What server/central.py needs to work only for this computer."""
+    return dict(os.environ, SKYNET_LOCAL="1", SKYNET_TZ="local", SKYNET_WEB_PORT=str(c["port"]), SKYNET_DB=str(home / "data" / "central.db"),
+                SKYNET_KEY=str(home / "history.key"))
+
+
+class Program:
+    """One that must stay alive. When it fails, it is tried again a minute later."""
+
+    def __init__(self, script, env=None):
+        self.script, self.env, self.p, self.again = script, env, None, 0
+
+    def alive(self):
+        return bool(self.p) and self.p.poll() is None
+
+    def care(self, log):
+        if self.alive() or time.time() < self.again:
+            return
+        if self.p:
+            self.p, self.again = None, time.time() + 60
+            return
+        # python.exe with a hidden console: with pythonw.exe, each AI would open a window
+        python = str(Path(sys.executable).with_name("python.exe")) if WINDOWS else sys.executable
+        options = {"creationflags": subprocess.CREATE_NO_WINDOW} if WINDOWS else {}
+        with open(log, "ab") as out:
+            self.p = subprocess.Popen([python, "-u", "-X", "utf8", str(self.script)], cwd=HERE, stdin=subprocess.DEVNULL, env=self.env,
+                                      stdout=out, stderr=subprocess.STDOUT, **options)
+
+
 def run():
-    """Keep the worker alive until the file `stop` appears. A worker that fails is tried again every minute."""
+    """Keep the programs alive until the file `stop` appears."""
     stop, log = HERE / "stop", HERE / "log.txt"
     stop.unlink(missing_ok=True)
     held = lock(HERE)
@@ -88,22 +118,24 @@ def run():
     if not held:
         return
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    # python.exe with a hidden console: with pythonw.exe, each AI would open a window
-    python = str(Path(sys.executable).with_name("python.exe")) if WINDOWS else sys.executable
-    options = {"creationflags": subprocess.CREATE_NO_WINDOW} if WINDOWS else {}
-    p = None
+    programs = [Program(HERE / "worker.py")]
+    try:
+        c = json.loads((HERE / "config.json").read_text("utf-8-sig"))
+        if c.get("local"):
+            programs.insert(0, Program(HERE / "server" / "central.py", central_environment(c, HERE)))
+    except (OSError, ValueError, KeyError):
+        pass  # the worker says what is wrong
     try:
         while not stop.exists():
-            if log.exists() and log.stat().st_size > 1_000_000:
+            if log.exists() and log.stat().st_size > 1_000_000 and not any(p.alive() for p in programs):
                 log.replace(HERE / "log.old.txt")
-            with open(log, "ab") as out:
-                p = subprocess.Popen([python, "-u", "-X", "utf8", str(HERE / "worker.py")], cwd=HERE, stdin=subprocess.DEVNULL,
-                                     stdout=out, stderr=subprocess.STDOUT, **options)
-            if wait_for(lambda: stop.exists() or p.poll() is not None, float("inf")) and not stop.exists():
-                wait_for(stop.exists, 60)
+            for p in programs:
+                p.care(log)
+            time.sleep(0.3)
     finally:
-        if p:
-            end(p)
+        for p in programs:
+            if p.p:
+                end(p.p)
 
 
 # ---------------------------------------------------------------- start at login

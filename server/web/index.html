@@ -44,6 +44,9 @@
     <div id="bar"><button type="button" id="menu" aria-controls="nav" aria-expanded="false">☰</button><h2 id="where"></h2></div>
     <p id="demo" data-t="demo" hidden></p>
     <p class="error" id="notice" role="status"></p>
+    <section id="pairBox" class="sheet" hidden><h3 id="pairTitle"></h3><p data-t="pair_help"></p><p class="code" id="pairCode"></p>
+      <div class="actions"><button type="button" class="main" id="pairYes" data-t="pair_yes"></button><button type="button" id="pairNo" data-t="pair_no"></button></div>
+      <p class="error" id="pairError" role="alert"></p></section>
     <!-- include account.html -->
     <!-- include phone.html -->
     <!-- include moving.html -->
@@ -115,6 +118,7 @@
     <section id="connect" data-in="team">
       <h2 id="connectTitle"></h2>
       <p id="connectIntro" data-t="connect_intro"></p>
+      <div id="ownAis" class="own" hidden><button type="button" class="main" data-window="ais" data-t="connect_ais"></button><small role="status"></small><p data-t="or_key"></p></div>
       <form id="provider">
         <label><span data-t="service"></span><select id="service"></select></label>
         <div id="otherBox" class="grid" hidden>
@@ -147,11 +151,15 @@
     </section>
     <!-- include balance.html -->
     <section id="computersBox" data-in="team"><h2 data-t="computers"></h2><div class="list" id="computers"></div>
-    <form id="newComputer"><small data-t="computer_help"></small>
+    <div id="ownFolders" class="own" hidden><button type="button" data-window="folders" data-t="add_folder"></button><small role="status"></small></div>
+    <details id="newLines"><summary data-t="connect_computer"></summary><p data-t="line_help"></p>
+      <label><span data-t="line_mac"></span><input id="macLine" readonly></label><button type="button" id="copyMac" data-t="copy"></button>
+      <label><span data-t="line_windows"></span><input id="windowsLine" readonly></label><button type="button" id="copyWindows" data-t="copy"></button></details>
+    <details id="byToken"><summary data-t="by_token"></summary><form id="newComputer"><small data-t="computer_help"></small>
       <label><span data-t="computer_name"></span><input id="computerName" maxlength="60" autocomplete="off" required></label>
       <button data-t="add_computer"></button>
       <div id="tokenBox" hidden><p data-t="token_help"></p><input id="token" readonly><button type="button" id="copyToken" data-t="copy"></button></div>
-      <p class="error" id="computerError" role="alert"></p></form></section>
+      <p class="error" id="computerError" role="alert"></p></form></details></section>
     </div><div id="side" data-in="work team">
       <h2 data-t="costs"></h2><div class="panel"><div class="tiles" id="tiles"></div><div id="shares"></div>
         <form id="capForm" data-in="team"><label><span data-t="cap_label"></span><input id="cap" type="number" min="0" max="9999" step="0.01" required></label><button data-t="save"></button></form></div>

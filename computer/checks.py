@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import time
 
-from project import hidden, redact
+from project import git_program, hidden, redact
 
 WINDOWS = os.name == "nt"
 AI_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "META_API_KEY")
@@ -31,7 +31,7 @@ def kill(p):
 
 def git(folder, *args):
     """Output of a Git command that changes no file, or None."""
-    program = shutil.which("git")
+    program = git_program()
     if not program:
         return None
     try:

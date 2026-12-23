@@ -1,5 +1,6 @@
 // Who is here: sign-in, invitation, account, people, computers' tokens and the person's own cap.
 let savingLanguage = false,
+  localOnly = false,
   first = false,
   inviteCode = new URLSearchParams(location.hash.slice(1)).get('invite'), // after #, so it never reaches the server's logs
   removing = null; // the person about to be removed: {id, name}, or {} for oneself
@@ -9,7 +10,7 @@ if (inviteCode) history.replaceState(null, '', '/');
 async function hello() {
   drawLogin();
   try {
-    first = (await api('/api/hello')).first;
+    ({ first, local: localOnly } = await api('/api/hello'));
     drawLogin();
   } catch (e) {
     $('loginError').textContent = why(e);
@@ -19,6 +20,7 @@ function drawLogin() {
   $('loginHelp').textContent = t(inviteCode ? 'join_help' : first ? 'first_help' : 'login_help');
   $('enter').textContent = t(inviteCode ? 'join' : 'enter');
   $('password').autocomplete = inviteCode ? 'new-password' : 'current-password';
+  drawLocalLogin(localOnly);
 }
 /** Another person may be next: start the page from zero, so nothing of the last one stays in memory. */
 function startOver() {
@@ -58,6 +60,7 @@ function drawPeople() {
   $('peopleBox').hidden = !me.people;
   $('removeMe').hidden = me.id === 1;
   if (document.activeElement !== $('cap')) $('cap').value = data.cap;
+  drawLocal();
   if (!me.people) return;
   const day = (s) => new Date(s * 1000).toLocaleDateString(lang);
   $('people').replaceChildren(
@@ -142,7 +145,7 @@ $('invite').onclick = async () => {
     $('myError').textContent = why(e);
   }
 };
-for (const [b, field] of [['copyInvite', 'inviteLink'], ['copyToken', 'token']])
+for (const [b, field] of [['copyInvite', 'inviteLink'], ['copyToken', 'token'], ['copyMac', 'macLine'], ['copyWindows', 'windowsLine']])
   $(b).onclick = async () => {
     $(field).select();
     await navigator.clipboard?.writeText($(field).value).then(

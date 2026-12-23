@@ -6,7 +6,6 @@ config.json: nothing the server sends can widen them.
 """
 import json
 import re
-import shutil
 import signal
 import sys
 import threading
@@ -19,7 +18,8 @@ from browser import find_browser, test_page
 from checks import RUNNING, kill
 from commands import codex_features, muse_ready
 from job import chore, execute
-from project import github_name, redact
+from programs import find, signed_out
+from project import git_program, github_name, redact
 from quota import Reader, muse_plan
 
 HERE = Path(__file__).resolve().parent
@@ -46,6 +46,9 @@ def load_config():
         if p["edit"] and not (folder / ".git").exists():
             print(f"Note: {name} is not a Git repository, so it is read-only (changes could not be undone).")
             p["edit"] = False
+        if p["edit"] and not git_program():
+            print(f"Note: Git is not installed, so {name} is read-only (changes could not be undone).")
+            p["edit"] = False
         if not isinstance(p.get("check", ""), str):
             sys.exit(f"{name}: check must be the test command, such as \"npm test\".")
     c.setdefault("projects", {})
@@ -67,8 +70,11 @@ class Server:
 def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # leaves through `finally`, which ends the AI too
     c = load_config()
-    programs = {v: c.get(v) or shutil.which(v) for v in ("claude", "codex", "muse") if c.get(v) is not False}
+    programs = {v: c.get(v) or find(v) for v in ("claude", "codex", "muse") if c.get(v) is not False}
     programs = {v: path for v, path in programs.items() if path}
+    for v in [v for v in ("claude", "codex") if v in programs and signed_out(v, programs[v])]:
+        print(f"Note: {v} is not signed in with a subscription, so it will not be used.")
+        del programs[v]
     if "codex" in programs:
         c["codex_off"] = codex_features(programs["codex"])
         if c["codex_off"] is None:

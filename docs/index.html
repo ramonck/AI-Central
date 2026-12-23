@@ -35,7 +35,7 @@
   <div class="say">
     <h1 data-t="h1">All your AIs, one page. This time, they work for you.</h1>
     <p data-t="lead">Say what you want. Skynet picks the right AI for each step, plans, builds, tests and only then calls it ready.</p>
-    <p class="go"><a class="btn" href="#install" data-t="go1">Install on your server</a>
+    <p class="go"><a class="btn" href="#install" data-t="go1">Install on your computer</a>
       <a class="btn line" href="https://github.com/ramonck/Skynet" data-t="go2">See it on GitHub</a></p>
   </div>
 </section>
@@ -103,7 +103,7 @@
 </section>
 
 <section class="band deep" id="yours">
-  <h2 data-t="y1">It runs on your server and obeys your limits.</h2>
+  <h2 data-t="y1">It runs on your computer or server and obeys your limits.</h2>
   <div class="facts">
     <p><strong>34 MB</strong><span data-t="y2">of memory with one person, measured idle. A small server is enough.</span></p>
     <p><strong>AES-256</strong><span data-t="y3">encrypts requests, answers, specs and history. The key stays on your server.</span></p>
@@ -113,19 +113,20 @@
 </section>
 
 <section class="band" id="install">
-  <h2 data-t="i1">Look first. Install when you like it.</h2>
+  <h2 data-t="i1">Paste one line and start.</h2>
   <div class="two">
     <div>
-      <h3 data-t="i2">See it now, with no account</h3>
-      <p data-t="i3">Opens the page with invented data on your computer. Needs only Git and Python 3.9 or newer.</p>
-      <div class="code"><pre><code>git clone https://github.com/ramonck/Skynet.git
-cd Skynet
-python3 server/demo.py</code></pre><button data-t="copy">Copy</button></div>
-      <p data-t="i4">Open <b>http://localhost:8790</b> with the name <b>Ana</b> and the password <b>demo</b>.</p>
+      <h3 data-t="i2">On your computer, with one line</h3>
+      <p data-t="i3">Installs what is missing, connects the subscriptions you already have and opens the page. No server, no API key, no administrator.</p>
+      <p><b data-t="i10">Mac or Linux: open Terminal and paste</b></p>
+      <div class="code"><pre><code>curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh</code></pre><button data-t="copy">Copy</button></div>
+      <p><b data-t="i11">Windows: open PowerShell and paste</b></p>
+      <div class="code"><pre><code>irm https://ramonck.github.io/Skynet/install.ps1 | iex</code></pre><button data-t="copy">Copy</button></div>
+      <p data-t="i4">To uninstall, run <b>install.py uninstall</b>, as the guide shows.</p>
     </div>
     <div>
-      <h3 data-t="i5">Install it for real</h3>
-      <p data-t="i6">On a Debian 11+ or Ubuntu 22.04+ machine that stays on, with 1 GB of memory.</p>
+      <h3 data-t="i5">Optional: a server that never sleeps</h3>
+      <p data-t="i6">For tasks at any hour, your phone and more than one computer. Debian 11+ or Ubuntu 22.04+, with 1 GB of memory.</p>
       <div class="code"><pre><code>git clone https://github.com/ramonck/Skynet.git skynet
 cd skynet/server
 sudo bash install.sh</code></pre><button data-t="copy">Copy</button></div>

@@ -146,6 +146,34 @@ Un servidor atiende hasta 50 personas, y cada una tiene sus propias cosas.
 
 ## Instalación
 
+### En tu computadora, con una línea
+
+Sin servidor, clave de API, Tailscale ni administrador, y sin instalar nada antes.
+
+**Mac o Linux:** abre Terminal, pega y presiona Enter:
+
+```
+curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh
+```
+
+**Windows:** abre PowerShell, pega y presiona Enter:
+
+```
+irm https://ramonck.github.io/Skynet/install.ps1 | iex
+```
+
+Descarga su propio Python, pregunta qué suscripciones tienes (Claude, ChatGPT, Muse Code), instala el programa oficial de cada una si falta y abre el navegador para que entres. Después se abre la página de Skynet, sin contraseña. La próxima vez, usa el icono de Skynet.
+
+- **Tus carpetas:** en la página, en Ajustes, "Añadir una carpeta de proyecto" abre una ventana para elegir la carpeta y qué pueden hacer las IA en ella.
+- **Solo en esta computadora:** la página responde solo en `127.0.0.1`, al navegador abierto por el icono. Proyectos, historial y claves quedan en `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`). Copia esa carpeta para tener un respaldo.
+- **Con la computadora encendida:** Skynet se inicia cuando entras y trabaja mientras está despierta. Para tareas a cualquier hora, o para el teléfono, usa [un servidor](#qué-necesita-el-servidor). Por ahora, los proyectos no pasan de uno a otro.
+- **Actualizar:** pega la misma línea otra vez. Todo sigue ahí.
+- **Desinstalar:** Mac y Linux: `~/.skynet-python/*/bin/python3 ~/.skynet/install.py uninstall`. Windows: `& (gi "$env:LOCALAPPDATA\SkynetPython\*\python.exe") "$env:LOCALAPPDATA\Skynet\install.py" uninstall`. Pregunta antes de borrar tus proyectos.
+- Los videos de los canales también necesitan [ffmpeg](https://ffmpeg.org/download.html).
+
+El resto de esta página es opcional: un servidor que queda siempre encendido.
+
+
 ### Qué necesita el servidor
 
 Un servidor pequeño en la nube (VPS), un mini PC o una computadora vieja que quede encendida.
@@ -233,13 +261,12 @@ Abre la dirección que muestra `sudo tailscale serve status`. Después apaga Tai
 
 **Suscripciones (Claude, ChatGPT o Muse Code), en tu computadora:**
 
-1. Instala [Python 3.9+](https://www.python.org/downloads/) (en Windows, no uses el de Microsoft Store) y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), [Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions) o más de uno. Inicia sesión una vez. Muse Code debe entrar con la suscripción (`muse login`): con una clave de API cobraría por uso, así que Skynet no lo usa.
-2. En la página, en "Computadoras", escribe un nombre y crea el token. Se muestra una sola vez.
-3. [Descarga este repositorio](https://github.com/ramonck/Skynet/archive/refs/heads/main.zip), descomprímelo y abre la carpeta `computer`.
-4. Windows: haz doble clic en `install.py`. Mac o Linux: ejecuta `python3 install.py` en esa carpeta.
-5. Responde las preguntas: dirección, token y carpetas de los proyectos.
+1. En esa computadora, pega [la misma línea](#en-tu-computadora-con-una-línea). Encuentra tu Skynet en tu red Tailscale. Para otra dirección, copia la línea de la página, en Ajustes, "Conectar una computadora".
+2. Se abre la página de tu Skynet. Si su código es igual al de la ventana del instalador, haz clic en "Sí, conectar". No hay token que copiar.
+3. Entra en tus suscripciones en el navegador. Muse Code debe usar la suscripción: con una clave de API cobraría por uso, así que Skynet no lo usa.
+4. Elige las carpetas de los proyectos. Para añadir otras después, abre `install.py` en `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`) como en "Desinstalar" arriba, con `folders` en lugar de `uninstall`.
 
-Después funciona sin ventana y se inicia solo cuando entras a la computadora. No necesita administrador. Abre `install.py` otra vez para detenerlo, cambiar ajustes, ver el registro o desinstalarlo. También funcionan `python3 install.py stop`, `start`, `status`, `log` y `uninstall`.
+Después funciona sin ventana y se inicia solo cuando entras a la computadora. Los comandos `stop`, `start`, `status`, `log` y `uninstall` también funcionan.
 
 Si antes usabas `worker.py` en una ventana abierta, ciérrala.
 

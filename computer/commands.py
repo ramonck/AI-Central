@@ -29,7 +29,8 @@ UNREADABLE = [f"Read(**/{x})" for x in (".env", ".env.*", "*.pem", "*.key", ".gi
 # Codex features to switch off. With them on, Codex has a terminal and can read files anywhere on the computer.
 CODEX_OFF = """shell_tool unified_exec code_mode_host view_image multi_agent multi_agent_v2 apps plugins hooks browser_use
 browser_use_external in_app_browser computer_use image_generation goals tool_suggest sleep_tool shell_snapshot memories
-workspace_dependencies model_catalog_lookup model_catalog_in_context""".split()
+workspace_dependencies unified_exec_tty browser_use_full_cdp_access remote_plugin skill_mcp_dependency_install daemon_auto_start
+model_catalog_lookup model_catalog_in_context""".split()
 CODEX_REQUIRED = {"shell_tool", "unified_exec", "code_mode_host"}
 
 # Muse Code with no tool at all: it can only answer. It starts no connector either, because the folder is never marked as trusted.
