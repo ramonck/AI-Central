@@ -1,5 +1,5 @@
 # Skynet: index for any AI agent
-Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here, open only that one; use `grep -n "def name"` for the rest. READMEs are for people: skip them unless you change them.
+Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here, open only that one. READMEs are for people: skip them unless you change them.
 
 server/
 - `core.py`: settings, limits, `Refused`, one database per person: `sql`, `one`, `insert` act on whoever `acting(id)` set for this thread (tables in `prepare`; `home()` for files; `SECRET` lists the encrypted columns). `vault.py`: AES-256-GCM and the key
@@ -12,7 +12,7 @@ server/
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
 - `github.py`: access per person, repositories, and the server acting as a computer: reads a repository, delivers edits as a pull request
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
-- Channels: `channels.py`: create, change, state. `posts.py`: plan > write > make > publish. `script.py`: prompts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: YouTube, Instagram, TikTok. `media.py`: public port of the files being posted. `fetch.py`: HTTP call to a service
+- Channels: `channels.py`: create, change, state. `posts.py`: plan > write > make > publish. `script.py`: prompts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: social networks. `media.py`: public port. `fetch.py`: HTTP call to a service
 - `people.py`: accounts, invitations, tokens (`people.db`). `signin.py`: login, sessions
 - `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`
 - `central.py`: start, `LOOPS` (one thread per person each), commands. `install.sh`: systemd. `demo.py`: the page with invented data (`demo_creation.py`)
