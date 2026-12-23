@@ -145,6 +145,7 @@ function attacher(area, changed = () => {}) {
   async function eyes() {
     clearTimeout(looking);
     note.textContent = '';
+    if (files.length && (inShared() || (here() && watchers === place))) note.textContent = t('file_shared'); // the answer goes to a history others see
     if (!files.some((f) => f.pictures)) return;
     try {
       await api('/api/plan', { prompt: '-', attached: me.now() });

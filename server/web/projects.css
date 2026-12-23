@@ -19,3 +19,6 @@
 #githubForget { margin-bottom: 14px }
 #projectPull { display: block; margin-bottom: 8px; font-size: 14px }
 #newProject small { margin: 0 0 12px }
+#shareForm { border: 0; padding: 0; background: none; align-items: end }
+#guests { background: var(--bg); margin-bottom: 14px }
+#sharedPanel > button { margin-top: 10px }

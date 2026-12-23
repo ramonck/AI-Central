@@ -63,13 +63,15 @@ def recall(project, query, limit=4000, newest=False):
         row = one("SELECT id FROM projects WHERE name=?", project)
         project = row and row["id"]
     groups, words = {}, words_of(query)
-    for r in sql("SELECT * FROM history WHERE project_id=? AND kind!='draft' ORDER BY id DESC LIMIT ?", project, READ):
+    # one text in memory at a time: a long history can be larger than the memory of the server
+    text = lambda r: (one("SELECT text FROM history WHERE id=?", r["id"]) or {"text": ""})["text"]
+    for r in sql("SELECT id, task_id, kind, author, created FROM history WHERE project_id=? AND kind!='draft' ORDER BY id DESC LIMIT ?", project, READ):
         groups.setdefault(r["task_id"] if r["task_id"] and r["kind"] != "spec" else ("entry", r["id"]), []).insert(0, r)
     # a request without an outcome teaches nothing, and may be the very task that is asking
     groups = [g for g in groups.values() if any(r["kind"] in USEFUL for r in g)]
-    found = [words_of(" ".join(r["text"] for r in g)) for g in groups]
+    found = [set().union(*(words & words_of(text(r)) for r in g)) for g in groups]
     weight = {w: math.log(1 + len(groups) / sum(w in f for f in found)) for w in words if any(w in f for f in found)}
-    scores = [sum(weight[w] for w in words & f) for f in found]
+    scores = [sum(weight[w] for w in f) for f in found]
     order = sorted((i for i in range(len(groups)) if scores[i] > 0), key=lambda i: (-scores[i], i))
     if newest and groups:
         order = [0] + [i for i in order if i]
@@ -78,10 +80,10 @@ def recall(project, query, limit=4000, newest=False):
         size, lines = min(room, max(limit // 3, 400)), []
         for r in groups[i]:
             day = datetime.fromtimestamp(r["created"], TZ).strftime("%Y-%m-%d")
-            lines.append(f"[{day}, {r['kind']}, {r['author'] or 'owner'}] " + best_part(r["text"], words, max(80, size // len(groups[i]) - 60)))
-        text = "\n".join(lines)
-        if len(text) + 2 > room:
+            lines.append(f"[{day}, {r['kind']}, {r['author'] or 'owner'}] " + best_part(text(r), words, max(80, size // len(groups[i]) - 60)))
+        piece = "\n".join(lines)
+        if len(piece) + 2 > room:
             break
-        out.append(text)
-        room -= len(text) + 2
+        out.append(piece)
+        room -= len(piece) + 2
     return "\n\n".join(out)

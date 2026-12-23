@@ -3,7 +3,7 @@ let before = null; // where "Back" returns to from a new project
 const REQUESTS = ['prompt', 'createPrompt'],
   texts = {}, // a request typed but not sent stays in its own project
   isProject = () => typeof place === 'number',
-  view = () => (isProject() || place === 'chat' ? 'work' : place);
+  view = () => (isProject() || place === 'chat' || inShared() ? 'work' : place);
 // a schedule whose project is gone, or that never had one, shows in the chat
 const scheduledHere = (s) => (place === 'chat' ? !data.projects.some((p) => p.name === s.project) : s.project === here()?.name);
 
@@ -37,7 +37,7 @@ function drawNav() {
     list = data.projects.map((p) =>
       p.draft || asks.has(p.id) ? placeButton(p.id, p.name, t('draft_ready'), 'wait') : placeButton(p.id, p.name, busy.has(p.id) && t('running'), 'running'),
     );
-  $('folders').replaceChildren(...(list.length ? list : [el('small', '', t('no_projects_yet'))]));
+  $('folders').replaceChildren(...(list.length ? list : [el('small', '', t('no_projects_yet'))]), ...sharedPlaces());
   $('places').replaceChildren(
     placeButton('chat', t('chat'), busy.has('chat') && t('running'), 'running'),
     placeButton('channels', t('where_channels')),
@@ -49,7 +49,7 @@ function drawNav() {
     else $(id).removeAttribute('aria-current');
   if (!savingTheme && data.me.theme !== theme) setTheme(data.me.theme); // the person's choice follows them to any device
   $('app').dataset.view = view();
-  $('where').textContent = here()?.name || (place === 'account' ? t('hello', data.me.name) : t({ chat: 'chat', new: 'new_project' }[place] || 'where_' + place));
+  $('where').textContent = (here() || inShared())?.name || (place === 'account' ? t('hello', data.me.name) : t({ chat: 'chat', new: 'new_project' }[place] || 'where_' + place));
 }
 function drawTheme() {
   $('theme').textContent = isLight() ? '☾ ' + t('to_dark') : '☀ ' + t('to_light');

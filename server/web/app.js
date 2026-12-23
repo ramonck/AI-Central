@@ -72,7 +72,8 @@ $('new').onsubmit = async (e) => {
   $('newError').textContent = '';
   try {
     const attached = await withNew.ids();
-    await api('/api/task', { ...request(), attached, frequency: $('frequency').value, day: $('day').value, hour: $('hour').value, parent });
+    const shared = inShared();
+    await api(shared ? '/api/shared/ask' : '/api/task', { ...(shared && { id: shared.id }), ...request(), attached, frequency: $('frequency').value, day: $('day').value, hour: $('hour').value, parent });
     $('prompt').value = '';
     withNew.clear();
     $('edit').checked = $('urgent').checked = $('respec').checked = false;

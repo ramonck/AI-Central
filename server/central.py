@@ -8,6 +8,7 @@ Standard library only (Python 3.9+). Three ports, all bound to 127.0.0.1:
 """
 import getpass
 import os
+import queue
 import re
 import sqlite3
 import sys
@@ -19,6 +20,7 @@ import github
 import people
 import posts
 import rates
+import sharing
 import vision
 from api import work_api
 from core import Gone, Refused, SECRET, VALID_NAME, acting, connection, is_open, lock, sql
@@ -42,37 +44,63 @@ def engine():
     run_schedules(request)
     advance()
     creation.advance()
+    sharing.deliver()
     reassess()
     vision.learn()
     return work_api()
 
 
-LOOPS = (engine, github.work, posts.engine)  # each runs in its own thread for each person, who is already set; so nobody waits for another's work, nor a task for files or a video
-
-
-def run(loop, who, stop):
-    while not stop.is_set() and is_open(who):
-        try:
-            with acting(who):
-                again = loop()
-        except Gone:  # the account was removed
-            return
-        except Exception as e:
-            print(f"{loop.__name__}: {type(e).__name__}", file=sys.stderr, flush=True)
-            again = False
-        if not again:
-            stop.wait(3)
+LOOPS = (engine, github.work, posts.engine)  # one pass of each, for each person, every 3 seconds
+READY = 2  # threads that stay; more start while tasks, files or videos keep these busy, so nobody waits for another's work
 
 
 def supervise(stop=None):
-    """Starts the loops of everyone, including who joins later. `stop` is an event that ends them, for the tests."""
-    started, stop = set(), stop or threading.Event()
+    """Runs the loops of everyone, including who joins later, in as few threads as possible: an idle person costs none."""
+    stop, jobs, going, threads = stop or threading.Event(), queue.SimpleQueue(), set(), []
+
+    def work():
+        while job := jobs.get():
+            loop, who = job
+            again = False
+            try:
+                if is_open(who):
+                    with acting(who):
+                        again = loop()
+            except Gone:  # the account was removed
+                pass
+            except Exception as e:
+                print(f"{loop.__name__}: {type(e).__name__}", file=sys.stderr, flush=True)
+            if again:
+                jobs.put(job)
+            else:
+                going.discard(job)
+            with lock:
+                if len(threads) > READY and jobs.empty() and threading.current_thread() in threads:
+                    return threads.remove(threading.current_thread())
+
+    def hire():
+        t = threading.Thread(target=work, daemon=True)
+        t.start()
+        with lock:
+            threads.append(t)
+
+    for _ in range(READY):
+        hire()
     while not stop.is_set():
-        now = {(loop, who) for who in people.everyone() for loop in LOOPS}
-        for loop, who in now - started:
-            threading.Thread(target=run, args=(loop, who, stop), daemon=True).start()
-        started = now
-        stop.wait(3)
+        try:  # trouble here must never stop everyone's work
+            for job in [(loop, who) for who in people.everyone() for loop in LOOPS]:
+                if job not in going:  # the last pass may still be working
+                    going.add(job)
+                    jobs.put(job)
+            for _ in range(3):
+                stop.wait(1)
+                if not jobs.empty():  # everyone is busy
+                    hire()
+        except Exception as e:
+            print(f"supervise: {type(e).__name__}", file=sys.stderr, flush=True)
+            stop.wait(3)
+    for _ in list(threads):
+        jobs.put(None)
 
 
 def decrypted_copy(path):

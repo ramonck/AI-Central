@@ -10,7 +10,7 @@ Funciona com uma IA só ou com várias. Nenhuma é obrigatória.
 
 **Como montar:** [o que o servidor precisa ter](#o-que-o-servidor-precisa-ter) · [como as partes se encaixam](#como-as-partes-se-encaixam) · [as etapas, com links](#as-etapas)
 
-- **Servidor leve:** só Python, sem dependências. Usou de 30 a 46 MB de memória nos testes.
+- **Servidor leve:** só Python, sem dependências. Nos testes, usou 33 MB de memória com uma pessoa e 61 MB com 50 contas.
 - **Arquivos no pedido:** fotos, PDF, Word, Excel, PowerPoint e texto, até 25 MB cada, pelo botão, arrastando ou colando, também no celular. A IA recebe só o texto que importa para o pedido, e imagens vão só para uma IA que provou que enxerga. Os arquivos ficam criptografados, são só de quem anexou e são apagados junto com a tarefa (30 dias) ou com o agendamento que os usa.
 - **Agenda:** tarefas diárias ou semanais, mostrando antes quais IAs vão trabalhar.
 - **Revisão:** uma segunda IA pode conferir o resultado.
@@ -102,6 +102,7 @@ Um servidor atende até 50 pessoas, e cada uma tem as próprias coisas.
 - **Entrar:** a página pergunta quem é você. Quem instalou o servidor escolhe um nome na primeira entrada, com a senha criada na instalação. Por padrão a sessão termina com o navegador; "Só eu uso este aparelho" mantém por 7 dias.
 - **Quem pode ter conta:** só quem for convidado por quem instalou o servidor. Clique no seu nome e em "Convidar alguém": o link vale uma vez, por 7 dias.
 - **O que é seu:** projetos, histórico, chaves de IA, acesso ao GitHub, computadores, assistentes, canais, idioma, gastos e teto. Cada pessoa tem um arquivo de banco de dados separado. Pela página, ninguém vê nem usa o que é seu, nem quem instalou o servidor.
+- **Compartilhar um projeto:** desligado até você ligar, no próprio projeto, uma pessoa por vez. "Só ver" mostra o contexto, a especificação e o histórico. "Ver e fazer pedidos" também deixa a pessoa pedir: o pedido usa as IAs e o teto dela, e a resposta entra no histórico do projeto. Quem é convidado não altera arquivos nem a sua especificação.
 - **O limite disso:** quem controla a máquina como root consegue ler tudo nela. Só entre no servidor de alguém em quem você confia. Modelos gratuitos instalados no próprio servidor, como os do Ollama, podem ser usados por todos.
 - **Rede privada:** cada pessoa precisa de acesso ao servidor pelo Tailscale. Compartilhe com ela só esta máquina.
 - **Esqueceu a senha:** `sudo skynet as NOME password`. Os outros comandos também aceitam `as NOME`; sem isso, valem para quem instalou o servidor. `sudo skynet people` lista as contas.
@@ -117,7 +118,7 @@ Um servidor pequeno na nuvem (VPS), um mini PC ou um computador antigo que fique
 |---|---|---|
 | Sistema | Debian 11+ ou Ubuntu 22.04+, com systemd | O instalador usa `apt` e systemd |
 | Processador | 1 núcleo | Com 2 núcleos, os vídeos dos canais ficam prontos mais rápido. Não precisa de placa de vídeo |
-| Memória | 1 GB | O Skynet usou 30 MB parado e 46 MB com tarefas por API em andamento. Montar um vídeo somou até 170 MB. O serviço nunca passa de 800 MB |
+| Memória | 1 GB | Parado, o Skynet usou 33 MB com uma pessoa e 61 MB com 50 contas. Textos, arquivos e vídeos grandes são lidos do disco em partes. Montar um vídeo somou até 170 MB, um de cada vez. O serviço nunca passa de 800 MB |
 | Disco | 10 GB | O Skynet ocupa menos de 1 MB. O resto é para o sistema, o ffmpeg, o histórico, os vídeos e as cópias temporárias de repositórios (até 400 MB cada) |
 | Programas | Python 3.9+ | Já vem nesses sistemas. O instalador adiciona o ffmpeg, usado só pelos canais |
 | Rede | Acesso à internet, de saída | Nenhuma porta para abrir no roteador ou no firewall: o Tailscale faz a conexão privada |

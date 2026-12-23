@@ -5,6 +5,7 @@ Object.assign(TEXT, {
   file_reading: 'reading...|lendo...|leyendo...',
   file_part: 'large file: the AI gets the parts that matter to your request|arquivo grande: a IA recebe as partes ligadas ao seu pedido|archivo grande: la IA recibe las partes ligadas a tu pedido',
   file_scan: 'scanned, {0} page(s) sent as pictures|digitalizado, {0} página(s) enviadas como imagem|escaneado, {0} página(s) enviadas como imagen',
+  file_shared: 'Only you can open the file, but its name and the answer go to the history of this shared project.|Só você abre o arquivo, mas o nome dele e a resposta entram no histórico deste projeto compartilhado.|Solo tú abres el archivo, pero su nombre y la respuesta entran en el historial de este proyecto compartido.',
   file_remove: 'Remove {0}|Remover {0}|Quitar {0}',
   file_failed: 'The file did not get through. Try again.|O arquivo não chegou. Tente de novo.|El archivo no llegó. Inténtalo de nuevo.',
   file_remove_bad: 'Remove the file that could not be read, then send.|Remova o arquivo que não pôde ser lido e envie.|Quita el archivo que no se pudo leer y envía.',

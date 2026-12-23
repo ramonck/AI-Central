@@ -99,6 +99,7 @@ def db_path(who):
 
 def home():
     """A private folder for the files of this person."""
+    connection()  # none for an account that was removed
     folder = DB_PATH.parent / "files" / str(person())
     folder.mkdir(parents=True, exist_ok=True)
     return folder
@@ -118,6 +119,13 @@ def erase_person(who):
         shutil.rmtree(DB_PATH.parent / "files" / str(who), ignore_errors=True)
 
 
+def sweep(known):
+    """Files written while an account was being removed."""
+    for folder in (DB_PATH.parent / "files").glob("*"):
+        if folder.name.isdigit() and int(folder.name) not in known:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
 def open_db(unlock=True, who=None):
     """The commands use unlock=False: they never touch private text and may not read the key.
     Without `who`, opens the first person's database and this thread goes on working for them (commands, demo, tests)."""
@@ -133,12 +141,13 @@ def prepare(unlock):
     path.parent.mkdir(parents=True, exist_ok=True)
     if person() in _open:
         _open.pop(person()).close()
-    db = _open[person()] = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10)
+    db = _open[person()] = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10, cached_statements=16)  # small, because everyone has one open
     db.row_factory = sqlite3.Row
     db.executescript("""
       PRAGMA journal_mode=WAL;
       PRAGMA secure_delete=ON;
       PRAGMA cache_spill=OFF;
+      PRAGMA cache_size=-256;
       PRAGMA temp_store=MEMORY;
       CREATE TABLE IF NOT EXISTS tasks(
         id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, prompt TEXT, context TEXT, edit INTEGER, computer TEXT,
@@ -193,6 +202,7 @@ def prepare(unlock):
             ("tasks", "criteria TEXT"), ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0"),  # both also inside cost and tokens
             ("tasks", "project_id INTEGER"), ("tasks", "purpose TEXT"), ("tasks", "chat INTEGER DEFAULT 0"), ("tasks", "run TEXT"),
             ("tasks", "pictures INTEGER DEFAULT 0"), ("tasks", "creation INTEGER"), ("tasks", "step TEXT"),  # a stage of a creation
+            ("tasks", "shared INTEGER"), ("tasks", "delivered INTEGER DEFAULT 0"),  # a request in a project of another person
             ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"), ("ais", "price_in REAL"), ("ais", "price_out REAL")):
         if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
             sql(f"ALTER TABLE {table} ADD COLUMN {column}")
