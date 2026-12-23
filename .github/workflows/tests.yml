@@ -48,11 +48,12 @@ jobs:
           Invoke-RestMethod http://127.0.0.1:8788/api/hello
           Get-Content "$env:LOCALAPPDATA\Skynet\log.txt"
           if (-not (Test-Path ([Environment]::GetFolderPath('Desktop') + '\Skynet.lnk'))) { throw 'no icon' }
-          'y' | & (Get-Item "$env:LOCALAPPDATA\SkynetPython\*\python.exe") "$env:LOCALAPPDATA\Skynet\install.py" uninstall
+          $python = (Get-Item "$env:LOCALAPPDATA\SkynetPython\*\python.exe").FullName
+          cmd /c "echo y| $python $env:LOCALAPPDATA\Skynet\install.py uninstall"  # PowerShell's own pipe would add a mark before the y
           Start-Sleep 12
           if ((Test-Path "$env:LOCALAPPDATA\Skynet") -or (Test-Path "$env:LOCALAPPDATA\SkynetPython")) { throw 'something was left' }
       - name: TEMPORARY official installers
-        if: matrix.python == '3.13'
+        if: always() && matrix.python == '3.13'
         continue-on-error: true
         working-directory: computer
         run: python -X utf8 -c "import programs as p; r={n:(p.install(n), p.find(n) and p.ask(p.find(n),'--version')[:80], p.find(n) and p.signed_in(n,p.find(n)), n!='muse' and p.find(n) and p.signed_out(n,p.find(n))) for n in p.NAMES}; print('RESULT', r); import commands as c; print('RESULT', c.muse_ready(p.find('muse')), c.codex_features(p.find('codex')))"
