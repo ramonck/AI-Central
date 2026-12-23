@@ -1,6 +1,7 @@
 """HTTP: connector port, web interface API, login and worker endpoints."""
 import json
 import re
+import time
 from http.server import BaseHTTPRequestHandler
 
 import attachments
@@ -42,6 +43,26 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 30
 
+    def parse_request(self):
+        ok = super().parse_request()
+        size = self.headers.get("Content-Length", "") if ok else ""
+        self.unread = int(size) if size.isdecimal() and len(size) < 12 else 0  # what is still coming
+        return ok
+
+    def pull(self, size):
+        data = self.rfile.read(size)
+        self.unread -= len(data)
+        return data
+
+    def drain(self):
+        """Take in the rest of a refused upload: closing before that makes the other side lose the answer and see a network error."""
+        end = time.monotonic() + self.timeout
+        try:
+            while 0 < self.unread <= attachments.MAX_FILE * 2 and time.monotonic() < end and self.pull(min(self.unread, 65536)):
+                pass
+        except OSError:
+            pass  # the other side left
+
     def log_message(self, *args):
         pass  # never log prompts or tokens
 
@@ -57,6 +78,8 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
         self.end_headers()
         self.wfile.write(body)
+        if code >= 400:
+            self.drain()
 
     def stream(self, pieces, content_type, extra=()):
         """Sends a long text without ever holding all of it. In chunks, so the browser notices if it stops halfway."""
@@ -81,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
         if not 0 <= size <= limit:
             return self.fail(413, "bad_request", "invalid size")
         try:
-            data = json.loads(self.rfile.read(size) or b"{}")
+            data = json.loads(self.pull(size) or b"{}")
         except (ValueError, RecursionError):
             data = None
         if not isinstance(data, dict):

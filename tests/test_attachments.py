@@ -2,6 +2,7 @@
 import http.client
 import json
 import shutil
+import socket
 import time
 import tracemalloc
 import unittest
@@ -306,6 +307,19 @@ class Web(Server):
         self.assertIn("sandbox", headers["Content-Security-Policy"])
         self.assertEqual(json.loads(raw("POST", "/api/file", b"MZ\0\0", **self.page())[1])["code"], "file_kind")
         self.assertEqual(raw("GET", "/api/file/99")[0], 404)
+
+    def test_a_refusal_arrives_even_with_the_file_still_on_its_way(self):
+        size = 3_000_000
+        with socket.create_connection(("127.0.0.1", self.web), timeout=10) as s:
+            s.sendall(f"POST /api/file HTTP/1.1\r\nHost: x\r\nContent-Length: {size}\r\n\r\n".encode())
+            for _ in range(size // 100_000):  # the answer is ready long before the end
+                s.sendall(b"x" * 100_000)
+                time.sleep(0.01)
+            answer = b""
+            while piece := s.recv(65536):
+                answer += piece
+        self.assertIn(b" 403 ", answer)
+        self.assertIn(b'"origin"', answer)
 
 
 if __name__ == "__main__":
