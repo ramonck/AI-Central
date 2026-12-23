@@ -1,5 +1,4 @@
 """One task on this computer: its own copy of the project, the work, the free checks and the delivery into the real folder."""
-import re
 import tempfile
 import threading
 from contextlib import contextmanager
@@ -14,11 +13,10 @@ from readiness import TEST, measure, read
 from readiness import names as symbols
 from run import MAX_RESULT, run
 
-HERE = Path(__file__).resolve().parent
 LOCKS = {}  # one per project: only one task at a time writes to the real folder
 
 
-def execute(server, c, programs, t, slot=0):
+def execute(server, c, programs, t):
     """Do one step and check the files it changed. Returns (status, text, tokens, when the quota resets, checks for the server)."""
     p = c["projects"].get(t["project"]) if t["project"] else None
     if not (p and p["edit"] and t["edit"]) or t.get("gather"):
@@ -26,7 +24,7 @@ def execute(server, c, programs, t, slot=0):
     lock = LOCKS.setdefault(t["project"], threading.Lock())
     try:
         with turn(server, t, lock):
-            copy = Copy(p["folder"], HERE / "copies" / str(slot) / re.sub(r"[^\w-]", "_", t["project"]))
+            copy = Copy(p["folder"])
     except OSError as e:
         if t.get("rules"):
             return "failed", f"This project cannot be copied, so nothing was changed: {redact(str(e))}", 0, None, {}

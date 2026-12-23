@@ -60,33 +60,26 @@ class Repo:
 
 
 class Copy:
-    def __init__(self, folder, place):
+    def __init__(self, folder):
         """Raises OSError when this project cannot be copied: then only one task at a time may work on it."""
-        self.repo, self.place = Repo(folder), Path(place)
+        self.repo = Repo(folder)
         special = folder / ".gitattributes"
         if (folder / ".gitmodules").exists() or (special.exists() and "filter=" in special.read_text("utf-8", "ignore")):
             raise OSError("submodules and large file storage do not fit in a copy")
         self.temp = tempfile.TemporaryDirectory(prefix="skynet-")
-        self.index = Path(self.temp.name) / "index"
+        self.index, self.place = Path(self.temp.name) / "index", Path(self.temp.name) / "project"
         try:
             if (Path(self.repo.dir) / "index").exists():
                 shutil.copyfile(Path(self.repo.dir) / "index", self.index)
             self.before = self.repo.commit(folder, self.index)
             self.repo.git("read-tree", self.before, tree=folder, index=self.index)
-            self.wipe()
-            self.place.mkdir(parents=True)
+            self.place.mkdir()
             self.repo.git("checkout-index", "-a", "-u", "-q", tree=self.place, index=self.index)
         except OSError:
             self.close()
             raise
 
-    def wipe(self):
-        if self.place.is_symlink():
-            raise OSError("not a folder")
-        shutil.rmtree(self.place, ignore_errors=True)
-
     def close(self):
-        self.wipe()
         self.temp.cleanup()
 
     def finish(self):

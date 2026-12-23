@@ -75,12 +75,10 @@ def main():
     server, warned = Server(c), False
     hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": list(programs),
              "slots": c["parallel"], "can": CAN}
-    free = list(range(c["parallel"]))
+    places = threading.Semaphore(c["parallel"])
     print(f"Worker running. AIs: {', '.join(programs) or 'none (API AIs only)'}. Projects: {', '.join(c['projects']) or 'none'}. Ctrl+C to stop.", flush=True)
     while True:
-        if not free:  # every place is taken; each task tells the server that this computer is alive
-            time.sleep(1)
-            continue
+        places.acquire()  # with every place taken, each task tells the server that this computer is alive
         try:
             t, warned = server.call("next", hello)["task"], False
         except urllib.error.HTTPError as e:
@@ -92,12 +90,13 @@ def main():
                 print(f"Cannot reach the server ({e}). Retrying.", flush=True)
             t, warned = None, True
         if t:
-            threading.Thread(target=attend, args=(server, c, programs, t, free, free.pop(0)), daemon=True).start()
+            threading.Thread(target=attend, args=(server, c, programs, t, places), daemon=True).start()
         else:
+            places.release()
             time.sleep(5)
 
 
-def attend(server, c, programs, t, free, slot):
+def attend(server, c, programs, t, places):
     """One task from start to report, in its own thread."""
     try:
         if t["via"] == "chore":
@@ -108,13 +107,13 @@ def attend(server, c, programs, t, free, slot):
             return tell(server, "chore", {"id": t["id"], "found": found})
         print(f"Task #{t['id']} ({t['via']}, {t['level']})", flush=True)
         try:
-            status, text, tokens, resets, checks = execute(server, c, programs, t, slot)
+            status, text, tokens, resets, checks = execute(server, c, programs, t)
         except Exception as e:
             status, text, tokens, resets, checks = "failed", f"Worker error: {type(e).__name__}: {redact(str(e))}", 0, None, {}
         tell(server, "report", {"id": t["id"], "status": status, "result": text, "tokens": tokens, "resets": resets, **checks})
         print(f"Task #{t['id']}: {status}", flush=True)
     finally:
-        free.append(slot)
+        places.release()
 
 
 def tell(server, route, data):

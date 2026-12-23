@@ -6,4 +6,3 @@ data/
 __pycache__/
 .DS_Store
 history.key
-copies/
