@@ -92,6 +92,10 @@
     const N = 480, c = document.createElement("canvas"); c.width = c.height = N;
     const x = c.getContext("2d", {willReadFrequently: true}); x.drawImage(image, 0, 0, N, N);
     const px = x.getImageData(0, 0, N, N).data;
+    // Some browsers hide or change what a page reads from a canvas to protect privacy: then the drawing stays.
+    const at = (i, j) => { const k = (j * N + i) * 4; return [px[k], px[k+3]]; };
+    const [plate, nose] = [at(240, 160), at(240, 280)];
+    if (at(5, 5)[1] || at(474, 474)[1] || plate[0] < 60 || plate[1] < 200 || nose[0] > 60 || nose[1] < 200) throw Error("canvas not readable");
     // The sockets stay dark under the glow of the eyes, which the drawing paints over them.
     const hollow = k => (px[k*4] + px[k*4+1] + px[k*4+2]) / 3 < 34 || px[k*4] > px[k*4+1] * 1.45 + 6;
     let h = new Float32Array(N * N);
@@ -146,6 +150,11 @@
     }));
     box.append(canvas); box.classList.add("on");
 
+    let off = false;
+    canvas.addEventListener("webglcontextlost", () => {
+      off = true; canvas.remove(); labels.flat().forEach(e => e.remove()); box.classList.remove("on");
+    });
+
     let w, h, px, place, visible = true, frame = 0, seen = 0, clock = 0;
     const aim = [0, 0], turn = [0, 0];
     function draw(now) {
@@ -164,7 +173,7 @@
       head(all, solid);
       if (visible && !document.hidden && !calm.matches) next();
     }
-    const next = () => { frame = frame || requestAnimationFrame(draw); };
+    const next = () => { if (!off) frame = frame || requestAnimationFrame(draw); };
     function size() {
       w = box.clientWidth; h = box.clientHeight; px = Math.min(devicePixelRatio || 1, 2);
       canvas.width = w * px; canvas.height = h * px;

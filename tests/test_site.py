@@ -20,7 +20,7 @@ class Site(unittest.TestCase):
 
     def test_local_files_exist(self):
         for path in re.findall(r'(?:src|href)="((?!https?:|#)[^"]+)"', self.html):
-            self.assertTrue((DOCS / path).is_file(), path)
+            self.assertTrue((DOCS / path.split("?")[0]).is_file(), path)
 
 
 if __name__ == "__main__":
