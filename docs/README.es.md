@@ -4,6 +4,8 @@
 
 ![Skynet](banner.png)
 
+**[Mira la página de presentación de Skynet](https://ramonck.github.io/Skynet/?lang=es)**
+
 Una página web privada para todas tus IA. Describes la tarea y el orquestador la envía a la IA más económica que puede hacerla bien.
 
 Funciona con una sola IA o con varias. Ninguna es obligatoria.

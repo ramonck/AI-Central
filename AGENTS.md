@@ -1,5 +1,5 @@
 # Skynet: index for any AI agent
-Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here, open only that one. Skip the READMEs.
+Python 3.9+ and plain JavaScript, no dependencies, no build. Open only the file you need. Skip the READMEs.
 
 server/
 - `core.py`: settings, limits, `Refused`, one database per person: `sql`, `one`, `insert` act on whoever `acting(id)` set for this thread (tables in `tables.py`; `home()` for files; `SECRET` lists the encrypted columns). `vault.py`: AES-256-GCM and the key
@@ -25,9 +25,11 @@ server/web/ (new files are served automatically; link them in `index.html`, scri
 
 computer/ (runs on the user's computer)
 - `worker.py`: loop, config. `job.py`: a task: copy, work, checks, delivery. `run.py`: runs Claude, Codex, Muse. `quota.py`: plan use. `copies.py`: a copy per task, `undo`. `readiness.py`: is a repository ready for AI? `rules.py`: checks of an optimization. `commands.py`: their prompts and permissions. `browser.py`: page tests. `edits.py`: applies edits of AIs that cannot open files. `project.py`: map, excerpts, secret removal. `checks.py`: checks after an edit (syntax, project tests)
-- `install.py`: installer, menu. `background.py`: hidden process, start at login (Windows, Mac, Linux). `install_text.py`: its texts in 3 languages
+- `install.py`: installer, menu. `background.py`: hidden process, start at login. `install_text.py`: its texts
 
-tests/: one file per area, `common.py` is the base. Run: `python3 -m unittest discover tests` (one: add `-p test_tasks.py`)
+docs/index.html, docs/site/: public page (`text.js`: Portuguese, Spanish)
+
+tests/: one file per area, `common.py` is the base. Run: `python3 -m unittest discover tests` (one: `-p test_tasks.py`)
 
 Rules
 - No AI is mandatory: everything must work with any single one.
