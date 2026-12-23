@@ -1,5 +1,6 @@
 """HTTP of the attached files: the upload and the download, both in pieces."""
 import shutil
+from types import SimpleNamespace
 from urllib.parse import quote
 
 import attachments
@@ -10,8 +11,7 @@ class Uploads:
     """Part of routes.WebHandler."""
 
     def receive(self):
-        size = self.headers.get("Content-Length", "")
-        return attachments.receive(self.rfile, int(size) if size.isdigit() and len(size) < 12 else 0, self.headers.get("X-Name"))
+        return attachments.receive(SimpleNamespace(read=self.pull), self.unread, self.headers.get("X-Name"))
 
     def send_attached(self, file_id):
         try:
