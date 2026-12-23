@@ -39,7 +39,7 @@ Optional, in Settings, and created only after the owner's click: a private repos
 Rules build the index on the server, and it is encrypted there. The names and lines that fit in level 1 go to the one AI that makes the choice, including those of private repositories. No file goes with them. Secrets are removed first.
 
 ## Permission
-The key asks for contents, pull requests and `Repository creation`, which cannot delete a repository or change its settings. It does not ask for `Administration`, which can. With a key that does not create, the page opens GitHub's own form, already filled in, and goes on after it.
+The key asks for contents, pull requests, reading the results of a repository's tests (`Actions` and `Commit statuses`, read only, so that a change can wait for them before it is merged) and `Repository creation`, which cannot delete a repository or change its settings. It does not ask for `Administration`, which can. With a key that does not create, the page opens GitHub's own form, already filled in, and goes on after it.
 
 ## Upkeep
 The list is read again every 30 minutes, and before a choice when it is more than 2 minutes old: one call for each 100 repositories. A README is read again only after its repository changed. Archived repositories stay out.

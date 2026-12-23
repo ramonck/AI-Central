@@ -29,7 +29,7 @@ API = "https://api.github.com"
 FILES = "codeload.github.com"
 ADDRESS = re.compile(r"(?:https://github\.com/|git@github\.com:)?([A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}?)(?:\.git)?/?")
 NEW_TOKEN = ("https://github.com/settings/personal-access-tokens/new?name=Skynet&description=Skynet+reads+your+projects+and+opens+pull+requests"
-             "&expires_in=366&contents=write&pull_requests=write&repository_creation=write")
+             "&expires_in=366&contents=write&pull_requests=write&repository_creation=write&actions=read&statuses=read")
 MAX_DOWNLOAD = 100_000_000
 MAX_FILES = 20_000
 MAX_SIZE = 400_000_000
