@@ -1,8 +1,10 @@
 """Shared by all tests: import this first, because it sets the paths and a temporary database."""
 import os
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,7 +24,7 @@ PROJECTS = [{"name": "site", "edit": True}, {"name": "notes", "edit": False},
 class Base(unittest.TestCase):
     def setUp(self):
         core.open_db()
-        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "messages", "usage"):
+        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "messages", "usage", "channels", "episodes", "accounts"):
             core.sql("DELETE FROM " + table)
         core.db.close()
         core.open_db()
@@ -47,3 +49,10 @@ class Base(unittest.TestCase):
         with self.assertRaises(core.Refused) as e:
             f(*a, **k)
         self.assertEqual(e.exception.code, code)
+
+
+def png(width, height, rows):
+    """A real picture without any library. rows: a filter byte and RGB values for each line."""
+    chunk = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b""))

@@ -3,6 +3,7 @@ function draw() {
   const d = data,
     focus = document.activeElement?.dataset?.id;
   drawCosts();
+  drawChannels();
   fillList(
     'tasks',
     d.tasks.map((k) => {
