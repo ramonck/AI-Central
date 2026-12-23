@@ -190,16 +190,17 @@ def before(call, *args, **options):
 
 
 def youtube(a, token, script, text, path, kids):
-    body = path.read_bytes()
+    size = str(path.stat().st_size)
     # containsSyntheticMedia shows the label for content made with AI
     video = {"snippet": {"title": script["title"], "description": text, "tags": script["hashtags"]},
              "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": kids, "containsSyntheticMedia": True}}
     headers, _ = before(fetch, YT + "/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
-                        {**bearer(token), "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(len(body))}, video)
+                        {**bearer(token), "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": size}, video)
     target = headers.get("Location") or ""
     if not trusted(target):
         raise NotSent("YouTube did not accept the upload")
-    d = sent(fetch_json, target, {**bearer(token), "Content-Type": "video/mp4"}, body, "PUT", timeout=600)
+    with path.open("rb") as body:  # sent in pieces, never whole in memory
+        d = sent(fetch_json, target, {**bearer(token), "Content-Type": "video/mp4", "Content-Length": size}, body, "PUT", timeout=600)
     if not re.fullmatch(r"[\w-]{5,20}", str(d.get("id"))):
         raise Uncertain("YouTube did not confirm the video")
     public = (d.get("status") or {}).get("privacyStatus") == "public"
@@ -250,5 +251,6 @@ def tiktok(a, token, script, text, path, kids):
     target = str((d.get("data") or {}).get("upload_url"))
     if not trusted(target):
         raise NotSent("TikTok did not accept the upload")
-    sent(fetch, target, {"Content-Type": "video/mp4", "Content-Range": f"bytes 0-{size - 1}/{size}"}, path.read_bytes(), "PUT", timeout=600)
+    with path.open("rb") as body:
+        sent(fetch, target, {"Content-Type": "video/mp4", "Content-Length": str(size), "Content-Range": f"bytes 0-{size - 1}/{size}"}, body, "PUT", timeout=600)
     return {"link": "https://www.tiktok.com/", "state": "inbox"}

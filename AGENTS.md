@@ -26,6 +26,7 @@ tests/: one file per area, `common.py` is the base. Run all: `python3 -m unittes
 Rules
 - No AI is mandatory: everything must work with any single one.
 - Port 8787 serves only `/mcp`; port 8788 stays private; port 8789 serves only files being posted. A post must never go out twice. The server can never widen a computer's permissions.
+- Memory is scarce, disk is not: keep data in the database or in files and load one long text or file at a time, never all of them (`tests/test_memory.py`).
 - Page content goes in through `textContent`; no inline scripts or styles (blocked by CSP).
 - New column or table with private text: add it to `core.SECRET`. Never use it in SQL conditions.
 - Text in `TOOLS` and in prompts costs tokens in every use: keep it short.

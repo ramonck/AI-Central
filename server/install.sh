@@ -44,6 +44,11 @@ After=network.target
 User=skynet
 Environment=SKYNET_DB=/var/lib/skynet/central.db
 Environment=SKYNET_TZ=$ZONE
+# Temporary files on disk, because /tmp is memory on many systems. PrivateTmp keeps this folder private and erases it
+Environment=TMPDIR=/var/tmp
+# Give memory back to the system after a big task instead of keeping it
+Environment=MALLOC_ARENA_MAX=2
+Environment=MALLOC_TRIM_THRESHOLD_=131072
 LoadCredential=history.key:/etc/skynet/history.key
 ExecStart=/usr/bin/python3 /opt/skynet/central.py
 Restart=on-failure
