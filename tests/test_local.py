@@ -135,10 +135,20 @@ class Questions(unittest.TestCase):
             self.assertEqual((said.count("no_plan"), "retry" in said, len(tried)), (1, False, browser))
 
     def test_the_folder_window_opens_once(self):
-        for chosen in "", str(Path.home()), str(common.ROOT):
-            opened, projects = [], {}
-            self.run_with("ask_project", projects, pick_folder=lambda: opened.append(1) or chosen, yes=lambda *_: False)
-            self.assertEqual((len(opened), len(projects)), (1, chosen == str(common.ROOT)))
+        for chosen in "", str(Path.home()), str(Path.home() / "Documents"), str(common.ROOT):
+            opened, c = [], {"projects": {}}
+            self.run_with("ask_project", c, pick_folder=lambda: opened.append(1) or chosen, yes=lambda *_: False)
+            self.assertEqual((len(opened), len(c["projects"])), (1, chosen == str(common.ROOT)))
+
+    def test_a_chosen_folder_survives_a_closed_window(self):
+        def closed(*_):
+            raise EOFError
+        for before in {}, {"site": {"folder": common.ROOT.as_posix(), "edit": True, "web": True, "share": True}}:
+            c, written = {"projects": dict(before)}, []
+            with self.assertRaises(EOFError):
+                self.run_with("ask_project", c, pick_folder=lambda: str(common.ROOT), yes=closed, CONFIG=common.ROOT / "README.md", write=lambda c: written.append(json.dumps(c)))
+            (project,) = json.loads(written[0])["projects"].values()
+            self.assertEqual((project["folder"], project["edit"]), (common.ROOT.as_posix(), bool(before)))  # what was allowed before stays
 
     def test_muse_asks_about_its_own_plan_before_the_browser(self):
         asked = []

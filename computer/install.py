@@ -92,25 +92,34 @@ def ask_connection(c):
             sys.exit(1)
 
 
-def ask_project(projects):
+PERSONAL = {"Desktop", "Documents", "Downloads"}  # whole, they hold private files; a project inside them is fine
+
+
+def ask_project(c):
     """One folder, asked once. Another one is another visit: the button on the page, or `install.py folders`."""
-    home = Path.home().resolve()
+    projects, home = c["projects"], Path.home().resolve()
     answer = pick_folder()
+    if MAC and os.environ.get("TERM_PROGRAM") == "Apple_Terminal":
+        subprocess.run(["open", "-a", "Terminal"], capture_output=True)  # the questions below must not wait behind another window
     if not answer:
         return
     folder = Path(answer).expanduser().resolve()
-    if not folder.is_dir() or folder == home or folder in home.parents or folder == HOME or folder in HOME.parents:
+    if not folder.is_dir() or folder == home or folder in home.parents or folder == HOME or folder in HOME.parents or folder in [home / n for n in PERSONAL]:
         return print(say("bad_folder"))
     name = re.sub(r"[^A-Za-z0-9_-]+", "-", folder.name).strip("-")[:40] or "project"
     same = [n for n, p in projects.items() if Path(p["folder"]).expanduser().resolve() == folder]
     base, n = name, 2
     while not same and name in projects:
         name, n = f"{base}-{n}", n + 1
+    name = same[0] if same else name
+    projects.setdefault(name, {"folder": folder.as_posix(), "edit": False, "web": False, "share": False})
+    if CONFIG.exists():
+        write(c)  # kept, only to be read, even if the person closes the window before the answers
     edit = yes("edit")
     if edit:
         make_undoable(folder)
-    projects[same[0] if same else name] = {"folder": folder.as_posix(), "edit": edit, "web": yes("web"), "share": yes("share")}
-    if MAC and {"Desktop", "Documents", "Downloads"} & set(folder.relative_to(home).parts[:1] if home in folder.parents else ()):
+    projects[name] = {"folder": folder.as_posix(), "edit": edit, "web": yes("web"), "share": yes("share")}
+    if MAC and PERSONAL & set(folder.relative_to(home).parts[:1] if home in folder.parents else ()):
         print(say("mac"))
 
 
@@ -163,7 +172,8 @@ def install():
     c = settings()
     if not c.get("local"):
         ask_connection(c)
-    ask_project(c.setdefault("projects", {}))
+    c.setdefault("projects", {})
+    ask_project(c)
     save(c)
     say_folders(c["projects"])
     print(say("installed"))
@@ -186,7 +196,7 @@ def setup(address=None):
             save(c)  # connected from now on, even if the person closes the window before the last question
     connect_ais()
     if not c.setdefault("projects", {}) and not c.get("local"):  # here, the page has a button for it
-        ask_project(c["projects"])
+        ask_project(c)
     save(c)
     if not c.get("local"):
         say_folders(c["projects"])
@@ -200,9 +210,17 @@ def again(ask):
     c = settings()
     if not CONFIG.exists():
         sys.exit(say("none"))
+    c.setdefault("projects", {})
     ask(c)
     save(c)
     print(say("back"))
+
+
+def write(c):
+    draft = HOME / "config.new"
+    with open(os.open(draft, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:  # it stores a token
+        json.dump(c, f, indent=2, ensure_ascii=False)
+    draft.replace(CONFIG)
 
 
 def save(c):
@@ -213,10 +231,7 @@ def save(c):
             shutil.copy(f, HOME)
     if c.get("local"):
         prepare(c)
-    draft = HOME / "config.new"
-    with open(os.open(draft, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:  # it stores a token
-        json.dump(c, f, indent=2, ensure_ascii=False)
-    draft.replace(CONFIG)
+    write(c)
     remove_autostart()
     set_autostart()
     start()
@@ -276,7 +291,7 @@ def stop_and_say():
 
 
 COMMANDS = {"start": start, "stop": stop_and_say, "status": status, "log": show_log, "uninstall": uninstall, "open": open_page, "setup": setup,
-            "ais": lambda: again(lambda c: connect_ais()), "folders": lambda: again(lambda c: ask_project(c.setdefault("projects", {})))}
+            "ais": lambda: again(lambda c: connect_ais()), "folders": lambda: again(ask_project)}
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
