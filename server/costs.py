@@ -17,18 +17,21 @@ def cap():
     return float(setting("cap", "5"))
 
 
-def price(ai, usage):
+def price(usage, paid, price_in=None, price_out=None):
     """(cost, tokens) of one API answer. Cost is what the provider reports, else an estimate from the owner's prices, else None."""
-    sent, written = int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
-    tokens = int(usage.get("total_tokens") or sent + written)
-    if not ai["paid"]:
+    try:
+        sent, written, total = (max(0, int(usage.get(k) or 0)) for k in ("prompt_tokens", "completion_tokens", "total_tokens"))
+        reported = None if usage.get("cost") is None else max(0.0, float(usage["cost"]))
+    except (TypeError, ValueError):
+        sent = written = total = 0
+        reported = None
+    tokens = total or sent + written
+    if not paid:
         return 0, tokens
-    if usage.get("cost") is not None:
-        return float(usage["cost"]), tokens
-    if ai["price_in"] is None or not tokens:
-        return None, tokens
+    if reported is not None or price_in is None or not tokens:
+        return reported, tokens
     # reasoning is billed as output but may appear only in the total
-    return (sent * ai["price_in"] + max(written, tokens - sent) * ai["price_out"]) / 1e6, tokens
+    return (sent * price_in + max(written, tokens - sent) * price_out) / 1e6, tokens
 
 
 def record_usage(ai, tokens, cost):

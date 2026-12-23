@@ -69,7 +69,7 @@ function drawCosts() {
     m.append(i);
     return m;
   };
-  const month = tile(t('this_month'), money(data.spent), t('of_cap', data.cap.toFixed(2))),
+  const month = tile(t('this_month'), money(data.spent), t('of_cap', money(data.cap))),
     used = data.cap ? data.spent / data.cap : 1,
     bar = meter(used);
   if (used >= 0.8) bar.classList.add('high');
@@ -105,7 +105,7 @@ function svg(tag, attrs, text) {
 function drawMap(k, messages, working) {
   const W = Math.max(280, $('talk').clientWidth - 2),
     people = [...new Set(messages.flatMap((m) => [m.sender, m.receiver]))].filter((n) => n !== '' && n !== '*');
-  if (working && !people.includes(working)) people.push(working);
+  if (working && working !== '*' && !people.includes(working)) people.push(working);
   const H = Math.max(120, people.length * 82 + 16),
     at = { '': [48, H / 2 - 8], '*': [W * 0.4, H / 2 - 8] },
     map = svg('svg', {
@@ -137,7 +137,9 @@ function drawMap(k, messages, working) {
     if (n === working) g.append(svg('circle', { cx: x, cy: y, r: 23, class: 'ring' }));
     g.append(
       svg('circle', { cx: x, cy: y, r: 22 }),
-      svg('text', { x, y, class: 'in' }, initials(n)),
+      n === '*'
+        ? svg('image', { href: 'skynet.svg', x: x - 17, y: y - 17, width: 34, height: 34 })
+        : svg('text', { x, y, class: 'in' }, initials(n)),
       svg('text', { x, y: y + 39 }, called(n).length > 14 ? called(n).slice(0, 13) + '…' : called(n)),
     );
     map.append(g);
@@ -154,7 +156,7 @@ function drawTalk() {
   const messages = talk.messages,
     running = k.status === 'running',
     reviewing = k.stage === 'review',
-    working = running ? (reviewing ? k.reviewer : k.ai) : null;
+    working = running ? (reviewing ? k.reviewer : k.stage === 'apply' ? '*' : k.ai) : null;
   const head = el('div', 'head'),
     title = el('span');
   title.append(el('span', 'title', k.prompt));
@@ -171,7 +173,7 @@ function drawTalk() {
   const ended = !!k.finished,
     bad = ended && k.status !== 'done',
     names = ['ask', 'pick', 'work', ...(k.review ? ['review'] : []), 'end'];
-  const here = ended ? names.length : reviewing ? 3 : running ? 2 : 1,
+  const here = ended ? names.length : reviewing ? 3 : running || k.stage === 'apply' ? 2 : 1,
     steps = el('ol', 'steps');
   names.forEach((n, i) =>
     steps.append(
@@ -197,7 +199,7 @@ function drawTalk() {
     return body;
   };
   messages.forEach((m, i) => {
-    if (['ask', 'review', 'verdict', 'answer', 'failed', 'cancelled'].includes(m.type)) {
+    if (['ask', 'edits', 'review', 'verdict', 'answer', 'failed', 'cancelled'].includes(m.type)) {
       if (m.type === 'failed' && messages[i - 1]?.type === 'unavailable') return; // same words twice
       const body = line(m.sender, m.receiver, t('m_' + m.type)),
         b = el('div', 'bubble'),
@@ -242,7 +244,7 @@ function drawTalk() {
   });
   if (!messages.length) feed.append(el('div', 'event', t('no_talk')));
   if (working) {
-    const body = line(working, null, t(reviewing ? 'reviewing_now' : 'working_now')),
+    const body = line(working, null, t(reviewing ? 'reviewing_now' : k.stage === 'apply' ? 'applying_now' : 'working_now', k.executor)),
       b = el('div', 'bubble typing'),
       since = el('span');
     since.dataset.since = k.started;
@@ -261,7 +263,8 @@ function drawTalk() {
   feed.scrollTop = stick ? feed.scrollHeight : scroll;
   tick();
 }
-const liveTask = () => data.tasks.find((k) => k.status === 'running') || data.tasks.find((k) => k.status === 'queued') || data.tasks[0];
+const liveTask = () =>
+  data.tasks.find((k) => k.status === 'running') || data.tasks.find((k) => k.status === 'queued' && !k.waiting) || data.tasks[0];
 function tick() {
   if (data)
     document.querySelectorAll('[data-since]').forEach((e) => {

@@ -22,3 +22,8 @@ small{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
 .detail{padding:0 16px 16px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;padding:12px;font:15px/1.55 inherit;font-family:inherit;max-height:60vh;overflow:auto;margin:0 0 10px}
 .empty{padding:12px 16px;color:var(--soft)}.error{color:var(--red);margin:8px 0 0}.error:empty{display:none}.plan{margin:0 0 12px;font-weight:600}.plan:empty{display:none}
 #follow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+#connect form { margin-bottom: 12px }
+#connect .actions { align-items: center; margin-top: 12px }
+#connect p:not(.error) { margin: 0 0 12px }
+a { color: var(--blue) }
+.warning { color: var(--orange); margin: 0 0 10px }

@@ -9,19 +9,18 @@ import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-folder = tempfile.TemporaryDirectory(prefix="skynet-demo-")
-os.environ["CENTRAL_DB"] = str(Path(folder.name) / "demo.db")
-import api  # noqa: E402
-import costs  # noqa: E402
-import core  # noqa: E402
-from orchestrator import reassess  # noqa: E402
-from routes import WebHandler  # noqa: E402
-from tasks import create_task  # noqa: E402
-from team import enable_ai, save_ai  # noqa: E402
-from workers import next_task  # noqa: E402
+import api
+import core
+from orchestrator import reassess
+from routes import WebHandler
+from tasks import create_task
+from team import enable_ai, save_ai
+from workers import next_task
 
-PORT = int(os.environ.get("CENTRAL_DEMO_PORT", 8790))
-PACE = float(os.environ.get("CENTRAL_DEMO_PACE", 1))
+folder = tempfile.TemporaryDirectory(prefix="skynet-demo-")
+core.DB_PATH = Path(folder.name) / "demo.db"  # never the real database
+PORT = int(os.environ.get("SKYNET_DEMO_PORT", 8790))
+PACE = float(os.environ.get("SKYNET_DEMO_PACE", 1))
 # request, first AI, answers in order: (text, input tokens, output tokens, seconds). None means the provider is down.
 SCENES = [
     ("Resuma as avaliações dos clientes em três pontos", "simple", False, [
@@ -41,17 +40,15 @@ SCENES = [
 answers = []
 
 
-def answer(name, prompt):
+def answer(name, *_):
     """Stands in for api.ask_api."""
     scene = answers.pop(0)
     time.sleep((scene[3] if scene else 2) * PACE)
     if not scene:
         raise api.Unavailable("api", f"{name}: limit reached or too many requests.")
     ai = core.one("SELECT * FROM ais WHERE name=?", name)
-    cost, tokens = costs.price(ai, {"prompt_tokens": scene[1], "completion_tokens": scene[2]})
-    core.sql("INSERT INTO spending VALUES(?,?) ON CONFLICT(month) DO UPDATE SET dollars=dollars+excluded.dollars", costs.month(), cost or 0)
-    costs.record_usage(name, tokens, cost)
-    return scene[0], cost, tokens
+    usage = {"prompt_tokens": scene[1], "completion_tokens": scene[2]}
+    return (scene[0], *api.charge(name, usage, True, ai["price_in"], ai["price_out"]), False)
 
 
 def play():
@@ -72,9 +69,9 @@ def main():
     salt = "00" * 16
     core.sql("INSERT INTO settings VALUES('password',?)", f"{salt}:{core.hash_password('demo', salt)}")
     core.sql("INSERT INTO providers(name,url,key) VALUES('demo','http://127.0.0.1:1/','')")
-    save_ai("Qwen", "qwen-demo", ["text", "code"], "simple", 3, "demo", True, 0.2, 0.6)
-    save_ai("DeepSeek", "deepseek-demo", ["text", "code"], "hard", 2, "demo", True, 0.4, 1.6)
-    save_ai("Kimi", "kimi-demo", ["text", "research"], "medium", 1, "demo", True, 0.5, 2)
+    save_ai("Qwen", "qwen-demo", ["text", "code"], "simple", 3, "demo", True, None, 0.2, 0.6)
+    save_ai("DeepSeek", "deepseek-demo", ["text", "code"], "hard", 2, "demo", True, None, 0.4, 1.6)
+    save_ai("Kimi", "kimi-demo", ["text", "research"], "medium", 1, "demo", True, None, 0.5, 2)
     next_task("notebook", [{"name": "loja", "edit": True}], ["claude"])
     core.sql("UPDATE computers SET beat=1")  # this computer is off, so its task explains why it waits
     core.sql("UPDATE ais SET kinds='code' WHERE name='Claude'")

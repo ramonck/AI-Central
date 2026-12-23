@@ -3,19 +3,19 @@ Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here,
 
 server/
 - `core.py`: settings, limits, `Refused`, database (tables in `open_db`; helpers `sql`, `one`, `insert`)
-- `team.py`: the AIs (add, enable, pin model). `costs.py`: spending, cap, price of an answer, use per AI
+- `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending, cap, price of an answer, use per AI
 - `orchestrator.py`: `choose` picks the AI, `guess_level`, `plan`, `reassess`
 - `tasks.py`: create, cancel, `full_prompt`, `finish`. `schedules.py`: daily and weekly
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
-- `api.py`: AIs by API, provider presets. `workers.py`: what the computers call
+- `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
 - `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`, login
 - `central.py`: start, engine loop, commands. `install.sh`: systemd. `demo.py`: the page with invented data
 
 server/web/ (new files are served automatically; link them in `index.html`)
-- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `app.js`: refresh, forms, login. `style.css`
+- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `connect.js`: connects an AI. `app.js`: refresh, forms, login. `style.css`
 
 computer/ (runs on the user's computer)
-- `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `project.py`: project map, excerpts, secret removal
+- `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal
 
 tests/: one file per area, `common.py` is the base. Run all: `python3 -m unittest discover tests`. Run one: `python3 -m unittest discover tests -p test_tasks.py`
 

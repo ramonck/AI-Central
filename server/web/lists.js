@@ -21,8 +21,9 @@ function draw() {
             k.level && t(k.level),
             k.reviewer && t('reviews', k.reviewer),
             k.project,
+            k.cut && t('cut'),
             k.tokens > 0 && k.tokens.toLocaleString(lang) + ' tokens',
-            k.cost > 0 && money(k.cost),
+            (k.cost > 0 || k.unpriced) && (k.unpriced ? t('no_price') : costText(k.ai, k.cost)),
             ago(k.created),
           ]
             .filter(Boolean)
@@ -43,7 +44,8 @@ function draw() {
         box.append(el('small', '', k.prompt));
         if (k.finished) {
           box.append(el('pre', '', results[k.id] ?? t('loading')));
-          const f = el('button', '', t('follow_up'));
+          if (k.cut) box.append(el('p', 'warning', t('cut_help')));
+          const f = el('button', '', t(k.cut ? 'cut_continue' : 'follow_up'));
           f.onclick = () => {
             parent = k.id;
             $('follow').hidden = false;
@@ -52,7 +54,9 @@ function draw() {
               $('project').value = k.project;
               $('kind').value = k.kind;
             }
+            if (k.cut) $('prompt').value = t('cut_prompt');
             $('prompt').focus();
+            preview();
           };
           box.append(f);
           if (!(k.id in results)) load(k.id);
@@ -132,7 +136,6 @@ function draw() {
   $('ais').replaceChildren(
     ...rows,
     el('div', 'empty', t('month', d.month.subscription, d.month.tasks, d.month.tokens.toLocaleString(lang))),
-    el('div', 'empty', t('router', d.spent.toFixed(2), d.cap.toFixed(2))),
   );
   fillList(
     'computers',
@@ -146,12 +149,7 @@ function draw() {
     ),
     'no_computers',
   );
-  fill(
-    'aiProvider',
-    d.providers.map((p) => [p, p]),
-  );
-  $('addBox').hidden = !d.providers.length;
-  $('noProvider').hidden = !!d.providers.length;
+  placeConnect();
   fill('project', [['', t('no_project')], ...[...new Set(d.computers.flatMap((c) => c.projects.map((p) => p.name)))].map((n) => [n, n])]);
   fill('ai', [['', t('auto_ai')], ...d.ais.filter((a) => a.enabled).map((a) => [a.name, a.name])]);
 }

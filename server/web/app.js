@@ -15,6 +15,7 @@ async function refresh() {
     data = await api('/api/state');
     data.got = performance.now();
     show(true);
+    await loadPresets();
     $('notice').textContent = '';
     const { now, got, ...rest } = data,
       key = JSON.stringify(rest) + Math.floor(now / 60) + lang;
@@ -29,7 +30,6 @@ async function refresh() {
   }
   timer = setTimeout(refresh, document.hidden ? 30000 : 3000);
 }
-const price = (id) => ($(id).value === '' ? null : Number($(id).value));
 const request = () => ({
   edit: $('edit').checked,
   prompt: $('prompt').value,
@@ -80,27 +80,6 @@ $('new').onsubmit = async (e) => {
   }
 };
 $('unfollow').onclick = unfollow;
-$('addAi').onsubmit = async (e) => {
-  e.preventDefault();
-  $('aiError').textContent = '';
-  try {
-    await api('/api/ai', {
-      name: $('aiName').value.trim(),
-      model: $('aiModel').value.trim(),
-      level: $('aiLevel').value,
-      priority: Number($('aiPriority').value),
-      provider: $('aiProvider').value,
-      paid: !$('aiFlat').checked,
-      price_in: price('aiPriceIn'),
-      price_out: price('aiPriceOut'),
-      kinds: [...document.querySelectorAll('.kinds:checked')].map((k) => k.value),
-    });
-    $('addAi').reset();
-    refresh();
-  } catch (x) {
-    $('aiError').textContent = why(x);
-  }
-};
 $('login').onsubmit = async (e) => {
   e.preventDefault();
   $('loginError').textContent = '';
@@ -122,6 +101,7 @@ $('lang').onchange = () => {
     localStorage.setItem('lang', lang);
   } catch {}
   translate();
+  drawConnect();
   if (data) {
     draw();
     syncTalk();

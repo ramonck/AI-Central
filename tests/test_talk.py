@@ -64,15 +64,15 @@ class Talk(Base):
                 ({"prompt_tokens": 10, "completion_tokens": 10, "cost": 0.25}, (1, 2), 0.25),  # reported wins
                 ({"prompt_tokens": 10, "completion_tokens": 10}, (None, None), None)):  # unknown is not zero
             self.provider(usage)
-            team.save_ai("DeepSeek", "chat", ["text"], "hard", 1, "deepseek", True, *prices)
+            team.save_ai("DeepSeek", "chat", ["text"], "hard", 1, "deepseek", True, None, *prices)
             self.assertEqual(api.ask_api("DeepSeek", "x")[1], cost)
         self.assertEqual(costs.spent(), 2.25)
         self.assertEqual((costs.costs()["month"]["cost"], costs.costs()["month"]["unpriced"]), (2.25, 1))
-        self.refused("bad_price", team.save_ai, "DeepSeek", "chat", ["text"], "hard", 1, "deepseek", True, 1, None)
+        self.refused("bad_price", team.save_ai, "DeepSeek", "chat", ["text"], "hard", 1, "deepseek", True, None, 1, None)
 
     def test_estimated_cost_reaches_the_cap(self):
         self.provider({"prompt_tokens": 1_000_000, "completion_tokens": 0})
-        team.save_ai("DeepSeek", "chat", ["text"], "hard", 1, "deepseek", True, 5, 5)
+        team.save_ai("DeepSeek", "chat", ["text"], "hard", 1, "deepseek", True, None, 5, 5)
         api.ask_api("DeepSeek", "x")
         self.refused("cap", api.ask_api, "DeepSeek", "x")
 
