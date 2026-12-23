@@ -7,7 +7,7 @@ import threading
 import time
 
 from checks import AI_KEYS, RUNNING, WINDOWS, kill
-from commands import ANSWERS, ESCALATE
+from commands import ANSWERS, ASK, ESCALATE
 from edits import MAX_RESULT
 from project import describe, redact
 from quota import seconds
@@ -22,7 +22,7 @@ def run(server, c, t, cmd, folder, prompt):
     p = subprocess.Popen(cmd, cwd=folder, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          text=True, encoding="utf-8", errors="replace", **({} if WINDOWS else {"start_new_session": True}))
     RUNNING.add(p)
-    state, over = {"action": "", "stop": None, "tokens": {}}, threading.Event()
+    state, over = {"action": "", "stop": None, "tokens": {}, "searched": False}, threading.Event()
     deadline = time.time() + 60 * int(c.get("max_minutes", 30))
 
     def watch():
@@ -78,7 +78,7 @@ def run(server, c, t, cmd, folder, prompt):
                 if item.get("type") == "agent_message":
                     final = item.get("text")
                 elif item.get("type") == "web_search":
-                    state["action"] = "WebSearch"
+                    state["action"], state["searched"] = "WebSearch", True
             elif kind == "turn.completed":
                 u = e.get("usage") or {}
                 tokens += int(u.get("input_tokens") or 0) + int(u.get("output_tokens") or 0)
@@ -117,4 +117,6 @@ def run(server, c, t, cmd, folder, prompt):
         return "failed", redact(reason)[:MAX_RESULT], tokens, None
     if ESCALATE in final[:60]:
         return "escalate", "", tokens, None
+    if t["via"] == "codex" and t["web"] and not state["searched"] and ASK not in final[:40]:  # failed, so that another AI may do it
+        return "failed", redact("The AI answered without searching the web, so this may be wrong or out of date:\n\n" + final)[:MAX_RESULT], tokens, None
     return "done", final if t["via"] in ANSWERS else redact(final)[:MAX_RESULT], tokens, None  # these: work() redacts after saving edits

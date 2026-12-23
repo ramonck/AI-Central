@@ -106,7 +106,18 @@ def codex_refuses(program, off):
     return next((line.strip() for line in r.stderr.splitlines() if re.match(r"\s*error\b", line, re.I)), "")
 
 
-def codex_command(program, off, instructions, web, level, pictures=()):
+def codex_web_model(program):
+    """The best model that searches the web by itself, or None for the usual one. The newest models only search by running code,
+    in a host that Skynet keeps off, and then they answer without having searched."""
+    try:
+        out = subprocess.run([program, "debug", "models"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout
+        able = [m for m in json.loads(out)["models"] if m.get("visibility") == "list" and m.get("web_search_tool_type") and m.get("tool_mode") in (None, "direct")]
+        return min(able, key=lambda m: m["priority"])["slug"] if able else None
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def codex_command(program, off, instructions, web, level, pictures=(), model=None):
     a = [program, "exec"]
     for feature in off:
         a += ["--disable", feature]
@@ -119,6 +130,8 @@ def codex_command(program, off, instructions, web, level, pictures=()):
                     "skills.include_instructions=false", "include_permissions_instructions=false", "include_environment_context=false",
                     "include_apps_instructions=false"):
         a += ["-c", setting]
+    if model:
+        a += ["-m", model]
     for path in pictures:
         a += ["--image=" + str(path)]
     return a + ["-"]

@@ -175,7 +175,8 @@ def work(server, c, programs, t, p):
         elif blind:
             instructions = Path(temp) / "instructions.md"
             instructions.write_text(system, "utf-8")
-            cmd = codex_command(programs["codex"], c["codex_off"], instructions, t["web"], t["level"], picture_files(temp, pictures))
+            cmd = codex_command(programs["codex"], c["codex_off"], instructions, t["web"], t["level"], picture_files(temp, pictures),
+                                c.get("codex_web") if t["web"] else None)
         else:
             cmd = claude_command(programs["claude"], t["edit"], p.get("web") is True if p else t["web"], t.get("model"), bool(p), t["level"], pictures=bool(pictures))
         if p:

@@ -10,6 +10,7 @@ import common  # noqa: F401
 import commands
 import job
 import project
+import run
 import worker
 
 
@@ -95,6 +96,36 @@ class Worker(unittest.TestCase):
             self.assertIn("--new", refuses("error: unexpected argument '--new' found\n\nUsage: codex exec\n"))
             self.assertIn("agents", refuses("Error: unknown configuration field `agents.enabled` for -c/--config.\n"))
         self.assertEqual(commands.codex_refuses(str(Path(d, "gone")), []), "FileNotFoundError")
+
+    def test_codex_searches_with_a_model_that_can(self):
+        models = [{"slug": "newest", "priority": 1, "visibility": "list", "web_search_tool_type": "text", "tool_mode": "code_mode_only"},
+                  {"slug": "secret", "priority": 2, "visibility": "hide", "web_search_tool_type": "text"},
+                  {"slug": "older", "priority": 9, "visibility": "list", "web_search_tool_type": "text"},
+                  {"slug": "good", "priority": 5, "visibility": "list", "web_search_tool_type": "text", "tool_mode": None}]
+
+        def pick(text):
+            with mock.patch.object(commands.subprocess, "run", lambda cmd, **k: mock.Mock(stdout=text)):
+                return commands.codex_web_model("codex")
+        self.assertEqual(pick(json.dumps({"models": models})), "good")
+        for nothing in (json.dumps({"models": models[:2]}), "", "[]", "error: unrecognized subcommand"):
+            self.assertIsNone(pick(nothing))
+        with_model = commands.codex_command("codex", [], "i.md", True, "simple", (), "good")
+        self.assertEqual(with_model[with_model.index("-m") + 1], "good")
+
+    def test_an_answer_without_the_search_is_not_done(self):
+        answer = {"type": "item.completed", "item": {"type": "agent_message", "text": "Python 3.9"}}
+        search = {"type": "item.completed", "item": {"type": "web_search", "query": "python"}}
+
+        def ask(web, *events):
+            code = "import sys; sys.stdin.read(); print(sys.argv[1])"
+            t = {"id": 1, "via": "codex", "edit": False, "web": web}
+            return run.run(None, {}, t, [sys.executable, "-c", code, "\n".join(map(json.dumps, events))], None, "x")
+        self.assertEqual(ask(True, search, answer)[:2], ("done", "Python 3.9"))
+        self.assertEqual(ask(False, answer)[:2], ("done", "Python 3.9"))
+        status, text = ask(True, answer)[:2]
+        self.assertEqual(status, "failed")
+        self.assertIn("without searching", text)
+        self.assertIn("Python 3.9", text)
 
     def test_no_terminal(self):
         a = commands.claude_command("claude", True, False)
