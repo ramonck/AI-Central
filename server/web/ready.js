@@ -36,8 +36,13 @@ w_tidy:'Waiting for the repository to be optimized for AI.|Esperando o repositó
 w_parts:'Waiting for another part of the same request.|Esperando outra parte do mesmo pedido.|Esperando otra parte del mismo pedido.',
 });
 function drawReady(p, d) {
-  const box = $('ready'),
-    r = JSON.parse(d.ready || '{}'),
+  let box = $('ready');
+  if (!box) {
+    box = el('div');
+    box.id = 'ready';
+    $('draft').before(box);
+  }
+  const r = JSON.parse(d.ready || '{}'),
     now = r.now,
     busy = p.prep !== 'ok' && p.prep !== 'again';
   box.hidden = !p.prep;
@@ -77,7 +82,7 @@ function drawReady(p, d) {
     if (changed) box.append(el('small', '', t('r_cost', count(r.cost[0]), r.cost[1] ? ', ' + money(r.cost[1]) : '')));
   }
   const act = (what, ask) => button(t('r_' + what), '/api/project/prepare', { id: p.id, what }, ask),
-    can = data.computers.some((c) => c.can?.includes('undo') && c.projects.some((x) => x.name === (d.folder || p.repo))),
+    can = data.computers.some((c) => c.can?.includes('undo') && c.projects.some((x) => p.repo?.toLowerCase().endsWith(x.name.toLowerCase()))),
     actions = el('div', 'actions');
   if (busy) actions.append(act('skip'));
   else if (p.prep === 'ok') {

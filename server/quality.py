@@ -38,7 +38,7 @@ def check_prompt(t):
     spec = one("SELECT spec FROM projects WHERE id=?", t["project_id"]) if t["project_id"] and t["purpose"] != "spec" and trusted else None
     if spec and spec["spec"]:
         rules += f"\n\nPROJECT SPEC (judge only the parts this request touches):\n{clip(spec['spec'], 6000)}"
-    return f"{CHECK}\n\nREQUEST:\n{SPEC_ONLY if t['purpose'] == 'spec' else ''}{clip(t['prompt'], 6000)}{rules}\n\nWORK:\n{clip(t['result'], 12_000)}{changes}"
+    return f"{CHECK}\n\nREQUEST:\n{SPEC_ONLY if t['purpose'] == 'spec' else ''}{clip(t['prompt'], 6000)}{rules}\n\nWORK:\n{clip(t['result'], 60_000 if t['criteria'] else 12_000)}{changes}"
 
 
 def fix_prompt(t):
@@ -104,7 +104,8 @@ def after_work(t, status, result, tell, problems="", diff=None, tested=False, un
         tell(OWNER, "answer", result)
         return close(t, "done", result, t["verify"] or ("auto" if tested else None), t["notes"])
     # a simple task, or a medium one that passed the project's own tests, does not justify paying for a check
-    if t["cut"] or (t["purpose"] == "spec" and result.strip().startswith(NEED_CONTEXT)) or (not t["review"] and not t["criteria"] and (t["purpose"] == "tidy" or t["level"] == "simple" or (tested and t["level"] == "medium"))):
+    if t["cut"] or (t["purpose"] == "spec" and result.strip().startswith(NEED_CONTEXT)) or (not t["review"] and not t["criteria"] and (
+            t["purpose"] == "tidy" or t["level"] == "simple" or t["creation"] or (tested and t["level"] == "medium"))):
         tell(CENTRAL if unsaved else OWNER, "edits" if unsaved else "answer", diff if unsaved else result)
         return deliver(t, "auto" if tested else None)
     who = t["reviewer"] if t["review"] else checker(t)

@@ -158,7 +158,7 @@ class Parallel(Base):
             self.assertEqual(parallel.cut_parts(text)[1], [], text)
 
     def test_parts_run_together_in_order(self):
-        group = parallel.build("Make a shop", "site", parallel.cut_parts(SPEC)[1], level="simple")
+        group = parallel.build("Make a shop", "site", parallel.cut_parts(SPEC)[1], level="simple") - 3
         a, b = self.next(), self.next()
         self.assertEqual((a["id"], b["id"]), (group, group + 1))
         self.assertIn("Do only this part: Cart", a["prompt"])
@@ -171,14 +171,16 @@ class Parallel(Base):
         self.assertEqual(self.next()["id"], group + 2)
         self.assertEqual(parallel.state(group)[0], "running")
         workers.report("pc", group + 2, "done", "ok")
+        self.assertIn("Several AIs have just done", self.next()["prompt"])
+        workers.report("pc", group + 3, "done", "ok")
         self.assertEqual(parallel.state(group)[0], "done")
 
     def test_a_failed_part_stops_only_what_needs_it(self):
-        group = parallel.build("Make a shop", "site", [dict(p, needs=[0] if i == 2 else []) for i, p in enumerate(parallel.cut_parts(SPEC)[1])], level="simple")
+        group = parallel.build("Make a shop", "site", [dict(p, needs=[0] if i == 2 else []) for i, p in enumerate(parallel.cut_parts(SPEC)[1])], level="simple") - 3
         self.next(), self.next()
         workers.report("pc", group, "failed", "no")
         parallel.advance()
-        self.assertEqual([t["status"] for t in parallel.state(group)[1]], ["failed", "running", "cancelled"])
+        self.assertEqual([t["status"] for t in parallel.state(group)[1]], ["failed", "running", "failed", "failed"])
         limit, tasks.MAX_QUEUE = tasks.MAX_QUEUE, 2
         before = core.one("SELECT COUNT(*) n FROM tasks")["n"]
         self.refused("queue_full", parallel.build, "x", "site", parallel.cut_parts(SPEC)[1])

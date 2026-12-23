@@ -82,28 +82,31 @@ def received(chore_id, found):
     with lock:
         c = one("SELECT * FROM chores WHERE id=?", chore_id)
         row = c and one("SELECT * FROM projects WHERE id=?", c["project_id"])
-        if not row or not isinstance(found, dict):
-            return
-        sql("DELETE FROM chores WHERE id=?", c["id"])
-        ready = known(row)
-        if c["what"] == "undo":
-            ready["undone"] = found.get("undone") is True
-            if ready["undone"]:
-                ready.update(now=ready.get("first"), tasks=None)
-            return put(row["id"], "ok", ready)
-        if found.get("error"):
-            return put(row["id"], "ok", dict(ready, why="error"))
-        report, prep = clean(found), "ok"
-        if row["prep"] == "again":
-            ready["now"] = report
-            # the index got old: write it again, at most once a day
-            if "index" in report["problems"] and report["edit"] and ready.get("tasks") and time.time() - ready.get("at", 0) > DAY:
-                prep = "due"
-        else:
-            ready = {"first": report, "now": report, "force": ready.get("force")}
-            if not report["ready"]:
-                ready["why"], prep = (None, "due") if report["edit"] else ("read_only", "ok")
-        put(row["id"], prep, ready)
+        if row and isinstance(found, dict):
+            sql("DELETE FROM chores WHERE id=?", c["id"])
+            put(row["id"], *settle(c["what"], row["prep"], known(row), found))
+    return {"ok": True}
+
+
+def settle(what, was, ready, found):
+    """The next (prep, ready) of a project."""
+    if what == "undo":
+        ready["undone"] = found.get("undone") is True
+        if ready["undone"]:
+            ready.update(now=ready.get("first"), tasks=None)
+        return "ok", ready
+    if found.get("error"):
+        return "ok", dict(ready, why="error")
+    report = clean(found)
+    if was != "again":
+        ready = {"first": report, "now": report, "force": ready.get("force")}
+        if report["ready"]:
+            return "ok", ready
+        return ("due", ready) if report["edit"] else ("ok", dict(ready, why="read_only"))
+    ready["now"] = report
+    # the index got old: write it again, at most once a day
+    old = "index" in report["problems"] and report["edit"] and ready.get("tasks") and time.time() - ready.get("at", 0) > DAY
+    return "due" if old else "ok", ready
 
 
 def plan(row, ready):

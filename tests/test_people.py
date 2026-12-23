@@ -151,7 +151,9 @@ class Apart(People):
             e = core.insert("INSERT INTO episodes(channel,number,trial,due,stage,links,created,file) VALUES(?,1,0,1,'done','{}',1,'post.jpg')", c)
             import posts
             (posts.folder(c, e) / "post.jpg").write_bytes(mark.encode())
-            return {"task": t, "project": p, "channel": c, "account": account, "episode": e}
+            made = core.insert("INSERT INTO creations(project_id,title,request,type,stage,status,analysis,prototype,spec,evals,tests,result,runs,created,updated) "
+                               "VALUES(?,?,?,'app','check','running',?,?,?,'[]',?,?,1,1,1)", p, *[mark + " result"] * 7)
+            return {"creation": made, "task": t, "project": p, "channel": c, "account": account, "episode": e}
 
     def everything(self, who):
         with core.acting(who):
@@ -173,6 +175,10 @@ class Apart(People):
             "/api/ai/enable": [{"name": mark + " AI", "enabled": False}, {"name": "Claude", "enabled": False}],
             "/api/ai/model": [{"name": "Claude", "model": "opus"}],
             "/api/ai/remove": [{"name": mark + " AI"}],
+            "/api/creation": [{"prompt": "x", "project": name}, {"prompt": "x"}],
+            "/api/creation/reply": [{"id": a["creation"], "text": "z"}],
+            "/api/creation/cancel": [{"id": a["creation"]}],
+            "/api/creation/ran": [{"id": a["creation"], "run": 1, "report": {"passed": ["E1"], "failed": [], "errors": [], "findings": []}}],
             "/api/project": [{"name": "y", "repo": "https://github.com/z/y"}],
             "/api/project/save": [{"id": p, "repo": "https://github.com/z/z", "context": "z"}],
             "/api/project/prepare": [{"id": p, "what": w} for w in ("again", "skip", "undo")],
@@ -206,9 +212,10 @@ class Apart(People):
         }
 
     def gets(self, a):
-        n = {"talk": "task", "task": "task", "project": "project", "post": "episode"}
+        n = {"talk": "task", "task": "task", "project": "project", "post": "episode", "creation": "creation"}
         ids = lambda kind: {a[n[kind]]} if kind in n else set(range(1, 40))
-        return ["/api/state", "/api/providers", "/api/hello", "/api/github"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post") for i in ids(k) | set(range(1, 9))]
+        return ["/api/state", "/api/providers", "/api/hello", "/api/github"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post", "creation") for i in ids(k) | set(range(1, 9))] + \
+            [f"/made/{i}/{x}" for i in {a["creation"]} | set(range(1, 9)) for x in ("page", "prototype", "run")]
 
     def attack(self, cookie, a, mark):
         before, account = self.everything(a["who"]), tuple(people.find(a["who"]))
@@ -245,7 +252,7 @@ class Apart(People):
         exact = set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS)
         self.assertEqual(exact - known, set(), "add the new endpoint to Apart.bodies")
         patterns = {x for m in re.findall(r'fullmatch\(r"/api/\(?([a-z|]+)', source) for x in m.split("|")}
-        self.assertEqual(patterns, {"talk", "task", "project", "history", "post"}, "add the new address to Apart.gets")
+        self.assertEqual(patterns, {"talk", "task", "project", "history", "post", "creation"}, "add the new address to Apart.gets")
         for path in known - {"/api/login", "/api/join", "/api/hello"}:  # nothing without signing in
             self.assertEqual((self.ask("", path)[0], self.ask("", path, {})[0]), (401, 401), path)
         # each keeps an own session, because an attack may not end the other's
@@ -275,8 +282,10 @@ class Apart(People):
         work = lambda path, body: json.loads(self.call(self.web, "POST", path, body, Authorization="Bearer " + token)[1])
         # the same computer name and the same folder name still give him nothing
         self.assertIsNone(work("/worker/next", {"projects": [{"name": MARK + " site", "edit": True, "share": True, "repo": "owner/" + MARK}], "vias": ["claude", "codex"]})["task"])
+        self.assertNotIn(MARK, str(work("/worker/next", {"projects": [], "vias": [], "browser": True})))
         before = self.everything(1)
         for i in range(1, t + 1):
+            work("/worker/ran", {"id": i, "run": 1, "report": {"passed": ["E1"], "failed": [], "errors": [], "findings": []}})
             self.assertTrue(work("/worker/beat", {"id": i, "action": "x"})["cancel"])
             work("/worker/report", {"id": i, "status": "done", "result": "forged"})
             self.assertNotIn(MARK, str(work("/worker/locate", {"id": i, "map": "x"})))

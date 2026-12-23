@@ -5,12 +5,12 @@ import time
 
 from core import Refused, lock, one, sql
 from orchestrator import computers
-from tasks import MAX_QUEUE, create_task
+from tasks import MAX_QUEUE, cancel_task, create_task
 
 MAX_PARTS = 6
 LINE = re.compile(r"^\W*(\d+)[.)]\s*(.+?)\s*\|\s*files:\s*(.+?)\s*(?:\|\s*after:\s*(.*?)\s*)?$", re.M | re.I)
 # Goes at the end of a spec, so that dividing the work costs no extra call.
-ASK_PARTS = f"""If parts of the work can be done at the same time without touching the same files, end with a line PARTS: and 2 to {MAX_PARTS} lines like these, \
+ASK_PARTS = f"""If parts of the work can be done at the same time without touching the same files, add a line PARTS: and 2 to {MAX_PARTS} lines like these, \
 where files are the ones only that part creates or changes, and after says which parts must be ready before. Otherwise leave it out:
 1. short title | files: src/a.py, web/ | after: -
 2. short title | files: src/b.py | after: 1"""
@@ -80,9 +80,33 @@ def start(project, prompts, **options):
         return ids[0]
 
 
-def build(request, project, parts, **options):
-    """Divide one request that changes files."""
-    return start(project, [{"prompt": words(request, parts, i), "needs": p["needs"]} for i, p in enumerate(parts)], purpose="build", edit=True, **options)
+JOIN = """{request}
+
+Several AIs have just done this request, each one a part:
+{parts}
+Look at the whole in the project's files: complete what is missing and correct what does not fit together. Do not redo what is right. \
+Reply with each criterion and the file that meets it."""
+
+
+def build(request, project, parts, criteria=None, **options):
+    """Divide one request that changes files. A last task sees the whole and is the only one checked against the criteria.
+    Returns the id of that last task, which ends when everything ended."""
+    done = "\n".join(f"- {p['title']}: {', '.join(p['files'])}" for p in parts)
+    prompts = [{"prompt": words(request, parts, i), "needs": p["needs"]} for i, p in enumerate(parts)]
+    last = {"prompt": JOIN.format(request=request, parts=done), "needs": list(range(len(parts))), "criteria": criteria}
+    return state(start(project, [*prompts, last], **{"purpose": "build", "edit": True, **options}))[1][-1]["id"]
+
+
+def used(t):
+    """(cost, tokens) of a task and of the others in its group."""
+    row = one("SELECT SUM(cost) c, SUM(tokens) n FROM tasks WHERE id=? OR grp=?", t["id"], t["grp"])
+    return row["c"] or 0, row["n"] or 0
+
+
+def cancel(task_id):
+    """Cancel a task and the others in its group."""
+    for t in sql("SELECT id FROM tasks WHERE id=? OR grp=(SELECT grp FROM tasks WHERE id=?)", task_id, task_id):
+        cancel_task(t["id"])
 
 
 def state(group):
@@ -114,7 +138,8 @@ def advance():
                 need = one("SELECT status, part FROM tasks WHERE id=?", i)
                 if not need or (need["status"] in ("failed", "cancelled", "question")):
                     why = f"Not started, because part {need['part'] if need else '?'} did not finish."
-                    sql("UPDATE tasks SET status='cancelled', result=?, finished=? WHERE id=?", why, time.time(), t["id"])
+                    status = "cancelled" if need and need["status"] == "cancelled" else "failed"
+                    sql("UPDATE tasks SET status=?, result=?, finished=? WHERE id=?", status, why, time.time(), t["id"])
                     break
 
 

@@ -9,11 +9,13 @@ Standard library only (Python 3.9+). Three ports, all bound to 127.0.0.1:
 import getpass
 import os
 import re
+import sqlite3
 import sys
 import threading
 import time
 from http.server import ThreadingHTTPServer
 
+import creation
 import github
 import optimize
 import parallel
@@ -21,7 +23,7 @@ import people
 import posts
 import rates
 from api import start_api
-from core import Gone, Refused, VALID_NAME, acting, decrypted_copy, is_open, sql
+from core import Gone, Refused, SECRET, VALID_NAME, acting, connection, is_open, lock, sql
 from media import MediaHandler
 from orchestrator import reassess
 from providers import PRESETS, chat_url, preset_url
@@ -29,7 +31,7 @@ from routes import ConnectorHandler, WebHandler
 from schedules import run_schedules
 from spec import advance, request
 from tasks import housekeeping
-from vault import VaultError
+from vault import VaultError, unseal
 
 CONNECTOR_PORT = int(os.environ.get("SKYNET_CONNECTOR_PORT", 8787))
 WEB_PORT = int(os.environ.get("SKYNET_WEB_PORT", 8788))
@@ -43,6 +45,8 @@ def engine():
     advance()
     optimize.advance()
     parallel.advance()
+    creation.advance()
+    creation.advance()
     reassess()
     start_api()
 
@@ -73,6 +77,24 @@ def supervise():
             threading.Thread(target=run, args=(loop, who), daemon=True).start()
         started = now
         time.sleep(3)
+
+
+def decrypted_copy(path):
+    """The way back: a copy of the database in the open, which versions without encryption can also use."""
+    os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+    copy = sqlite3.connect(path, isolation_level=None)
+    try:
+        with lock:
+            connection().backup(copy)
+        copy.create_function("unseal", 1, lambda v: unseal(v) if type(v) is bytes else v)
+        for (name,) in copy.execute("SELECT name FROM sqlite_master WHERE type='trigger'").fetchall():
+            copy.execute(f"DROP TRIGGER {name}")
+        for table, columns in SECRET.items():
+            copy.execute(f"UPDATE {table} SET " + ",".join(f"{c}=unseal({c})" for c in columns))
+        copy.execute("DELETE FROM settings WHERE key='key_check'")
+        copy.execute("VACUUM")
+    finally:
+        copy.close()
 
 
 USAGE = ("Usage: skynet people | [as PERSON] password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | "

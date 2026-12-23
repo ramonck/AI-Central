@@ -1,8 +1,0 @@
-#ready { margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px }
-#ready .wait { color: var(--orange) }
-#ready p { margin: 6px 0 0 }
-#ready table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; font-variant-numeric: tabular-nums }
-#ready th, #ready td { text-align: right; padding: 5px 0 5px 10px; border-top: 1px solid var(--line); font-weight: 400 }
-#ready tr > :first-child { text-align: left; padding-left: 0; color: var(--soft) }
-#ready tr > :last-child { font-weight: 600 }
-#ready .actions { margin-top: 10px }

@@ -142,3 +142,10 @@ def overview(folder, limit):
                 parts.append(f"\n=== {n} ===\n{redact(path.read_text('utf-8', 'ignore'))[:keep]}")
     said = "\n".join(parts)[:limit // 2]
     return project_map(folder, limit - len(said)) + "\n" + said
+
+
+def describe(block):
+    """What an AI is doing now, from the tool it called."""
+    i = block.get("input") or {}
+    target = os.path.basename(str(i.get("file_path") or i.get("pattern") or i.get("query") or ""))[:80]
+    return redact(f"{block.get('name')} {target}".strip())

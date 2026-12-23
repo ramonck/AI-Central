@@ -14,6 +14,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from browser import find_browser, test_page
 from checks import RUNNING, kill
 from commands import codex_features
 from job import chore, execute
@@ -70,17 +71,23 @@ def main():
         if c["codex_off"] is None:
             print("Note: this Codex version cannot switch its terminal off, so ChatGPT will not be used.")
             del programs["codex"]
-    if not programs and not any(p["share"] for p in c["projects"].values()):
+    browser = find_browser(c.get("browser"))
+    if not programs and not browser and not any(p["share"] for p in c["projects"].values()):
         sys.exit("Nothing to do here: install Claude Code or Codex and log in, or mark a project as shared for API AIs.")
     server, warned = Server(c), False
     hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": list(programs),
-             "slots": c["parallel"], "can": CAN}
+             "browser": bool(browser), "slots": c["parallel"], "can": CAN}
     places = threading.Semaphore(c["parallel"])
     print(f"Worker running. AIs: {', '.join(programs) or 'none (API AIs only)'}. Projects: {', '.join(c['projects']) or 'none'}. Ctrl+C to stop.", flush=True)
     while True:
         places.acquire()  # with every place taken, each task tells the server that this computer is alive
         try:
-            t, warned = server.call("next", hello)["task"], False
+            answer, warned = server.call("next", hello), False
+            t, page = answer["task"], answer.get("page")
+            if page:
+                places.release()
+                hello["browser"] = test_page(server, browser, page)
+                continue
         except urllib.error.HTTPError as e:
             if e.code == 401:
                 sys.exit("The server rejected this computer's token.")

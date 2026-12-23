@@ -8,17 +8,11 @@ import time
 
 from checks import AI_KEYS, RUNNING, WINDOWS, kill
 from commands import ESCALATE
-from project import redact
+from project import describe, redact
 
 MAX_RESULT = 200_000
 QUOTA = re.compile(r"(hit|reached) your (?:\w+ ){0,3}limit|usage limit|out of (?:extra )?(?:usage|credits)", re.I)
 USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
-
-
-def describe(block):
-    i = block.get("input") or {}
-    target = os.path.basename(str(i.get("file_path") or i.get("pattern") or i.get("query") or ""))[:80]
-    return redact(f"{block.get('name')} {target}".strip())
 
 
 def run(server, c, t, cmd, folder, prompt):
