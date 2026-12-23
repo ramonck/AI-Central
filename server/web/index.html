@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skynet</title>
+<link rel="icon" href="skynet.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <form id="login" hidden>
+    <img src="skynet.svg" alt="" width="132" height="132">
+    <h1>Skynet</h1>
+    <label><span data-t="password"></span><input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="main" data-t="enter"></button><p class="error" id="loginError" role="alert"></p>
+  </form>
+  <div id="app" hidden>
+    <header><img src="skynet.svg" alt="" width="48" height="48"><h1>Skynet</h1>
+      <select id="lang" aria-label="Language"><option value="en">EN</option><option value="pt">PT</option><option value="es">ES</option></select>
+      <button id="logout" data-t="logout"></button></header>
+    <form id="new">
+      <div id="follow" hidden><small id="followText"></small><button type="button" id="unfollow" data-t="new_topic"></button></div>
+      <label><span data-t="ask"></span><textarea id="prompt" maxlength="20000" required></textarea></label>
+      <details id="options"><summary data-t="options"></summary>
+        <div class="grid">
+          <label><span data-t="project"></span><select id="project"></select></label>
+          <label><span data-t="kind"></span><select id="kind" data-o="text code research"></select></label>
+          <label><span data-t="difficulty"></span><select id="level" data-o="auto_level simple medium hard"></select></label>
+          <label><span data-t="ai"></span><select id="ai"></select></label>
+          <label><span data-t="when"></span><select id="frequency" data-o="once daily weekly"></select></label>
+          <label id="dayBox" hidden><span data-t="day"></span><select id="day" data-o="monday tuesday wednesday thursday friday saturday sunday"></select></label>
+          <label id="hourBox" hidden><span data-t="hour"></span><input id="hour" type="time" value="08:00"></label>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="review"><span data-t="review"></span></label>
+          <label class="check"><input type="checkbox" id="edit"><span data-t="edit"></span></label>
+          <label class="check"><input type="checkbox" id="urgent"><span data-t="urgent"></span></label>
+        </div>
+      </details>
+      <p class="plan" id="plan" role="status"></p>
+      <button class="main" data-t="send"></button><p class="error" id="newError" role="alert"></p>
+    </form>
+    <p class="error" id="notice" role="status"></p>
+    <h2 data-t="tasks"></h2><div class="list" id="tasks"></div>
+    <h2 data-t="schedules"></h2><div class="list" id="schedules"></div>
+    <h2 data-t="team"></h2><div class="list" id="ais"></div>
+    <p class="empty" id="noProvider" data-t="no_provider"></p><details id="addBox"><summary data-t="add_ai"></summary>
+      <form id="addAi">
+        <label><span data-t="name"></span><input id="aiName" maxlength="60" required></label>
+        <label><span data-t="model"></span><input id="aiModel" maxlength="100" autocapitalize="off" spellcheck="false" required></label>
+        <div class="grid">
+          <label><span data-t="provider"></span><select id="aiProvider"></select></label>
+          <label class="check"><input type="checkbox" id="aiFlat"><span data-t="flat"></span></label>
+          <label><span data-t="up_to"></span><select id="aiLevel" data-o="simple medium hard"></select></label>
+          <label><span data-t="priority"></span><input id="aiPriority" type="number" min="1" max="99" value="5" required></label>
+        </div>
+        <div class="checks"><label class="check"><input type="checkbox" class="kinds" value="text" checked><span data-t="text"></span></label><label class="check"><input type="checkbox" class="kinds" value="code"><span data-t="code"></span></label><label class="check"><input type="checkbox" class="kinds" value="research"><span data-t="research"></span></label></div>
+        <button class="main" data-t="add"></button><p class="error" id="aiError" role="alert"></p>
+      </form></details>
+    <h2 data-t="computers"></h2><div class="list" id="computers"></div>
+  </div>
+</main>
+<script src="text.js"></script>
+<script src="ui.js"></script>
+<script src="lists.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

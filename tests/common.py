@@ -1,0 +1,49 @@
+"""Shared by all tests: import this first, because it sets the paths and a temporary database."""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TEMP = tempfile.TemporaryDirectory()
+os.environ["SKYNET_DB"] = str(Path(TEMP.name) / "test.db")
+sys.path[:0] = [str(ROOT / "server"), str(ROOT / "computer")]
+import core  # noqa: E402
+import routes  # noqa: E402
+import tasks  # noqa: E402
+import team  # noqa: E402
+import workers  # noqa: E402
+
+PROJECTS = [{"name": "site", "edit": True}, {"name": "notes", "edit": False},
+            {"name": "shared", "edit": True, "share": True}]
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        core.open_db()
+        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers"):
+            core.sql("DELETE FROM " + table)
+        core.db.close()
+        core.open_db()
+        routes.sessions.clear()
+        routes.bad_logins.clear()
+
+    def tearDown(self):
+        core.db.close()
+
+    def connect(self, vias=("claude", "codex")):
+        return workers.next_task("pc", PROJECTS, list(vias))
+
+    def openrouter(self):
+        core.sql("INSERT OR REPLACE INTO providers VALUES('openrouter','http://127.0.0.1:1/','key')")
+        team.save_ai("Cheap", "x/mini", ["text"], "simple", 1)
+        team.save_ai("Strong", "x/max", ["text"], "hard", 1)
+
+    def task(self, task_id):
+        return tasks.find_task(task_id)
+
+    def refused(self, code, f, *a, **k):
+        with self.assertRaises(core.Refused) as e:
+            f(*a, **k)
+        self.assertEqual(e.exception.code, code)

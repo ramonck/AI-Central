@@ -1,0 +1,214 @@
+"""HTTP: connector port, web interface API, login and worker endpoints."""
+import hmac
+import json
+import re
+import secrets
+import time
+from datetime import datetime
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler
+
+from core import HERE, Refused, TZ, digest, hash_password, lock, one, setting, sql, token_owner
+from costs import cap, spent
+from mcp import answer_mcp
+from orchestrator import computers, explain, plan
+from schedules import change_schedule, create_schedule, list_schedules
+from tasks import cancel_task, create_task, find_task, housekeeping
+from team import ais, enable_ai, pin_model, remove_ai, save_ai
+from workers import heartbeat, next_task, report
+
+SESSION_SECONDS = 7 * 86400
+class Handler(BaseHTTPRequestHandler):
+    server_version = "skynet"
+    sys_version = ""
+    protocol_version = "HTTP/1.1"
+    timeout = 30
+
+    def log_message(self, *args):
+        pass  # never log prompts or tokens
+
+    def send(self, code, body=b"", content_type="application/json", extra=()):
+        if not isinstance(body, bytes):
+            body = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+        self.send_response(code)
+        for k, v in (("Content-Type", content_type + "; charset=utf-8"), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"),
+                     ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"), *extra):
+            self.send_header(k, v)
+        if code >= 400:
+            self.send_header("Connection", "close")
+            self.close_connection = True
+        self.end_headers()
+        self.wfile.write(body)
+
+    def fail(self, code, error, message):
+        self.send(code, {"code": error, "error": message})
+
+    def read_json(self, limit):
+        """The parsed object, or None after answering with an error."""
+        try:
+            size = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            size = -1
+        if not 0 <= size <= limit:
+            return self.fail(413, "bad_request", "invalid size")
+        try:
+            data = json.loads(self.rfile.read(size) or b"{}")
+        except (ValueError, RecursionError):
+            data = None
+        if not isinstance(data, dict):
+            return self.fail(400, "bad_request", "invalid JSON")
+        return data
+
+    def bearer(self, kind):
+        h = self.headers.get("Authorization", "")
+        return token_owner(h[7:].strip(), kind) if h.startswith("Bearer ") else None
+
+
+class ConnectorHandler(Handler):
+    def do_POST(self):
+        if self.path != "/mcp":
+            return self.fail(404, "not_found", "not found")
+        if self.headers.get("Origin"):  # assistants call server to server; browsers have no business here
+            return self.fail(403, "origin", "origin refused")
+        if not self.bearer("connector"):
+            return self.fail(401, "token", "invalid token")
+        data = self.read_json(100_000)
+        if data is None:
+            return
+        reply = answer_mcp(data)
+        self.send(202) if reply is None else self.send(200, reply)
+
+    def do_GET(self):
+        self.fail(405 if self.path == "/mcp" else 404, "not_found", "not found")
+
+
+# Every file in web/ is public and served as is: add a page file there and link it in index.html.
+TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
+PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
+       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+sessions = {}
+bad_logins = []
+OPTIONS = ("project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
+
+
+class WebHandler(Handler):
+    def logged_in(self):
+        try:
+            c = SimpleCookie(self.headers.get("Cookie", "")).get("session")
+        except Exception:
+            return False
+        with lock:
+            return bool(c) and sessions.get(digest(c.value), 0) > time.time()
+
+    def do_GET(self):
+        file = PAGES.get("index.html" if self.path == "/" else self.path[1:])
+        if file:
+            return self.send(200, file.read_bytes(), TYPES[file.suffix], [("Content-Security-Policy", CSP)])
+        if not self.path.startswith("/api/"):
+            return self.fail(404, "not_found", "not found")
+        if not self.logged_in():
+            return self.fail(401, "login", "log in first")
+        if self.path == "/api/state":
+            housekeeping()
+            columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens"
+            start = datetime.now(TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
+            m = one("SELECT COUNT(*) n, COALESCE(SUM(cost=0),0) s, COALESCE(SUM(tokens),0) t FROM tasks WHERE status='done' AND created>=?", start)
+            schedules = [dict(s, plan=s["plan"] and explain(s["plan"])) for s in list_schedules()]
+            return self.send(200, {
+                "now": time.time(), "computers": computers(), "ais": ais(), "schedules": schedules,
+                "tasks": [dict(t) for t in sql(f"SELECT {columns} FROM tasks ORDER BY id DESC LIMIT 60")],
+                "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"]},
+                "spent": spent(), "cap": cap(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
+        m = re.fullmatch(r"/api/task/(\d{1,12})", self.path)
+        row = m and one("SELECT result FROM tasks WHERE id=?", int(m[1]))
+        self.send(200, {"result": row["result"]}) if row else self.fail(404, "not_found", "not found")
+
+    def do_POST(self):
+        if self.path.startswith("/worker/"):
+            return self.worker()
+        # only this page may post: blocks requests forged by other sites
+        origin = self.headers.get("Origin", "").split("://", 1)[-1]
+        if self.headers.get("X-Central") != "1" or origin != self.headers.get("Host"):
+            return self.fail(403, "origin", "origin refused")
+        if self.path == "/api/login":
+            return self.login()
+        if not self.logged_in():
+            return self.fail(401, "login", "log in first")
+        d = self.read_json(100_000)
+        if d is None:
+            return
+        try:
+            self.send(200, self.act(d))
+        except Refused as e:
+            self.fail(400, e.code, str(e))
+
+    def act(self, d):
+        options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}
+        if self.path == "/api/task":
+            if d.get("frequency"):
+                p, _ = create_schedule(d.get("prompt"), d["frequency"], d.get("hour"), d.get("day"), **options)
+            else:
+                _, p = create_task(d.get("prompt"), parent=d.get("parent"), **options)
+            return explain(p)
+        if self.path == "/api/plan":
+            return explain(plan(options.pop("project", None), options.pop("kind", "text"), str(d.get("prompt", "")), **options))
+        if self.path == "/api/cancel":
+            cancel_task(find_task(d.get("id"))["id"])
+        elif self.path == "/api/ai":
+            save_ai(d.get("name"), d.get("model"), d.get("kinds"), d.get("level"), d.get("priority"), d.get("provider"), d.get("paid"))
+        elif self.path == "/api/ai/enable":
+            enable_ai(d.get("name"), d.get("enabled"))
+        elif self.path == "/api/ai/model":
+            pin_model(d.get("name"), d.get("model"))
+        elif self.path == "/api/ai/remove":
+            remove_ai(d.get("name"))
+        elif self.path == "/api/schedule":
+            change_schedule(d.get("id"), d.get("action"))
+        elif self.path == "/api/logout":
+            with lock:
+                sessions.clear()
+        else:
+            raise Refused("not_found", "not found")
+        return {"ok": True}
+
+    def login(self):
+        d = self.read_json(2_000)
+        if d is None:
+            return
+        now, good = time.time(), False
+        with lock:  # also serialises attempts
+            bad_logins[:] = [t for t in bad_logins if now - t < 900]
+            if len(bad_logins) >= 8:
+                return self.fail(429, "too_many", "Too many attempts. Wait 15 minutes.")
+            saved, password = setting("password"), d.get("password")
+            if saved and isinstance(password, str):
+                salt, wanted = saved.split(":")
+                good = hmac.compare_digest(hash_password(password, salt), wanted)
+            if not good:
+                bad_logins.append(now)
+                return self.fail(401, "wrong_password", "Wrong password.")
+            for k in [k for k, v in sessions.items() if v < now]:
+                del sessions[k]
+            cookie = secrets.token_urlsafe(32)
+            sessions[digest(cookie)] = now + SESSION_SECONDS
+        self.send(200, {"ok": True}, extra=[("Set-Cookie", f"session={cookie}; Path=/; Max-Age={SESSION_SECONDS}; HttpOnly; Secure; SameSite=Strict")])
+
+    def worker(self):
+        pc = self.bearer("computer")
+        if not pc:
+            return self.fail(401, "token", "invalid token")
+        d = self.read_json(2_000_000)
+        if d is None:
+            return
+        try:
+            if self.path == "/worker/next":
+                return self.send(200, {"task": next_task(pc, d.get("projects"), d.get("vias"))})
+            if self.path == "/worker/beat":
+                return self.send(200, {"cancel": heartbeat(pc, d.get("id"), d.get("action"))})
+            if self.path == "/worker/report":
+                report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"))
+                return self.send(200, {"ok": True})
+        except Refused as e:
+            return self.fail(400, e.code, str(e))
+        self.fail(404, "not_found", "not found")
