@@ -74,9 +74,11 @@ function draw() {
     'no_tasks',
   );
   if (focus) document.querySelector(`[data-id="${focus}"]`)?.focus();
+  const timed = d.schedules.filter(scheduledHere);
+  $('schedulesBox').hidden = place === 'chat' && !timed.length;
   fillList(
     'schedules',
-    d.schedules.map((s) =>
+    timed.map((s) =>
       row(
         [
           el('span', 'title', s.prompt),

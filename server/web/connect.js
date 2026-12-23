@@ -32,11 +32,12 @@ function drawConnect() {
 function placeConnect() {
   const first = !isReady(),
     box = $('connect');
-  $('new').hidden = first || place === 'new';
+  $('new').hidden = first || !(here() || place === 'chat');
+  box.dataset.in = first ? 'work new team' : 'team';
   $('connectIntro').hidden = !first;
   $('connectTitle').textContent = t(first ? 'connect_first' : 'add_ai');
   if (first && box.nextElementSibling !== $('new')) $('new').before(box);
-  if (!first && box.previousElementSibling !== $('ais')) $('ais').after(box);
+  if (!first && box.nextElementSibling !== $('computersBox')) $('computersBox').before(box);
   drawConnect();
 }
 
