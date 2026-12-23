@@ -5,6 +5,7 @@ The system calls `background.py run` at login. People use install.py.
 """
 import os
 import plistlib
+import re
 import shlex
 import signal
 import subprocess
@@ -125,7 +126,8 @@ def set_autostart():
         AGENT.parent.mkdir(parents=True, exist_ok=True)
         # macOS starts it with a minimal PATH, where claude and codex would not be found
         AGENT.write_bytes(plistlib.dumps({"Label": LABEL, "ProgramArguments": background_command(), "RunAtLoad": True,
-                                          "KeepAlive": {"SuccessfulExit": False}, "EnvironmentVariables": {"PATH": os.environ["PATH"]}}))
+                                          "KeepAlive": {"SuccessfulExit": False}, "StandardErrorPath": str(HOME / "log.txt"),
+                                          "EnvironmentVariables": {"PATH": os.environ["PATH"]}}))
     else:
         DESKTOP.parent.mkdir(parents=True, exist_ok=True)
         DESKTOP.write_text(f"[Desktop Entry]\nType=Application\nName={NAME}\nExec={shlex.join(background_command())}\n", "utf-8")
@@ -154,15 +156,20 @@ def start():
         return print(say("on"))
     log = HOME / "log.txt"
     seen = log.stat().st_size if log.exists() else 0
+    details = ""
     if MAC:
         domain = f"gui/{os.getuid()}"
-        launchctl("bootstrap", domain, str(AGENT))  # fails harmlessly when it is already loaded
-        launchctl("kickstart", f"{domain}/{LABEL}")
+        first = launchctl("bootstrap", domain, str(AGENT))  # fails harmlessly when it is already loaded
+        second = launchctl("kickstart", f"{domain}/{LABEL}")
+        details = "\n" + first.stderr + second.stderr
     else:
         options = {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}
         subprocess.Popen(background_command(), cwd=HOME, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **options)
     if not wait_for(running, 20):
-        sys.exit(say("stuck"))
+        show_log(10)
+        if MAC:
+            details += "\n".join(line for line in launchctl("print", f"{domain}/{LABEL}").stdout.splitlines() if re.search("state =|exit|runs =", line))
+        sys.exit(say("stuck") + details)
     # the worker's first line says which AIs and projects it found, or what is wrong
     wait_for(lambda: log.exists() and log.stat().st_size > seen, 40)
     print(say("on"))
