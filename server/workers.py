@@ -37,7 +37,7 @@ def pick_task(pc, projects, vias, slots, can):
     slots, can = slots if type(slots) is int and 1 <= slots <= 8 else 1, [w for w in ("measure", "undo", "rules") if isinstance(can, (list, tuple)) and w in can]
     vias = [v for v in (*PLANS, "pictures") if isinstance(vias, list) and v in vias]  # pictures: this version of the worker can hand them to the AI
     clean = [{"name": p["name"], "edit": p.get("edit") is True, "share": p.get("share") is True,
-              "patch": p.get("patch") is True} for p in projects
+              "patch": p.get("patch") is True, **({"why": p["why"]} if p.get("why") in ("git", "repository") else {})} for p in projects
              if VALID_NAME.match(str(p.get("name", ""))) or github.name_of(p.get("name"))]
     allowed, shared = {p["name"]: p["edit"] for p in clean}, {p["name"] for p in clean if p["share"]}
     patchable = {p["name"] for p in clean if p["edit"] and p["share"] and p["patch"]}  # may receive edits written by other AIs

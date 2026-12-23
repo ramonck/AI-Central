@@ -167,6 +167,8 @@ class Questions(unittest.TestCase):
 class Connecting(common.Base):
     """A computer meets a server that already exists."""
 
+    same = False
+
     def setUp(self):
         super().setUp()
         pairing.waiting.clear()
@@ -181,9 +183,9 @@ class Connecting(common.Base):
 
     def approve(self, address):
         code = address.split("#connect=")[1]
-        self.assertEqual(pairing.see({"code": code})["name"], "mac")
         with core.acting(1):
-            pairing.approve({"code": code})
+            self.assertEqual(pairing.see({"code": code}), {"name": "mac", "known": True})
+            pairing.approve({"code": code, "replace": self.same})
         self.refused("expired", pairing.approve, {"code": code})  # once
 
     def test_one_click_instead_of_a_token(self):
@@ -194,6 +196,13 @@ class Connecting(common.Base):
         self.assertEqual(people.token_owner(token, "computer"), (1, "mac-2"))
         self.assertIsNone(connect.problem(self.address, token))
         self.assertEqual(pairing.waiting, {})
+
+    def test_the_same_computer_again_takes_its_old_place(self):
+        old, self.same = people.new_token("mac"), True
+        with mock.patch.object(connect.webbrowser, "open", self.approve), mock.patch("builtins.print"):
+            token, name = connect.pair(self.address, "mac")
+        self.assertEqual((name, people.token_owner(token, "computer"), people.token_owner(old, "computer")), ("mac", (1, "mac"), None))
+        self.assertEqual([t["name"] for t in people.me()["tokens"]], ["mac"])
 
     def test_nothing_without_approval(self):
         claim = "c" * 40

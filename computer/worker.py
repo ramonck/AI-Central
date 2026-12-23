@@ -19,7 +19,7 @@ from checks import RUNNING, kill
 from commands import codex_features, muse_ready
 from job import chore, execute
 from programs import find, signed_out
-from project import git_program, github_name, redact
+from project import git_program, github_name, missing_for_edits, redact
 from quota import Reader, muse_plan, no_muse_plan
 
 HERE = Path(__file__).resolve().parent
@@ -43,17 +43,31 @@ def load_config():
         if HERE == folder or folder in HERE.parents:
             sys.exit(f"{name}: keep the worker outside your projects, because it stores a token.")
         p["folder"], p["edit"], p["share"] = folder, p.get("edit") is True, p.get("share") is True
-        if p["edit"] and not (folder / ".git").exists():
-            print(f"Note: {name} is not a Git repository, so it is read-only (changes could not be undone).")
+        p["why"] = missing_for_edits(folder) if p["edit"] else ""
+        if p["why"]:
             p["edit"] = False
-        if p["edit"] and not git_program():
-            print(f"Note: Git is not installed, so {name} is read-only (changes could not be undone).")
-            p["edit"] = False
+            print(f"Note: {name} is read-only, because " + ("Git is not installed" if p["why"] == "git" else "it is not a Git repository") + " (changes could not be undone).")
         if not isinstance(p.get("check", ""), str):
             sys.exit(f"{name}: check must be the test command, such as \"npm test\".")
     c.setdefault("projects", {})
     c["parallel"] = min(8, max(1, int(c.get("parallel", 3))))
     return c
+
+
+def offered(projects):
+    """What the server may know of each project."""
+    return [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"]), "why": p["why"]} for n, p in projects.items()]
+
+
+def look_again(projects):
+    """Git may have been installed after this program started. True when a folder may now be changed, as its owner had allowed."""
+    git_program.cache_clear()
+    before = [p["why"] for p in projects.values()]
+    for p in projects.values():
+        if p["why"]:
+            p["why"] = missing_for_edits(p["folder"])
+            p["edit"] = not p["why"]
+    return before != [p["why"] for p in projects.values()]
 
 
 class Server:
@@ -88,11 +102,16 @@ def main():
     if not programs and not browser and not any(p["share"] for p in c["projects"].values()):
         sys.exit("Nothing to do here: install Claude Code, Codex or Muse Code and log in, or mark a project as shared for API AIs.")
     server, failures, c["reader"] = Server(c), 0, Reader(programs, c.get("codex_off"))
-    hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": [*programs, *(["pictures"] if {"claude", "codex"} & set(programs) else [])],
+    hello = {"projects": offered(c["projects"]), "vias": [*programs, *(["pictures"] if {"claude", "codex"} & set(programs) else [])],
              "browser": bool(browser), "slots": c["parallel"], "can": CAN}
     places = threading.Semaphore(c["parallel"])
     print(f"Worker running. AIs: {', '.join(programs) or 'none (API AIs only)'}. Projects: {', '.join(c['projects']) or 'none'}. Ctrl+C to stop.", flush=True)
+    looked = time.monotonic()
     while True:
+        if time.monotonic() - looked > 60 and any(p["why"] for p in c["projects"].values()):
+            looked = time.monotonic()
+            if look_again(c["projects"]):
+                hello["projects"] = offered(c["projects"])
         places.acquire()  # with every place taken, each task tells the server that this computer is alive
         try:
             answer, failures = server.call("next", dict(hello, quotas=c["reader"].take())), 0

@@ -77,7 +77,9 @@ class Install(common.Base):
         for text in ("must start with https", "rejected this token", "No folder was added", "Skynet is running", "Worker running. AIs: claude", "Projects: -", "Installed"):
             self.assertIn(text, out)  # the folder is asked once, so the second one was not read
         self.assertNotIn("good-token", out)
-        self.assertIn("My-site", self.install("folders", answers=(str(self.temp / "My site"), "n", "n", "n", "")))
+        out = self.install("folders", answers=(str(self.temp / "My site"), "n", "n", "n", ""))
+        self.assertIn("My-site", out)
+        self.assertNotIn("read-only", out)  # that was the choice
         if not b.WINDOWS:
             self.assertEqual(b.CONFIG.stat().st_mode & 0o777, 0o600)
 

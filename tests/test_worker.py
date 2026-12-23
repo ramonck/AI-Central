@@ -30,6 +30,19 @@ class Worker(unittest.TestCase):
         self.assertIn("zz_payment.py: charge", m)
         self.assertNotIn(".env", m)
 
+    def test_a_folder_opens_to_changes_when_git_arrives(self):
+        with tempfile.TemporaryDirectory() as d:
+            projects = {"site": {"folder": d, "edit": False, "share": True, "why": "git"}, "notes": {"folder": d, "edit": False, "share": True, "why": ""}}
+            with mock.patch.object(project, "git_program", return_value=None):
+                self.assertFalse(worker.look_again(projects))
+            with mock.patch.object(project, "git_program", return_value="git"):
+                self.assertTrue(worker.look_again(projects))
+                self.assertEqual((projects["site"]["edit"], projects["site"]["why"]), (False, "repository"))
+                Path(d, ".git").mkdir()
+                self.assertTrue(worker.look_again(projects))
+                self.assertFalse(worker.look_again(projects))
+            self.assertEqual([p["edit"] for p in projects.values()], [True, False])  # what its owner did not allow stays closed
+
     def test_excerpts(self):
         with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out:
             Path(out, "x.py").write_text("payment OUTSIDE")

@@ -35,6 +35,11 @@ def git_program():
     return path
 
 
+def missing_for_edits(folder):
+    """What this folder lacks for changes that can be undone: "git" (the program), "repository" (Git turned on in it) or ""."""
+    return "git" if not git_program() else "" if (Path(folder) / ".git").exists() else "repository"
+
+
 def redact(text):
     return FIELDS.sub(r"\1[redacted]", SECRETS.sub("[redacted]", text))
 

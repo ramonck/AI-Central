@@ -21,7 +21,7 @@ from install_text import say
 from connect import hello, nearby, pair, problem
 from local import add_icon, computer_name, open_page, prepare, remove_icon, remove_python
 from programs import NAMES, TOOLS, find, install as install_program, no_plan, only_app, sign_in, signed_in
-from project import git_program
+from project import git_program, missing_for_edits
 
 
 def yes(key, *names):
@@ -125,6 +125,10 @@ def ask_project(c):
 
 def say_folders(projects):
     print(say("projects") + (", ".join(projects) or "-"))
+    for name, p in projects.items():
+        lack = missing_for_edits(Path(p["folder"]).expanduser()) if p.get("edit") else ""
+        if lack:
+            print(say("lack_" + lack, name))
     print(say("more") + f'{"& " if WINDOWS else ""}"{sys.executable}" "{HOME / "install.py"}" folders')
 
 

@@ -10,7 +10,7 @@ from core import Refused, VALID_NAME, acting, digest, person
 
 SECONDS, MOST = 600, 20
 LETTERS = "BCDFGHJKLMNPQRSTVWXZ"  # no vowels, so no words; nothing that looks like a digit
-waiting = {}  # code: {"name", "claim": scrambled secret of that computer, "ends", "person"}
+waiting = {}  # code: {"name", "claim": scrambled secret of that computer, "ends", "person", "replace"}
 door = threading.Lock()
 
 
@@ -29,7 +29,7 @@ def ask(d):
         if len(fresh()) >= MOST:
             raise Refused("too_many", "Too many computers are waiting. Try again in ten minutes.")
         code = "".join(secrets.choice(LETTERS) for _ in range(8))
-        waiting[code] = {"name": name, "claim": digest(claim), "ends": time.time() + SECONDS, "person": None}
+        waiting[code] = {"name": name, "claim": digest(claim), "ends": time.time() + SECONDS, "person": None, "replace": False}
     return {"code": code}
 
 
@@ -43,7 +43,7 @@ def collect(d):
             return {"token": None}
         del waiting[d["code"]]
     with acting(found["person"]):
-        taken = {t["name"] for t in people.me()["tokens"]}  # a second computer of the same name must not end the first
+        taken = names() - (names(["computer"]) if found["replace"] else set())  # a second computer of the same name must not end the first, unless its owner said it is the same one
         name = next(n for n in (found["name"], *(f"{found['name'][:55]}-{i}" for i in range(2, 100))) if n not in taken)
         return {"token": people.new_token(name), "name": name}
 
@@ -55,14 +55,19 @@ def pending(code):
     return found
 
 
+def names(kinds=("computer", "connector")):
+    return {t["name"] for t in people.me()["tokens"] if t["type"] in kinds}
+
+
 def approve(d):
     with door:
-        pending(d.get("code"))["person"] = person()
+        pending(d.get("code")).update(person=person(), replace=d.get("replace") is True)
 
 
 def see(d):
     with door:
-        return {"name": pending(d.get("code"))["name"]}
+        name = pending(d.get("code"))["name"]
+    return {"name": name, "known": name in names(["computer"])}
 
 
 OUTSIDE = {"/worker/pair": ask, "/worker/paired": collect}
