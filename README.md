@@ -75,6 +75,18 @@ Skynet checks the work before delivering it. The effort follows the task:
 - The page shows the cost of the checks in each task and in the month.
 - A check reduces mistakes. It does not guarantee there are none.
 
+## Several people
+
+One server serves up to 50 people, and each has their own things.
+
+- **Coming in:** the page asks who you are. Whoever installed the server chooses a name at the first sign-in, with the password created during installation. By default the session ends with the browser; "Only I use this device" keeps it for 7 days.
+- **Who can have an account:** only people invited by whoever installed the server. Click your name, then "Invite someone": the link works once, for 7 days.
+- **What is yours:** projects, history, AI keys, GitHub access, computers, assistants, channels, language, spending and cap. Each person has a separate database file. Nobody sees or uses what is yours on the page, not even whoever installed the server.
+- **The limit of that:** whoever controls the machine as root can read everything on it. Only join a server of someone you trust. Free models installed on the server itself, such as Ollama, can be used by everyone.
+- **Private network:** each person needs Tailscale access to the server. Share only this machine with them.
+- **Forgotten password:** `sudo skynet as NAME password`. Other commands also accept `as NAME`; without it, they are for whoever installed the server. `sudo skynet people` lists the accounts.
+- **Updating from an older version:** everything that exists goes to the first person, with the same password and tokens.
+
 ## Install
 
 ### What the server needs
@@ -163,7 +175,7 @@ Open the address shown by `sudo tailscale serve status`. Then turn Tailscale off
 **Subscriptions (Claude or ChatGPT), on your computer:**
 
 1. Install Python 3.9+ and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), or both. Log in once.
-2. On the server, run `sudo skynet token computer my-pc`. The token appears once.
+2. On the page, under "Computers", type a name and create a token. It is shown once.
 3. Copy the `computer` folder to a place outside your projects, and copy `config.example.json` to `config.json`.
 4. Fill in the address, the token and your folders. On Windows use `C:/Projects/my-site`.
 5. Run it and keep the window open:
@@ -242,7 +254,7 @@ Every post carries the network's label for content made with AI where the networ
 - Common secret formats are removed from results and excerpts. This filter cannot catch everything, so keep secrets out of projects.
 - Whoever controls the server can read tasks and create new ones, within the limits of each `config.json`.
 - Lost a token? Create it again with the same name, or run `sudo skynet revoke NAME`.
-- **Encryption:** requests, answers, specs, context and history are encrypted in the database (AES-256-GCM). The key is in `/etc/skynet/history.key`, outside the data folder. **Keep a copy of it in a password manager: without it, nobody can recover the history.**
+- **Encryption:** requests, answers, specs, context and history are encrypted in each person's database (AES-256-GCM). The key is in `/etc/skynet/history.key`, outside the data folder. **Keep a copy of it in a password manager: without it, nobody can recover the history.**
 - **What encryption covers:** someone who gets only the database, or a backup of it, cannot read the texts. It does not protect against someone who controls the running server or knows the page password, and the AIs you use receive the text they work on. The GitHub key is encrypted too. Project names, dates, costs and the keys of AI providers are not.
 - **Updating from an older version:** existing texts are encrypted at the first start. Backups made before that stay readable, so delete them. To go back, `sudo skynet decrypt FILE` saves a readable copy of the database.
 - Tasks leave the list after 30 days. The history of a project stays until you delete the project.

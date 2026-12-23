@@ -8,7 +8,7 @@ import time
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import media
-from core import Refused, insert, one, setting, sql
+from core import Refused, insert, one, person, setting, sql
 from fetch import Uncertain, fetch, fetch_json
 from providers import ApiError
 
@@ -33,7 +33,7 @@ def start(network, client, secret):
     state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(48)
     for k in [k for k, v in pending.items() if v["at"] < time.time() - 3600]:
         del pending[k]
-    pending[state] = {"network": network, "client": client.strip(), "secret": secret.strip(), "verifier": verifier, "at": time.time()}
+    pending[state] = {"person": person(), "network": network, "client": client.strip(), "secret": secret.strip(), "verifier": verifier, "at": time.time()}
     common = {"redirect_uri": BACK, "response_type": "code", "state": state, "code_challenge_method": "S256"}
     hashed = hashlib.sha256(verifier.encode())
     if network == "youtube":
@@ -52,7 +52,8 @@ def post_form(url, fields):
 def finish(address):
     """Second half: the owner pastes the address where the browser stopped."""
     back = parse_qs(urlsplit(address.strip()).query) if isinstance(address, str) else {}
-    p, code = pending.pop(back.get("state", [""])[0], None), back.get("code", [""])[0]
+    state, code = back.get("state", [""])[0], back.get("code", [""])[0]
+    p = pending.pop(state) if pending.get(state, {}).get("person") == person() else None  # only who began can finish
     if not p or not code or p["at"] < time.time() - 3600:
         raise Refused("bad_return", "That address is not valid or has expired. Start again.")
     try:
