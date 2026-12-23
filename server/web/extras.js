@@ -34,7 +34,7 @@ $('renameForm').onsubmit = async (e) => {
 
 function drawMore(p) {
   $('moreRepo').setAttribute('aria-label', t('repo'));
-  $('moreCount').textContent = p.more.length ? `(${p.more.length})` : '';
+  $('moreCount').textContent = p.more.length ? `(${p.more.length + !!p.repo})` : '';
   const own = p.github || !p.repo, // a connected folder stays where its files are
     key = [p.id, lang, p.repo, p.push, ...p.more].join();
   $('moreNone').hidden = !p.more.length || !!p.repo;

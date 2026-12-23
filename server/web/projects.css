@@ -34,5 +34,5 @@
 #renameForm { flex: 1 }
 #renameForm input, #moreForm input { flex: 1 1 200px; width: auto; margin: 0 }
 #moreForm { margin-bottom: 14px }
-.more { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px }
-.more .link { min-width: 0; overflow-wrap: anywhere }
+.more { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px }
+.more .link { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere }
