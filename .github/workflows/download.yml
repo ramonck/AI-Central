@@ -1,0 +1,65 @@
+name: Download
+# Tries the files a person downloads and opens, exactly as they are, and only then publishes them on the Releases page.
+# They fetch the installer from the site, so they only change when the folder download changes.
+on:
+  push:
+    branches: [main]
+    paths: [download/**, .github/workflows/download.yml]
+  pull_request:
+    paths: [download/**, .github/workflows/download.yml]
+permissions:
+  contents: read
+jobs:
+  pack:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir files
+          cp download/Skynet-Windows.cmd files/
+          grep -q $'\r$' files/Skynet-Windows.cmd
+          cd download && zip -X ../files/Skynet-Mac.zip Skynet.command
+      - uses: actions/upload-artifact@v4
+        with: {name: files, path: files}
+  try:
+    needs: pack
+    strategy:
+      matrix:
+        os: [windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: files}
+      - if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          set BROWSER=cmd /c echo %%s
+          (for /l %%i in (1,1,20) do @echo n) | Skynet-Windows.cmd
+          if errorlevel 1 exit /b 1
+          curl -fsS http://127.0.0.1:8788/api/hello
+      - if: runner.os == 'macOS'
+        run: |
+          ditto -x -k Skynet-Mac.zip .
+          export BROWSER=echo
+          yes n | head -20 | ./Skynet.command
+          curl -fsS http://127.0.0.1:8788/api/hello
+  publish:
+    if: github.event_name == 'push'
+    needs: try
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: files}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            Download, open and answer the questions. / Baixe, abra e responda às perguntas. / Descarga, abre y responde las preguntas.
+
+            - **Mac:** `Skynet-Mac.zip` (unzip it and open `Skynet.command`)
+            - **Windows:** `Skynet-Windows.cmd`
+
+            These files are not signed, so the first time the system warns you. How to continue: [English](https://github.com/ramonck/Skynet#install) · [Português](https://github.com/ramonck/Skynet/blob/main/docs/README.pt-BR.md#instalação) · [Español](https://github.com/ramonck/Skynet/blob/main/docs/README.es.md#instalación). They always install the newest Skynet.
+        run: gh release create "installer-${{ github.run_number }}" Skynet-Mac.zip Skynet-Windows.cmd --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Skynet for Mac and Windows" --notes "$NOTES"

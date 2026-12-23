@@ -162,6 +162,11 @@ curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh
 irm https://ramonck.github.io/Skynet/install.ps1 | iex
 ```
 
+**Prefere baixar e abrir com dois cliques?** [Skynet para Mac](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Mac.zip) (descompacte e abra `Skynet.command`) ou [Skynet para Windows](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Windows.cmd). Fazem o mesmo que a linha. Eles não são assinados, o que é um registro pago na Apple e na Microsoft, então na primeira vez o sistema avisa:
+
+- **Mac:** ele diz que a Apple não conseguiu verificar o arquivo. Feche o aviso, abra Ajustes do Sistema > Privacidade e Segurança e clique em Abrir Mesmo Assim. A linha acima não gera esse aviso.
+- **Windows:** se aparecer "O Windows protegeu o computador", clique em Mais informações e depois em Executar assim mesmo. O navegador também pode perguntar se você quer manter o arquivo.
+
 Ele baixa o próprio Python, pergunta quais assinaturas você tem (Claude, ChatGPT, Muse Code), instala o programa oficial de cada uma se faltar e abre o navegador para você entrar. Depois a página do Skynet abre, sem senha. Da próxima vez, use o ícone do Skynet.
 
 - **Suas pastas:** na página, em Configurações, "Adicionar uma pasta de projeto" abre uma janela para escolher a pasta e o que as IAs podem fazer nela.
