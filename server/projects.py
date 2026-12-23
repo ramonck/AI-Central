@@ -1,4 +1,5 @@
 """Projects: name, repository, context and spec. Their history is in history.py, the spec flow in spec.py."""
+import json
 import re
 import time
 
@@ -31,7 +32,7 @@ def by_id(project_id):
 
 def ensure(name):
     """The project with this name. A connected folder becomes a project the first time it is used."""
-    row = find(name)
+    row = find(name) or (isinstance(name, str) and one("SELECT * FROM projects WHERE repo=? ORDER BY id", name))  # it may have another name now
     if row:
         return row
     if name not in folders():
@@ -40,7 +41,8 @@ def ensure(name):
 
 
 def names():
-    return sorted({p["name"] for p in sql("SELECT name FROM projects")} | set(folders()))
+    known = sql("SELECT name, repo FROM projects")
+    return sorted({p["name"] for p in known} | set(folders()) - {p["repo"] for p in known})
 
 
 def folder(name, edit=False):
@@ -73,10 +75,45 @@ def check_context(context):
         raise Refused("too_long", f"The context is too long (limit: {MAX_CONTEXT} characters).")
 
 
-def create(name, repo, context=""):
+def check_name(name):
     name = name.strip() if isinstance(name, str) else ""
     if not 1 <= len(name) <= 60 or not name.isprintable():
         raise Refused("no_name", "Give the project a name of up to 60 characters.")
+    return name
+
+
+def others(row):
+    """The other repositories of a project, only to read (extras.py)."""
+    return json.loads(row["more"] or "[]")
+
+
+def rename(project_id, name):
+    """Only the name changes. What points to the project by its name follows it."""
+    name = check_name(name)
+    with lock:
+        row = by_id(project_id)
+        old = row["name"]
+        if name == old:
+            return
+        if find(name) or (name in folders() and name != row["repo"]):
+            raise Refused("name_taken", "That name is already in use.")
+        sql("BEGIN")
+        try:
+            sql("UPDATE projects SET name=? WHERE id=?", name, project_id)
+            sql("UPDATE schedules SET project=? WHERE project=?", name, old)
+            sql("UPDATE creations SET own=0 WHERE project_id=?", project_id)  # the name the owner chose stays
+            for t in sql("SELECT id, run FROM tasks WHERE project_id=? AND purpose IN ('spec','ask','held')", project_id):
+                run = json.loads(t["run"])
+                run["options"]["project"] = name
+                sql("UPDATE tasks SET run=? WHERE id=?", json.dumps(run), t["id"])
+            sql("COMMIT")
+        except BaseException:
+            sql("ROLLBACK")
+            raise
+
+
+def create(name, repo, context=""):
+    name = check_name(name)
     check_context(context)
     repo, push = check_repo(repo)
     with lock:
@@ -126,15 +163,16 @@ def save(project_id, repo, context):
     check_context(context)
     if repo != row["repo"]:  # the folder of a removed computer may stay as it is
         repo, push = check_repo(repo)
-        sql("UPDATE projects SET repo=?, push=?, pull=NULL WHERE id=?", repo, push, project_id)
+        more = [n for n in others(row) if n.lower() != (github.name_of(repo) or "").lower()]
+        sql("UPDATE projects SET repo=?, push=?, pull=NULL, more=?, prep=NULL, ready=NULL WHERE id=?", repo, push, json.dumps(more), project_id)
         github.announce()
     sql("UPDATE projects SET context=? WHERE id=?", context.strip(), project_id)
 
 
 def overview():
     known = folders()
-    return [dict(p, connected=p["repo"] in known, github=bool("/" in p["repo"] and github.name_of(p["repo"]))) for p in sql(
-        "SELECT p.id, p.name, p.repo, p.push, p.pull, p.version, p.prep, p.measured, COUNT(h.id) entries, COALESCE(MAX(h.created),p.created) last, "
+    return [dict(p, more=others(p), connected=p["repo"] in known, github=bool("/" in p["repo"] and github.name_of(p["repo"]))) for p in sql(
+        "SELECT p.id, p.name, p.repo, p.more, p.push, p.pull, p.version, p.prep, p.measured, COUNT(h.id) entries, COALESCE(MAX(h.created),p.created) last, "
         "(SELECT MAX(id) FROM tasks WHERE project_id=p.id AND purpose IN ('ask','held')) draft "
         "FROM projects p LEFT JOIN history h ON h.project_id=p.id GROUP BY p.id ORDER BY last DESC")]
 

@@ -50,6 +50,7 @@ function drawNav() {
     else $(id).removeAttribute('aria-current');
   if (!savingTheme && data.me.theme !== theme) setTheme(data.me.theme); // the person's choice follows them to any device
   $('app').dataset.view = view();
+  drawRename();
   $('where').textContent = (here() || inShared())?.name || (place === 'account' ? t('hello', data.me.name) : t({ chat: 'chat', new: 'new_project' }[place] || 'where_' + place));
 }
 function drawTheme() {

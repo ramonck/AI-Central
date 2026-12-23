@@ -53,7 +53,7 @@ OFFLINE_AFTER = 120
 
 # Private text: triggers encrypt it on write and `sql` decrypts it on read. In SQL never compare, search or measure these columns.
 SECRET = {
-    "tasks": ("prompt", "context", "result", "files", "patch", "action", "run", "notes", "criteria", "rules"),
+    "tasks": ("prompt", "context", "result", "files", "patch", "action", "run", "notes", "criteria", "rules", "refs"),
     "schedules": ("prompt",),
     "projects": ("context", "spec", "ready"),
     "history": ("text",),

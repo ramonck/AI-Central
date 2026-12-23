@@ -88,6 +88,26 @@ class Projects(Base):
         self.assertTrue(self.connect()["edit"])
         self.assertIn("Reais", history.recall(site, "currency"))
 
+    def test_rename(self):
+        self.connect()
+        _, a, _ = spec.request("Add a cart", project="site", edit=True)
+        spec.request("Look", project="site", frequency="daily", hour="08:00")
+        site = projects.find("site")["id"]
+        core.sql("INSERT INTO creations(project_id,own,status) VALUES(?,1,'done')", site)
+        projects.create("Other", None)
+        for bad, code in ((" ", "no_name"), ("x" * 61, "no_name"), (None, "no_name"), ("Other", "name_taken"), ("notes", "name_taken")):
+            self.refused(code, projects.rename, site, bad)
+        projects.rename(site, " My shop ")
+        self.assertEqual((projects.by_id(site)["name"], projects.by_id(site)["repo"]), ("My shop", "site"))
+        self.assertEqual(core.one("SELECT project FROM schedules")["project"], "My shop")
+        self.assertEqual(core.one("SELECT own FROM creations")["own"], 0)
+        self.assertNotIn("site", projects.names())
+        self.assertEqual(projects.ensure("site")["id"], site)  # the folder still leads to it
+        self.do("the spec")
+        spec.advance()  # the request that waited for the spec goes on
+        self.assertEqual(self.connect()["project"], "site")
+        projects.rename(site, "site")
+
     def test_two_requests_do_not_lose_each_others_spec(self):
         self.connect()
         spec.request("Add a cart", project="site", edit=True)
