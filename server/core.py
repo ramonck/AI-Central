@@ -98,6 +98,7 @@ def db_path(who):
 
 def home():
     """A private folder for the files of this person."""
+    connection()  # none for an account that was removed
     folder = DB_PATH.parent / "files" / str(person())
     folder.mkdir(parents=True, exist_ok=True)
     return folder
@@ -115,6 +116,13 @@ def erase_person(who):
         for end in ("", "-wal", "-shm"):
             Path(str(db_path(who)) + end).unlink(missing_ok=True)
         shutil.rmtree(DB_PATH.parent / "files" / str(who), ignore_errors=True)
+
+
+def sweep(known):
+    """Files written while an account was being removed."""
+    for folder in (DB_PATH.parent / "files").glob("*"):
+        if folder.name.isdigit() and int(folder.name) not in known:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def open_db(unlock=True, who=None):
@@ -188,6 +196,7 @@ def prepare(unlock):
             ("tasks", "criteria TEXT"), ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0"),  # both also inside cost and tokens
             ("tasks", "project_id INTEGER"), ("tasks", "purpose TEXT"), ("tasks", "chat INTEGER DEFAULT 0"), ("tasks", "run TEXT"),
             ("tasks", "creation INTEGER"), ("tasks", "step TEXT"),  # a stage of a creation
+            ("tasks", "shared INTEGER"), ("tasks", "delivered INTEGER DEFAULT 0"),  # a request in a project of another person
             ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"), ("ais", "price_in REAL"), ("ais", "price_out REAL")):
         if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
             sql(f"ALTER TABLE {table} ADD COLUMN {column}")

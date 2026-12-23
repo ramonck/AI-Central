@@ -20,6 +20,7 @@ import github
 import people
 import posts
 import rates
+import sharing
 from api import work_api
 from core import Gone, Refused, SECRET, VALID_NAME, acting, connection, is_open, lock, sql
 from media import MediaHandler
@@ -42,6 +43,7 @@ def engine():
     run_schedules(request)
     advance()
     creation.advance()
+    sharing.deliver()
     reassess()
     return work_api()
 
