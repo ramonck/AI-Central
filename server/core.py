@@ -165,6 +165,7 @@ def prepare(unlock):
       CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, task INTEGER, at REAL, sender TEXT, receiver TEXT,
         type TEXT, text TEXT, model TEXT, tokens INTEGER, cost REAL, seconds REAL);
       CREATE INDEX IF NOT EXISTS messages_task ON messages(task);
+      CREATE TABLE IF NOT EXISTS quotas(ai TEXT, span TEXT, used REAL, resets REAL, PRIMARY KEY(ai, span));
       CREATE TABLE IF NOT EXISTS usage(day TEXT, ai TEXT, calls INTEGER, tokens INTEGER, cost REAL, unpriced INTEGER, PRIMARY KEY(day, ai));
       CREATE TABLE IF NOT EXISTS channels(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, idea TEXT, story TEXT, style TEXT, characters TEXT,
         format TEXT, language TEXT, serial INTEGER, scenes INTEGER, kids INTEGER, frequency TEXT, day TEXT, hour TEXT, accounts TEXT,

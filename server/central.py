@@ -19,6 +19,7 @@ import optimize
 import parallel
 import people
 import posts
+import rates
 from api import start_api
 from core import Gone, Refused, VALID_NAME, acting, decrypted_copy, is_open, sql
 from media import MediaHandler
@@ -110,6 +111,7 @@ def serve():
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever).start()
     threading.Thread(target=supervise, daemon=True).start()
+    threading.Thread(target=rates.keep_updated, daemon=True).start()
     print("Skynet is running.", flush=True)
 
 

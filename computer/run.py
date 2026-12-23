@@ -67,6 +67,8 @@ def run(server, c, t, cmd, folder, prompt):
                         state["action"] = describe(block)
             elif kind == "rate_limit_event":
                 info = e.get("rate_limit_info") or {}
+                if type(info.get("utilization")) in (int, float) and info.get("resetsAt"):  # share of the plan already used
+                    c.setdefault("quota", {})[info.get("rateLimitType") or "plan"] = [info["utilization"], info["resetsAt"]]
                 if info.get("status") == "rejected":
                     resets = info.get("resetsAt")
             elif kind == "result":

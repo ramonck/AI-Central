@@ -8,12 +8,9 @@ Una página web privada para todas tus IA. Describes la tarea y el orquestador l
 
 Funciona con una sola IA o con varias. Ninguna es obligatoria.
 
-```
-Página web > servidor (cola, agenda, orquestador) > tu computadora: Claude Code, Codex (ChatGPT)
-                                                  > API: DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok, Ollama, otras
-```
+**Cómo montarlo:** [qué necesita el servidor](#qué-necesita-el-servidor) · [cómo encajan las partes](#cómo-encajan-las-partes) · [los pasos, con enlaces](#los-pasos)
 
-- **Servidor ligero:** solo Python, sin dependencias. Usó unos 60 MB de memoria en las pruebas.
+- **Servidor ligero:** solo Python, sin dependencias. Usó de 30 a 46 MB de memoria en las pruebas.
 - **Agenda:** tareas diarias o semanales, mostrando antes qué IA trabajarán.
 - **Revisión:** una segunda IA puede comprobar el resultado.
 - **Idiomas:** inglés, portugués y español.
@@ -23,6 +20,8 @@ Página web > servidor (cola, agenda, orquestador) > tu computadora: Claude Code
 ![Costos en vivo y la conversación entre las IA, con datos inventados](live.png)
 
 La página muestra, en vivo, qué dice cada IA a las demás, en qué etapa está cada tarea, por qué una tarea espera, y el costo y los tokens de cada IA. La imagen usa datos inventados. Para verlo en tu máquina, sin ninguna cuenta: `python3 server/demo.py`.
+
+**Solo aparece dinero para las IA de pago por uso**, como OpenRouter y otras claves de API. Los planes mensuales, como Claude y ChatGPT, muestran los tokens y, cuando Claude Code lo informa, qué parte de la cuota se usó. Nunca cuentan como gasto. Los proveedores cobran en dólares; la página en portugués muestra reales, convertidos con la cotización diaria de venta del Banco Central de Brasil (PTAX), sin impuestos de la tarjeta.
 
 Cuando un proveedor no informa el costo, completa los precios al añadir la IA y la página muestra una estimación, marcada con ≈, que también cuenta para el límite. Sin precios aparece "costo no informado".
 
@@ -108,9 +107,66 @@ Un servidor atiende hasta 50 personas, y cada una tiene sus propias cosas.
 
 ## Instalación
 
+### Qué necesita el servidor
+
+Un servidor pequeño en la nube (VPS), un mini PC o una computadora vieja que quede encendida.
+
+| | Mínimo | Bueno saber |
+|---|---|---|
+| Sistema | Debian 11+ o Ubuntu 22.04+, con systemd | El instalador usa `apt` y systemd |
+| Procesador | 1 núcleo | Con 2 núcleos, los videos de los canales se hacen más rápido. No necesita tarjeta gráfica |
+| Memoria | 1 GB | Skynet usó 30 MB en reposo y 46 MB con tareas por API en curso. Hacer un video sumó hasta 170 MB. El servicio nunca pasa de 800 MB |
+| Disco | 10 GB | Skynet ocupa menos de 1 MB. El resto es para el sistema, ffmpeg, el historial, los videos y las copias temporales de repositorios (hasta 400 MB cada una) |
+| Programas | Python 3.9+ | Ya viene en estos sistemas. El instalador añade ffmpeg, que solo usan los canales |
+| Red | Acceso a internet, de salida | Ningún puerto que abrir en el router o el firewall: Tailscale hace la conexión privada |
+
+Las IA no se ejecutan en este servidor, por eso puede ser pequeño. La excepción es [Ollama](https://docs.ollama.com/linux) en la misma máquina: ahí la memoria depende del modelo elegido, en general 8 GB o más.
+
+¿Solo quieres mirar? `python3 server/demo.py` abre la página con datos inventados en tu propia computadora, sin instalar nada más que Python.
+
+### Cómo encajan las partes
+
+```mermaid
+flowchart TB
+  assistant["Asistente MCP<br/>(opcional)"]
+  subgraph devices["Tu teléfono y computadoras"]
+    page["Página web"]
+  end
+  subgraph pc["Tu computadora (opcional)"]
+    worker["Programa de Skynet"] --> clis["Claude Code, Codex"] --> folders["Carpetas de tus proyectos"]
+  end
+  subgraph server["Tu servidor"]
+    web["Página y computadoras<br/>puerto 8788, privado"] --> core["Cola, agenda,<br/>orquestador"] --> db[("Historial<br/>cifrado")]
+  end
+  subgraph out["Servicios en internet"]
+    apis["IA por API: DeepSeek,<br/>Qwen, Gemini, otras"]
+    github["GitHub"]
+    social["YouTube, Instagram,<br/>TikTok (canales)"]
+  end
+  page == "Tailscale" ==> web
+  worker == "Tailscale: pide tareas" ==> web
+  assistant -. "Funnel, puerto 8787, token" .-> core
+  core -- "HTTPS" --> out
+```
+
+Las líneas gruesas son privadas, dentro de tu red Tailscale. Siempre es tu computadora la que llama al servidor, nunca al revés. La línea punteada solo existe si activas el asistente.
+
+### Los pasos
+
+| Paso | Dónde | Enlaces |
+|---|---|---|
+| 1. [Instalar el servidor](#1-servidor) y copiar la clave del historial | Servidor | [install.sh](../server/install.sh) |
+| 2. [Abrir la página en privado](#2-acceso-privado) | Servidor, teléfono, computadora | [Descargar Tailscale](https://tailscale.com/download) · [tailscale serve](https://tailscale.com/docs/reference/tailscale-cli/serve) |
+| 3. [Conectar al menos una IA](#3-conecta-al-menos-una-ia): una clave de API... | Página web | Claves: [DeepSeek](https://platform.deepseek.com/api_keys) · [Gemini](https://aistudio.google.com/apikey) · [OpenRouter](https://openrouter.ai/keys) |
+| ...o una suscripción que ya pagas | Tu computadora | [Claude Code](https://code.claude.com/docs/en/quickstart) · [Codex](https://developers.openai.com/codex/quickstart?setup=cli) · [Python](https://www.python.org/downloads/) |
+| 4. [Empezar un proyecto](#proyectos) desde un repositorio de GitHub | Página web | [Tus repositorios](https://github.com/settings/repositories) |
+| 5. Opcional: [canales que publican solos](#canales-que-publican-solos) | Página web | [Clave de Gemini](https://aistudio.google.com/apikey) |
+| 6. Opcional: [pedir por un asistente](#4-opcional-pedir-por-un-asistente) | Servidor | [tailscale funnel](https://tailscale.com/docs/reference/tailscale-cli/funnel) |
+| 7. Opcional: [invitar a otras personas](#varias-personas) | Página web | [Compartir la máquina en Tailscale](https://login.tailscale.com/admin/machines) |
+
 ### 1. Servidor
 
-Usa Debian 11+ o Ubuntu 22.04+ con 1 GB de memoria, o cualquier máquina que quede encendida.
+En una máquina que cumpla los [requisitos](#qué-necesita-el-servidor):
 
 ```
 git clone https://github.com/ramonck/AI-Central.git skynet
@@ -119,6 +175,8 @@ sudo bash install.sh
 ```
 
 Pide la contraseña de la página web. Para elegir la zona horaria: `sudo SKYNET_TZ=America/Mexico_City bash install.sh`
+
+**Después, guarda una copia de la clave del historial** en un gestor de contraseñas. Sin ella, nadie puede recuperar el historial de los proyectos: `sudo cat /etc/skynet/history.key`
 
 ### 2. Acceso privado
 

@@ -110,7 +110,7 @@ def attend(server, c, programs, t, places):
             status, text, tokens, resets, checks = execute(server, c, programs, t)
         except Exception as e:
             status, text, tokens, resets, checks = "failed", f"Worker error: {type(e).__name__}: {redact(str(e))}", 0, None, {}
-        tell(server, "report", {"id": t["id"], "status": status, "result": text, "tokens": tokens, "resets": resets, **checks})
+        tell(server, "report", {"id": t["id"], "status": status, "result": text, "tokens": tokens, "resets": resets, "quota": c.get("quota"), **checks})
         print(f"Task #{t['id']}: {status}", flush=True)
     finally:
         places.release()
