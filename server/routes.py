@@ -17,10 +17,11 @@ import spec
 import studio
 from api import test_api
 from core import HERE, Refused, TZ, digest, hash_password, lock, one, setting, sql, token_owner
-from costs import cap, costs, spent
+from costs import cap, costs, record_quota, spent
 from mcp import answer_mcp
 from orchestrator import computers, explain, plan
 from providers import PRESETS
+from rates import rate
 from schedules import change_schedule, list_schedules
 from tasks import cancel_task, delete_project, find_task, housekeeping, new_chat
 from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
@@ -136,7 +137,7 @@ class WebHandler(Handler):
                 "now": time.time(), "computers": computers(), "ais": ais(), "schedules": schedules,
                 "tasks": tasks, "costs": costs(), "projects": projects.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
-                "demo": setting("demo") == "1", "spent": spent(), "cap": cap(),
+                "demo": setting("demo") == "1", "spent": spent(), "cap": cap(), "dollar": rate(),
                 "channels": channels.state(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
         m = re.fullmatch(r"/api/talk/(\d{1,12})", self.path)
         if m:
@@ -283,6 +284,7 @@ class WebHandler(Handler):
             if self.path == "/worker/locate":
                 return self.send(200, {"places": locate(pc, d.get("id"), d.get("map"))})
             if self.path == "/worker/report":
+                record_quota("claude", d.get("quota"))
                 report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),
                        d.get("problems"), d.get("diff"), d.get("tested"))
                 return self.send(200, {"ok": True})

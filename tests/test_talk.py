@@ -8,6 +8,7 @@ from common import Base, PROJECTS
 import api
 import core
 import costs
+import rates
 import team
 import workers
 from tasks import create_task, find_task
@@ -48,7 +49,7 @@ class Talk(Base):
         workers.report("pc", a, "done", "looks right", 20)
         self.assertEqual(self.said(a), [("", "*", "ask"), ("*", "Claude", "assign"), ("Claude", "*", "escalate"), ("*", "Claude", "assign"),
                                         ("Claude", "ChatGPT", "review"), ("ChatGPT", "", "verdict")])
-        used = {r["ai"]: r["tokens"] for r in costs.costs()["ais"]}
+        used = {r["ai"]: r["tokens"] for r in costs.costs()["included"]}
         self.assertEqual(used, {"Claude": 105, "ChatGPT": 20})
 
     def test_switch_is_told(self):
@@ -67,7 +68,7 @@ class Talk(Base):
             team.save_ai("DeepSeek", "chat", ["text"], "hard", 1, "deepseek", True, None, *prices)
             self.assertEqual(api.ask_api("DeepSeek", "x")[1], cost)
         self.assertEqual(costs.spent(), 2.25)
-        self.assertEqual((costs.costs()["month"]["cost"], costs.costs()["month"]["unpriced"]), (2.25, 1))
+        self.assertEqual(tuple(costs.costs()["paid"][0][k] for k in ("cost", "unpriced")), (2.25, 1))
         self.refused("bad_price", team.save_ai, "DeepSeek", "chat", ["text"], "hard", 1, "deepseek", True, None, 1, None)
 
     def test_estimated_cost_reaches_the_cap(self):
@@ -84,6 +85,36 @@ class Talk(Base):
         self.assertEqual(find_task(a)["live"], 1234)
         workers.report("pc", a, "done", "ok", 2000)
         self.assertEqual((find_task(a)["live"], find_task(a)["tokens"]), (0, 2000))
+
+
+class Plans(Base):
+    def test_money_only_for_pay_per_use(self):
+        self.connect()
+        self.openrouter()
+        costs.record_usage("Claude", 900, 0)
+        costs.record_usage("Cheap", 50, 0.2)
+        costs.record_usage("Strong", 70, None)
+        costs.record_usage("Pictures", 0, 0.1)  # a studio service is not in the team
+        c = costs.costs()
+        self.assertEqual([r["ai"] for r in c["paid"]], ["Cheap", "Pictures", "Strong"])
+        self.assertEqual([(r["ai"], r["cost"], r["tokens"]) for r in c["included"]], [("Claude", 0, 900)])
+
+    def test_quota(self):
+        costs.record_usage("Claude", 900, 0)
+        costs.record_quota("claude", {"five_hour": [0.42, time.time() + 900], "seven_day": [0.9, time.time() - 1], "bad": ["x", 1]})
+        self.assertEqual([(q["span"], q["used"]) for q in costs.costs()["included"][0]["quota"]], [("five_hour", 0.42)])
+        costs.record_quota("claude", None)  # an older worker
+
+    def test_rate(self):
+        old, before = rates.fetch, rates.latest
+        self.addCleanup(setattr, rates, "fetch", old)
+        self.addCleanup(setattr, rates, "latest", before)
+        rates.fetch = lambda *a, **k: (None, b'[{"data":"22/12/2026","valor":"5.6635"}]')
+        rates.update()
+        self.assertEqual(rates.rate(), {"brl": 5.6635, "date": "22/12/2026"})
+        rates.fetch = lambda *a, **k: (None, b'[{"data":"23/12/2026","valor":"0"}]')
+        self.assertRaises(ValueError, rates.update)
+        self.assertEqual(rates.rate()["brl"], 5.6635)
 
 
 class Waiting(Base):

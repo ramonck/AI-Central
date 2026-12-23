@@ -138,7 +138,9 @@ function draw() {
   $('ais').replaceChildren(
     ...rows,
     el('div', 'empty', t('month', d.month.subscription, d.month.tasks, d.month.tokens.toLocaleString(lang))),
-    ...(d.month.check_tokens ? [el('div', 'empty', t('c_month', count(d.month.check_tokens), money(d.month.check_cost)))] : []),
+    ...(d.month.check_tokens
+      ? [el('div', 'empty', t('c_month', count(d.month.check_tokens), d.month.check_cost > 0 ? ', ' + money(d.month.check_cost) : ''))]
+      : []),
   );
   fillList(
     'computers',

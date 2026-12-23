@@ -16,6 +16,7 @@ import time
 from http.server import ThreadingHTTPServer
 
 import posts
+import rates
 from api import work_api
 from core import VALID_NAME, decrypted_copy, digest, hash_password, open_db, setting, sql
 from media import MediaHandler
@@ -67,6 +68,7 @@ def main():
             server.daemon_threads = True
             threading.Thread(target=server.serve_forever).start()
         threading.Thread(target=engine, daemon=True).start()
+        rates.start()
         threading.Thread(target=posts.engine, daemon=True).start()  # apart, because a video takes minutes
         print("Skynet is running.", flush=True)
     elif cmd == ["password"]:
