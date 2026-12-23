@@ -10,7 +10,6 @@
 .sheet textarea { min-height: 200px; background: var(--bg); margin-bottom: 10px }
 .sheet .actions, #newProject .actions { justify-content: space-between }
 #newProject { margin-bottom: 16px }
-#newProject small { margin: -6px 0 12px }
 #contextText { min-height: 110px }
 #draft { border: 1px solid var(--orange); border-radius: 10px; padding: 12px; margin: 12px 0 }
 #draft h3 { margin: 0; font-size: 16px }
@@ -22,3 +21,9 @@
 .entry.spec, .entry.draft, .entry.question { border-color: var(--orange) }
 .entry.failure { border-color: var(--red) }
 #columns > div:first-child > #projects { order: 0 }
+#githubConnect { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 14px }
+#githubConnect ol { margin: 0 0 12px; padding-left: 20px }
+#githubState { margin: 0 0 10px; color: var(--soft); font-size: 14px }
+#githubForget { margin-bottom: 14px }
+#projectPull { display: block; margin-bottom: 8px; font-size: 14px }
+#newProject small { margin: 0 0 12px }

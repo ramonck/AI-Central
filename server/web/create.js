@@ -15,8 +15,8 @@ function drawCreations() {
   $('quick').hidden = place === 'new';
   if (place === 'chat') $('quick').open = true;
   $('createPrompt').placeholder = t('create_ph');
-  const edits = p && data.computers.some((c) => c.projects.some((x) => x.name === p.repo && x.edit));
-  $('createNote').textContent = !p ? t('create_new') : edits ? t('create_folder') : '';
+  const edits = p && (p.github ? p.push : data.computers.some((c) => c.projects.some((x) => x.name === p.repo && x.edit)));
+  $('createNote').textContent = !p ? t('create_new') : edits ? t(p.github ? 'create_github' : 'create_folder') : '';
   const chosen = list.some((c) => c.id === openCreation) || openCreation === 0 ? openCreation : list[0]?.id;
   const nodes = list.map((c) => card(c, c.id === chosen));
   // moving a frame in the page reloads it, so touch the list only when its members change

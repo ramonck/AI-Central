@@ -32,13 +32,6 @@ def scorecard(c):
     return out
 
 
-def running(creation_id):
-    c = find(creation_id)
-    if c["status"] != "running" or c["stage"] not in IN_BROWSER:
-        raise Refused("not_found", "not found")
-    return c
-
-
 def to_run(c):
     return runnable(c["prototype"], "", c["runs"]) if c["stage"] == "trial" else runnable(c["result"], c["tests"], c["runs"])
 
@@ -61,9 +54,12 @@ def detail(creation_id):
             "tests": c["tests"], "evals": scorecard(c), "result": None if c["type"] in PAGES else c["result"], "page": bool(c["type"] in PAGES and c["result"])}
 
 
-def page_of(creation_id, prototype=False):
-    c = find(creation_id)
-    page = c["prototype"] if prototype else c["result"] if c["type"] in PAGES else None
-    if not page:
-        raise Refused("not_found", "not found")
-    return page
+def page_at(path):
+    """The page behind /made/ID/page, /prototype or /run (with its tests), or None."""
+    m = re.fullmatch(r"/made/(\d{1,12})/(page|prototype|run)", path)
+    c = m and one("SELECT * FROM creations WHERE id=?", int(m[1]))
+    if not c:
+        return None
+    if m[2] == "run":
+        return to_run(c) if c["status"] == "running" and c["stage"] in IN_BROWSER else None
+    return c["prototype"] if m[2] == "prototype" else c["result"] if c["type"] in PAGES else None

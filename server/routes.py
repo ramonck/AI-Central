@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler
 import created
 import creation
 import channels
+import github
 import history
 import media
 import networks
@@ -118,9 +119,9 @@ class WebHandler(Handler):
         file = PAGES.get("index.html" if self.path == "/" else self.path[1:])
         if file:
             return self.send(200, file.read_bytes(), TYPES[file.suffix], [("Content-Security-Policy", CSP)])
-        m = re.fullmatch(r"/made/(\d{1,12})/(page|prototype|run)", self.path)
-        if m and self.logged_in():
-            return self.made(int(m[1]), m[2])
+        made = self.logged_in() and created.page_at(self.path)
+        if made:  # by an AI: the sandbox gives it another origin and no network, so it cannot reach this page or the session
+            return self.send(200, made.encode(), "text/html", [("Content-Security-Policy", SANDBOX)])
         if not self.path.startswith("/api/"):
             return self.fail(404, "not_found", "not found")
         if not self.logged_in():
@@ -139,7 +140,7 @@ class WebHandler(Handler):
             for t in tasks:
                 t["waiting"] = waiting(find_task(t["id"])) if t["status"] == "queued" else None
             return self.send(200, {
-                "now": time.time(), "computers": computers(), "ais": ais(), "schedules": schedules,
+                "now": time.time(), "computers": [c for c in computers() if c["name"] != github.HERE], "ais": ais(), "schedules": schedules,
                 "tasks": tasks, "costs": costs(), "projects": projects.overview(), "creations": created.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
                 "demo": setting("demo") == "1", "spent": spent(), "cap": cap(),
@@ -150,6 +151,11 @@ class WebHandler(Handler):
         if self.path == "/api/providers":  # names only: a saved key never leaves the server
             return self.send(200, {"presets": [{"name": k, "label": label, "key_page": page, "model": model, "local": url.startswith("http:")}
                                                for k, (label, url, page, model) in PRESETS.items()]})
+        if self.path == "/api/github":  # the key itself never leaves the server
+            try:
+                return self.send(200, github.repositories())
+            except Refused as e:
+                return self.fail(400, e.code, str(e))
         m = re.fullmatch(r"/api/post/(\d{1,12})", self.path)
         if m:
             file = channels.file_of(int(m[1]))
@@ -163,14 +169,6 @@ class WebHandler(Handler):
         m = re.fullmatch(r"/api/task/(\d{1,12})", self.path)
         row = m and one("SELECT result FROM tasks WHERE id=? AND chat<2", int(m[1]))
         self.send(200, {"result": row["result"]}) if row else self.fail(404, "not_found", "not found")
-
-    def made(self, creation_id, what):
-        """A page made by an AI. The sandbox gives it another origin and no network, so it cannot reach this page or the session."""
-        try:
-            html = created.to_run(created.running(creation_id)) if what == "run" else created.page_of(creation_id, what == "prototype")
-        except Refused as e:
-            return self.fail(404, e.code, str(e))
-        self.send(200, html.encode(), "text/html", [("Content-Security-Policy", SANDBOX)])
 
     def project(self, project_id, before):
         entries = history.timeline(project_id, before)
@@ -235,6 +233,10 @@ class WebHandler(Handler):
             spec.answer(d.get("id"), d.get("task"), d.get("text"))
         elif self.path == "/api/spec/discard":
             spec.discard(d.get("id"))
+        elif self.path == "/api/github":
+            return {"login": github.connect(d.get("token"))}
+        elif self.path == "/api/github/forget":
+            github.disconnect()
         elif self.path == "/api/chat/new":
             new_chat()
         elif self.path == "/api/schedule":
@@ -296,8 +298,7 @@ class WebHandler(Handler):
                 task = next_task(pc, d.get("projects"), d.get("vias"))
                 return self.send(200, {"task": task, "page": creation.next_page() if d.get("browser") is True and not task else None})
             if self.path == "/worker/ran":
-                creation.ran(d.get("id"), d.get("run"), d.get("report"))
-                return self.send(200, {"ok": True})
+                return self.send(200, creation.act("/ran", d))
             if self.path == "/worker/beat":
                 return self.send(200, {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))})
             if self.path == "/worker/locate":

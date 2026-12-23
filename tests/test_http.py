@@ -47,6 +47,27 @@ class Http(Base):
         self.assertEqual(self.call(self.web, "POST", "/worker/next", {}, Authorization="Bearer muse-token")[0], 401)
         self.assertEqual(self.call(self.connector, "POST", "/mcp", {}, Authorization="Bearer muse-token", Origin="https://bad.example")[0], 403)
 
+    def test_a_page_made_by_an_ai_stays_isolated(self):
+        core.sql("INSERT INTO creations(project_id,type,status,stage,runs,prototype,result,evals) VALUES(1,'app','running','check',3,'<p>old</p>','<p>made</p>','[]')")
+        self.assertEqual(self.call(self.web, "GET", "/made/1/page")[0], 404)  # never without login
+        cookie = self.call(self.web, "POST", "/api/login", {"password": "a long password"}, **self.page())[2].split(";")[0]
+        k = http.client.HTTPConnection("127.0.0.1", self.web, timeout=10)
+        self.addCleanup(k.close)
+        k.request("GET", "/made/1/page", headers={"Cookie": cookie})
+        r = k.getresponse()
+        policy = r.getheader("Content-Security-Policy")
+        self.assertEqual((r.read(), policy.split(";")[0]), (b"<p>made</p>", "sandbox allow-scripts allow-pointer-lock"))
+        self.assertNotIn("allow-same-origin", policy)
+        self.assertNotIn("connect-src", policy)  # falls back to default-src 'none'
+        self.assertIn(b"skynetTests", self.call(self.web, "GET", "/made/1/run", Cookie=cookie)[1])
+        # a computer with a browser receives it, and only an authorized one may report
+        body = {"projects": [], "vias": [], "browser": True}
+        page = json.loads(self.call(self.web, "POST", "/worker/next", body, Authorization="Bearer pc-token")[1])["page"]
+        self.assertEqual((page["id"], page["run"]), (1, 3))
+        report = {"id": 1, "run": 3, "report": {"passed": ["x"]}}
+        self.assertEqual(self.call(self.web, "POST", "/worker/ran", report)[0], 401)
+        self.assertIsNone(json.loads(self.call(self.web, "POST", "/worker/next", {}, Authorization="Bearer pc-token")[1])["page"])
+
     def test_web_login(self):
         self.assertEqual(self.call(self.web, "GET", "/api/state")[0], 401)
         good = {"password": "a long password"}

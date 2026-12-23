@@ -2,6 +2,7 @@
 import json
 
 import history
+import projects
 from orchestrator import computers
 
 PAGES = {"app", "animation", "drawing", "video"}  # video: an animated page. A real video file would be made in creation.after_spec
@@ -45,7 +46,7 @@ code that makes them pass. {alone}""",
 
 
 def may_edit(project):
-    return any(p["name"] == project["repo"] and p["edit"] for c in computers() for p in c["projects"])
+    return any(p["name"] == projects.folder(project["name"]) and p["edit"] for c in computers() for p in c["projects"])
 
 
 def brief(c, **more):

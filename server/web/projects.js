@@ -9,6 +9,33 @@ try {
 const here = () => data.projects.find((p) => p.id === place);
 const isHere = (k) => (place === 'chat' ? !k.project_id : k.project_id === place);
 const isAddress = (repo) => /^(https:|git@)/.test(repo);
+let githubLogin; // undefined until the page asks
+async function loadGithub() {
+  try {
+    const g = await api('/api/github');
+    githubLogin = g.login || '';
+    $('githubLink').href = g.new_token;
+    $('repos').replaceChildren(
+      ...g.repositories.map((r) => {
+        const o = el('option', '', r.name + (r.private ? ", " + t("private") : ""));
+        o.value = r.name;
+        return o;
+      }),
+    );
+  } catch (e) {
+    githubLogin = '';
+    $('projectError').textContent = why(e);
+  }
+  drawGithub();
+}
+function drawGithub() {
+  $('githubState').textContent = githubLogin ? t('github_on', githubLogin) : t('github_off');
+  $('githubConnect').hidden = !!githubLogin;
+  $('githubForget').hidden = !githubLogin;
+}
+
+// a computer may have this repository in a folder it can change
+const offered = (p) => data.computers.some((c) => c.projects.some((x) => x.edit && p.repo.toLowerCase() === 'https://github.com/' + x.name));
 
 function go(to) {
   place = to;
@@ -19,7 +46,7 @@ function go(to) {
   $('newError').textContent = $('panelError').textContent = '';
   if (to === 'new') {
     $('projectError').textContent = '';
-    $('projectRepo').selectedIndex = 0;
+    loadGithub();
   }
   draw();
   preview();
@@ -43,8 +70,7 @@ function drawProjects() {
     folderCard('new', '+ ' + t('new_project'), ''),
     folderCard('chat', t('chat'), ''),
   );
-  const p = here(),
-    names = [...new Set(data.computers.flatMap((c) => c.projects.map((x) => x.name)))];
+  const p = here();
   $('chatPanel').hidden = place !== 'chat';
   $('projectPanel').hidden = !p;
   $('project').value = p ? p.name : '';
@@ -53,15 +79,19 @@ function drawProjects() {
     $('edit').checked = $('respec').checked = false;
     $('frequency').value = '';
     $('dayBox').hidden = $('hourBox').hidden = true;
-  } else if (!p.connected) {
+  } else if (!p.connected && !(p.github && p.push) && !offered(p)) {
     $('edit').checked = false;
     $('editBox').hidden = true;
   }
   drawCreations();
-  fill('projectRepo', [['skynet:', t('repo_server')], ...names.map((n) => [n, n]), ['', t('repo_other')]]);
-  $('projectRepo').onchange();
+  if (place === 'new') githubLogin === undefined ? loadGithub() : drawGithub();
   if (!p) return;
-  $('projectInfo').textContent = !p.repo ? t('repo_server') : p.repo + (isAddress(p.repo) ? ` (${t('only_address')})` : p.connected ? '' : ` (${t('not_connected')})`);
+  $('projectInfo').textContent =
+    !p.repo
+      ? t('repo_server')
+      : p.repo + (p.github ? (p.push || offered(p) ? '' : ` (${t('read_only_tag')})`) : isAddress(p.repo) ? ` (${t('only_address')})` : p.connected ? '' : ` (${t('not_connected')})`);
+  $('projectPull').hidden = !(p.github && p.pull);
+  if (p.pull) $('projectPull').href = `${p.repo}/pull/${Number(p.pull)}`;
   $('historyCount').textContent = `(${p.entries})`;
   const now = [p.id, p.version, p.entries, p.draft, lang].join();
   if (shown.now !== now) loadPanel(p, now);
@@ -187,8 +217,31 @@ $('newChat').onclick = async () => {
   await api('/api/chat/new', {}).then(refresh, fail);
   $('prompt').focus();
 };
-$('projectRepo').onchange = () => {
-  $('repoBox').hidden = $('repoHelp').hidden = !!$('projectRepo').value;
+$('projectRepo').oninput = () => {
+  const name = $('projectRepo').value.trim().replace(/(\.git)?\/?$/, '').split('/');
+  if (!$('projectName').dataset.dirty) $('projectName').value = name.length > 1 ? name.at(-1).slice(0, 60) : '';
+};
+$('projectName').oninput = () => ($('projectName').dataset.dirty = 1);
+$('githubKey').onkeydown = (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault(); // Enter here connects, it does not create the project
+  $('githubSave').click();
+};
+$('githubSave').onclick = async () => {
+  $('projectError').textContent = '';
+  $('githubSave').disabled = true;
+  try {
+    await api('/api/github', { token: $('githubKey').value });
+    $('githubKey').value = '';
+    await loadGithub();
+  } catch (e) {
+    $('projectError').textContent = why(e);
+  }
+  $('githubSave').disabled = false;
+};
+$('githubForget').onclick = async () => {
+  if (!confirm(t('sure_github'))) return;
+  await api('/api/github/forget', {}).then(loadGithub, fail);
 };
 $('cancelProject').onclick = () => go(null);
 $('newProject').onsubmit = async (e) => {
@@ -197,10 +250,11 @@ $('newProject').onsubmit = async (e) => {
   try {
     const { id } = await api('/api/project', {
       name: $('projectName').value,
-      repo: $('projectRepo').value === 'skynet:' ? null : $('projectRepo').value || $('repoAddress').value.trim(),
+      repo: $('projectRepo').value.trim(),
       context: $('projectContext').value,
     });
     $('newProject').reset();
+    delete $('projectName').dataset.dirty;
     place = id;
     await refresh();
     go(id);
