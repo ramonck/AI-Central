@@ -170,7 +170,7 @@ class WebHandler(SignIn, Handler):
 
     def project(self, project_id, before):
         entries = history.timeline(project_id, before)
-        return {"history": entries} if before else dict(projects.by_id(project_id), history=entries, draft=spec.pending(project_id))
+        return {"history": entries} if before else dict(projects.by_id(project_id), history=entries, folder=optimize.folder(projects.by_id(project_id)), draft=spec.pending(project_id))
 
     def do_POST(self):
         if self.path.startswith("/worker/"):

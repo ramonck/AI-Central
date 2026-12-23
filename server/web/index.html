@@ -7,6 +7,7 @@
 <link rel="icon" href="skynet.svg">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="projects.css">
+<link rel="stylesheet" href="ready.css">
 <link rel="stylesheet" href="live.css">
 <link rel="stylesheet" href="people.css">
 <link rel="stylesheet" href="channels.css">
@@ -52,6 +53,7 @@
       <div id="chatPanel" class="sheet" hidden><p data-t="chat_note"></p><button type="button" id="newChat" data-t="new_chat"></button></div>
       <div id="projectPanel" class="sheet" hidden>
         <small id="projectInfo"></small><a id="projectPull" target="_blank" rel="noopener noreferrer" data-t="pull_open" hidden></a>
+        <div id="ready" hidden></div>
         <div id="draft" hidden>
           <h3 id="draftTitle"></h3><small id="draftFor"></small><pre id="question"></pre>
           <textarea id="draftText" maxlength="12000"></textarea>
@@ -206,6 +208,7 @@
 <script src="connect.js"></script>
 <script src="live.js"></script>
 <script src="channels.js"></script>
+<script src="ready.js"></script>
 <script src="projects.js"></script>
 <script src="people.js"></script>
 <script src="app.js"></script>

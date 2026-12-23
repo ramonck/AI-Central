@@ -92,7 +92,7 @@ function drawProjects() {
   $('projectPull').hidden = !(p.github && p.pull);
   if (p.pull) $('projectPull').href = `${p.repo}/pull/${Number(p.pull)}`;
   $('historyCount').textContent = `(${p.entries})`;
-  const now = [p.id, p.version, p.entries, p.draft, lang].join();
+  const now = [p.id, p.version, p.entries, p.draft, p.prep, p.measured, lang].join();
   if (shown.now !== now) loadPanel(p, now);
 }
 async function loadPanel(p, now) {
@@ -111,6 +111,7 @@ async function loadPanel(p, now) {
     };
     put('specText', d.spec);
     put('contextText', d.context);
+    drawReady(p, d);
     $('specHelp').textContent = d.version ? t('spec_version', d.version) : t('spec_none');
     $('draft').hidden = !d.draft;
     if (d.draft) {
