@@ -15,8 +15,9 @@ function speak(next) {
   document.title = words.title; $("lang").value = lang;
   for (const e of document.querySelectorAll("[data-t]")) e.innerHTML = words[e.dataset.t]; // our own texts, from text.js
   for (const e of document.querySelectorAll("[data-alt]")) e.alt = words[e.dataset.alt];
-  $("guide").href = {en: "https://github.com/ramonck/Skynet#install", pt: "https://github.com/ramonck/Skynet/blob/main/docs/README.pt-BR.md#instalar",
-    es: "https://github.com/ramonck/Skynet/blob/main/docs/README.es.md#instalar"}[lang];
+  const [guide, install, server] = {en: ["", "#install", "#a-server-that-stays-on-optional"], pt: ["/blob/main/docs/README.pt-BR.md", "#instalação", "#um-servidor-sempre-ligado-opcional"],
+    es: ["/blob/main/docs/README.es.md", "#instalación", "#un-servidor-siempre-encendido-opcional"]}[lang];
+  for (const a of document.querySelectorAll("[data-guide]")) a.href = "https://github.com/ramonck/Skynet" + guide + (a.dataset.guide === "server" ? server : install);
   $("stages").replaceChildren(...STAGES.map((s, i) => {
     const item = make("li"), button = make("button");
     button.append(make("i"), make("b", say(s.name)), make("span", say(s.about)));
@@ -89,6 +90,16 @@ function show(i) {
   $("app").hidden = $("proof").hidden = !s.app;
   if (s.app) prove(); else mark(s.tests ? TESTS.map((words, k) => [s.tests[k], ...words]) : s.list);
 }
+
+// The installation for the computer of whoever is looking; the buttons show the others.
+function choose(os) {
+  for (const b of document.querySelectorAll("[data-pick]")) b.ariaPressed = String(b.dataset.pick === os);
+  for (const e of document.querySelectorAll("[data-os]")) e.hidden = !e.dataset.os.split(" ").includes(os);
+}
+for (const b of document.querySelectorAll("[data-pick]")) b.onclick = () => choose(b.dataset.pick);
+const phone = /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);
+document.querySelector(".away").hidden = !phone;
+choose(!phone && /Windows/.test(navigator.userAgent) ? "windows" : !phone && /Linux|CrOS/.test(navigator.userAgent) ? "linux" : "mac");
 
 $("lang").onchange = e => { speak(e.target.value); try { localStorage.skynetLang = lang; } catch {} };
 $("n").oninput = $("c").oninput = update;
