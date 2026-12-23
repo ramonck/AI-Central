@@ -13,7 +13,9 @@ os.environ["SKYNET_DB"] = str(Path(TEMP.name) / "test.db")
 os.environ["SKYNET_KEY"] = str(Path(TEMP.name) / "history.key")
 sys.path[:0] = [str(ROOT / "server"), str(ROOT / "computer")]
 import core  # noqa: E402
+import people  # noqa: E402
 import routes  # noqa: E402
+import signin  # noqa: E402
 import tasks  # noqa: E402
 import team  # noqa: E402
 import workers  # noqa: E402
@@ -29,8 +31,14 @@ class Base(unittest.TestCase):
             core.sql("DELETE FROM " + table)
         core.db.close()
         core.open_db()
-        routes.sessions.clear()
-        routes.bad_logins.clear()
+        for p in people.everyone()[1:] if people._db else ():
+            people.erase(p)
+        people.start()
+        for table in ("people", "invites", "tokens"):
+            people.rows("DELETE FROM " + table)
+        people.start()  # one person, who has no name and no password yet
+        signin.sessions.clear()
+        signin.bad_logins.clear()
 
     def tearDown(self):
         core.db.close()

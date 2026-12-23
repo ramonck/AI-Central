@@ -1,12 +1,14 @@
-"""Settings, the Refused error and the SQLite database (all tables are in open_db; private text is encrypted, see SECRET)."""
+"""Settings, the Refused error and the databases: one SQLite file per person, so nobody's query can reach another's data.
+All tables are in open_db; private text is encrypted, see SECRET. Accounts and shares are apart, in people.py."""
 import hashlib
-import hmac
 import os
 import re
+import shutil
 import sqlite3
 import sys
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -43,7 +45,8 @@ SECRET = {
 }
 
 lock = threading.RLock()
-db = None
+_open = {}  # person: connection
+_thread = threading.local()  # .person is who this thread works for; without one, every query fails
 
 
 class Refused(Exception):
@@ -54,12 +57,82 @@ class Refused(Exception):
         self.code = code
 
 
-def open_db(unlock=True):
-    """The commands use unlock=False: they never touch private text and may not read the key."""
-    global db
+class Gone(Exception):
+    """This thread works for nobody, or for someone whose account was removed."""
+
+
+def person():
+    """The id of the person this thread works for."""
+    who = getattr(_thread, "person", None)
+    if who is None:
+        raise Gone("No person is set: use `with acting(id)`.")
+    return who
+
+
+@contextmanager
+def acting(who):
+    """Everything inside reads and writes only this person's data."""
+    before, _thread.person = getattr(_thread, "person", None), who
+    try:
+        yield
+    finally:
+        _thread.person = before
+
+
+def connection():
+    try:
+        return _open[person()]
+    except KeyError:
+        raise Gone("This person has no open database.") from None
+
+
+def __getattr__(name):
+    if name == "db":  # for tests: the database of the person this thread works for
+        return connection()
+    raise AttributeError(name)
+
+
+def db_path(who):
+    return DB_PATH if who == 1 else DB_PATH.parent / "people" / f"{who}.db"
+
+
+def home():
+    """A private folder for the files of this person."""
+    folder = DB_PATH.parent / "files" / str(person())
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def is_open(who):
+    return who in _open
+
+
+def erase_person(who):
+    """Closes and deletes the database and the files of a person, for good."""
+    with lock:
+        if who in _open:
+            _open.pop(who).close()
+        for end in ("", "-wal", "-shm"):
+            Path(str(db_path(who)) + end).unlink(missing_ok=True)
+        shutil.rmtree(DB_PATH.parent / "files" / str(who), ignore_errors=True)
+
+
+def open_db(unlock=True, who=None):
+    """The commands use unlock=False: they never touch private text and may not read the key.
+    Without `who`, opens the first person's database and this thread goes on working for them (commands, demo, tests)."""
+    if who is None:
+        _thread.person = 1
+    with lock, acting(who or 1):
+        prepare(unlock)
+
+
+def prepare(unlock):
     os.umask(0o077)
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(DB_PATH, check_same_thread=False, isolation_level=None, timeout=10)
+    path = db_path(person())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if person() in _open:
+        _open.pop(person()).close()
+    db = _open[person()] = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10)
     db.row_factory = sqlite3.Row
     db.executescript("""
       PRAGMA journal_mode=WAL;
@@ -126,6 +199,7 @@ def open_db(unlock=True):
 
 def protect():
     """Check the key, install the triggers, and encrypt whatever is still in the open."""
+    db = connection()
     db.create_function("seal", 1, vault.seal)
     checked = one("SELECT 1 FROM settings WHERE key='key_check'")
     vault.load(create=not checked)
@@ -167,26 +241,9 @@ def protect():
             db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
 
 
-def decrypted_copy(path):
-    """The way back: a copy of the database in the open, which versions without encryption can also use."""
-    os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
-    copy = sqlite3.connect(path, isolation_level=None)
-    try:
-        with lock:
-            db.backup(copy)
-        copy.create_function("unseal", 1, lambda v: vault.unseal(v) if type(v) is bytes else v)
-        for (name,) in copy.execute("SELECT name FROM sqlite_master WHERE type='trigger'").fetchall():
-            copy.execute(f"DROP TRIGGER {name}")
-        for table, columns in SECRET.items():
-            copy.execute(f"UPDATE {table} SET " + ",".join(f"{c}=unseal({c})" for c in columns))
-        copy.execute("DELETE FROM settings WHERE key='key_check'")
-        copy.execute("VACUUM")
-    finally:
-        copy.close()
-
-
 def adopt_old_tasks():
     """Tasks from before projects existed: each folder becomes a project and its tasks become its history."""
+    db = connection()
     for (name,) in db.execute("SELECT project FROM tasks WHERE project IS NOT NULL AND project_id IS NULL UNION "
                               "SELECT project FROM schedules WHERE project IS NOT NULL").fetchall():
         db.execute("INSERT OR IGNORE INTO projects(name,repo,created) VALUES(?,?,?)", (name, name, time.time()))
@@ -207,13 +264,13 @@ def readable(row):
 
 def sql(query, *args):
     with lock:
-        return [readable(row) for row in db.execute(query, args).fetchall()]
+        return [readable(row) for row in connection().execute(query, args).fetchall()]
 
 
 def insert(query, *args):
     """Run an INSERT and return the new id."""
     with lock:
-        return db.execute(query, args).lastrowid
+        return connection().execute(query, args).lastrowid
 
 
 def one(query, *args):
@@ -228,14 +285,6 @@ def setting(key, default=None):
 
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
-
-
-def token_owner(token, kind):
-    wanted, found = digest(token), None
-    for row in sql("SELECT name, hash FROM tokens WHERE type=?", kind):
-        if hmac.compare_digest(row["hash"], wanted):
-            found = row["name"]
-    return found
 
 
 def hash_password(password, salt):
