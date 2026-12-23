@@ -57,7 +57,11 @@ def open_db():
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS spending(month TEXT PRIMARY KEY, dollars REAL);
     """)
-    for table, column in (("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT")):  # columns added after the first version
+    for table, column in (  # columns added after the first version
+            ("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT"), ("tasks", "saved INTEGER DEFAULT 0"),
+            # quality: verify is ok, fixed, auto (free checks only), doubt or NULL (not checked); rounds counts corrections
+            ("tasks", "verify TEXT"), ("tasks", "notes TEXT"), ("tasks", "rounds INTEGER DEFAULT 0"), ("tasks", "recalled INTEGER DEFAULT 0"),
+            ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0")):  # both also inside cost and tokens
         if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
             sql(f"ALTER TABLE {table} ADD COLUMN {column}")
     if not one("SELECT 1 FROM settings WHERE key='seeded'"):

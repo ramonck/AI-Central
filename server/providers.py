@@ -28,6 +28,7 @@ PRESETS = {
 CHAT = "/chat/completions"
 # Many current models think before answering and the thinking counts here, so a small limit returns an empty answer.
 OUTPUT_TOKENS = {"simple": 8_000, "medium": 16_000, "hard": 32_000}
+EFFORT = {"simple": "low", "medium": "medium", "hard": "high"}  # limits the thinking, which is paid as output
 CUT = {"length", "max_tokens", "model_context_window_exceeded", "content_filter", "sensitive", "insufficient_system_resource",
        "aborted", "network_error"}
 MAX_SECONDS = 600
@@ -113,15 +114,22 @@ def chat(provider, url, key, model, system, prompt, level="medium"):
     messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
     limit = "max_completion_tokens" if provider in ("openai", "kimi", "kimi-china") else "max_tokens"
     extra = {limit: OUTPUT_TOKENS[level]}
-    if provider == "deepseek" and level == "simple":
-        extra["thinking"] = {"type": "disabled"}  # it thinks by default, which costs more than a simple task needs
+    effort = {}
+    if provider == "deepseek":  # it thinks by default at high effort, and treats medium as high
+        effort = {"thinking": {"type": "disabled"}} if level == "simple" else {"reasoning_effort": "low" if level == "medium" else "high"}
+    elif provider in ("openai", "gemini"):
+        effort = {"reasoning_effort": EFFORT[level]}
+    elif provider == "openrouter":
+        effort = {"reasoning": {"effort": EFFORT[level]}}
     body = {"model": model, "messages": messages}
-    try:
-        data = request(url, key, {**body, **extra})
-    except ApiError as e:
-        if e.status != 400:
-            raise
-        data = request(url, key, body)  # some models accept less output or other option names
+    tries = [{**body, **extra, **effort}] + ([{**body, **extra}] if effort else []) + [body]
+    for i, attempt in enumerate(tries):  # some models refuse the effort, or accept less output or other option names
+        try:
+            data = request(url, key, attempt)
+            break
+        except ApiError as e:
+            if e.status != 400 or i == len(tries) - 1:
+                raise
     try:
         choice = data["choices"][0]
         text, usage = choice["message"].get("content") or "", data.get("usage") or {}

@@ -17,7 +17,7 @@ from providers import PRESETS
 from schedules import change_schedule, create_schedule, list_schedules
 from tasks import cancel_task, create_task, find_task, housekeeping
 from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
-from workers import heartbeat, next_task, report
+from workers import heartbeat, locate, next_task, report
 
 SESSION_SECONDS = 7 * 86400
 class Handler(BaseHTTPRequestHandler):
@@ -113,14 +113,15 @@ class WebHandler(Handler):
             return self.fail(401, "login", "log in first")
         if self.path == "/api/state":
             housekeeping()
-            columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut"
+            columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut,verify,notes,rounds,check_cost,check_tokens"
             start = datetime.now(TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
-            m = one("SELECT COUNT(*) n, COALESCE(SUM(cost=0),0) s, COALESCE(SUM(tokens),0) t FROM tasks WHERE status='done' AND created>=?", start)
+            m = one("SELECT COUNT(*) n, COALESCE(SUM(cost=0),0) s, COALESCE(SUM(tokens),0) t, "
+                    "COALESCE(SUM(check_tokens),0) ct, COALESCE(SUM(check_cost),0) cc FROM tasks WHERE status='done' AND created>=?", start)
             schedules = [dict(s, plan=s["plan"] and explain(s["plan"])) for s in list_schedules()]
             return self.send(200, {
                 "now": time.time(), "computers": computers(), "ais": ais(), "schedules": schedules,
                 "tasks": [dict(t) for t in sql(f"SELECT {columns} FROM tasks ORDER BY id DESC LIMIT 60")],
-                "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"]},
+                "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
                 "spent": spent(), "cap": cap(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
         if self.path == "/api/providers":  # names only: a saved key never leaves the server
             return self.send(200, {"presets": [{"name": k, "label": label, "key_page": page, "model": model, "local": url.startswith("http:")}
@@ -216,8 +217,11 @@ class WebHandler(Handler):
                 return self.send(200, {"task": next_task(pc, d.get("projects"), d.get("vias"))})
             if self.path == "/worker/beat":
                 return self.send(200, {"cancel": heartbeat(pc, d.get("id"), d.get("action"))})
+            if self.path == "/worker/locate":
+                return self.send(200, {"places": locate(pc, d.get("id"), d.get("map"))})
             if self.path == "/worker/report":
-                report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"))
+                report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),
+                       d.get("problems"), d.get("diff"), d.get("tested"))
                 return self.send(200, {"ok": True})
         except Refused as e:
             return self.fail(400, e.code, str(e))

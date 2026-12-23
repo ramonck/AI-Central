@@ -78,10 +78,13 @@ def use_tool(name, a):
         if t["status"] in ("queued", "running"):
             return "Not finished. " + task_line(t)
         text = t["result"] or "(empty)"
+        checked = {"ok": ", checked", "fixed": ", corrected and checked", "auto": ", tests passed", "doubt": ", CHECK FOUND PROBLEMS"}.get(t["verify"], "")
+        if t["verify"] == "doubt" and t["notes"]:
+            text = f"Problems: {t['notes']}\n\n{text}"
         pages = max(1, -(-len(text) // PAGE))
         page = a.get("page") if type(a.get("page")) is int else 1
         page = min(max(page, 1), pages)
-        return f"Task #{t['id']} {t['status']} (page {page} of {pages}{", cut off by the provider" if t["cut"] else ""})\n\n{text[(page - 1) * PAGE:page * PAGE]}"
+        return f"Task #{t['id']} {t['status']}{checked} (page {page} of {pages}{", cut off by the provider" if t["cut"] else ""})\n\n{text[(page - 1) * PAGE:page * PAGE]}"
     if name == "change":
         if a.get("action") in ("enable", "disable"):
             enable_ai(a.get("name"), a["action"] == "enable")
