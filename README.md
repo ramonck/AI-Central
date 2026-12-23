@@ -85,6 +85,7 @@ An AI pays for everything it reads, so a messy repository makes every request ex
 
 ## Several AIs at once
 
+- A large request is divided into parts with separate files. The parts run together, and one last task checks the whole.
 - Your computer runs up to 3 tasks at the same time (`parallel` in `config.json`). API AIs also work side by side.
 - Each task that changes files works in its own copy of the project and brings back only what it changed. If someone changed the same lines meanwhile, it starts again from the current files instead of overwriting them.
 - The cost of each paid call is reserved before it starts, so simultaneous calls do not pass the monthly cap together. The reservation is an estimate.

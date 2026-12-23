@@ -82,7 +82,7 @@ function drawReady(p, d) {
     if (changed) box.append(el('small', '', t('r_cost', count(r.cost[0]), r.cost[1] ? ', ' + money(r.cost[1]) : '')));
   }
   const act = (what, ask) => button(t('r_' + what), '/api/project/prepare', { id: p.id, what }, ask),
-    can = data.computers.some((c) => c.can?.includes('undo') && c.projects.some((x) => p.repo?.toLowerCase().endsWith(x.name.toLowerCase()))),
+    can = data.computers.some((c) => c.can?.includes('undo') && c.projects.some((x) => x.name === (d.folder || p.repo))),
     actions = el('div', 'actions');
   if (busy) actions.append(act('skip'));
   else if (p.prep === 'ok') {

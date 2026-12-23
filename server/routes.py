@@ -100,7 +100,7 @@ class ConnectorHandler(Handler):
         self.fail(405 if self.path == "/mcp" else 404, "not_found", "not found")
 
 
-# Every file in web/ is public and served as is: add a page file there and link it in index.html.
+# Every file in web/ is public and served as is: add a page file there and link it in index.html or scripts.html.
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
 PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'self'; "
@@ -177,7 +177,7 @@ class WebHandler(SignIn, Handler):
 
     def project(self, project_id, before):
         entries = history.timeline(project_id, before)
-        return {"history": entries} if before else dict(projects.by_id(project_id), history=entries, draft=spec.pending(project_id))
+        return {"history": entries} if before else dict(optimize.view(project_id), history=entries, draft=spec.pending(project_id))
 
     def do_POST(self):
         if self.path.startswith("/worker/"):

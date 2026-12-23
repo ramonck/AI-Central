@@ -41,6 +41,11 @@ def folder(row):
         return None
 
 
+def view(project_id):
+    row = projects.by_id(project_id)
+    return dict(row, folder=folder(row))
+
+
 def put(project_id, prep, ready=None):
     sql("UPDATE projects SET prep=? WHERE id=?", prep, project_id)
     if ready is not None:

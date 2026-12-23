@@ -85,6 +85,7 @@ Uma IA paga por tudo o que lê, então um repositório bagunçado encarece todos
 
 ## Várias IAs ao mesmo tempo
 
+- Um pedido grande é dividido em partes com arquivos separados. As partes rodam juntas, e uma última tarefa confere o conjunto.
 - Seu computador faz até 3 tarefas ao mesmo tempo (`parallel` no `config.json`). As IAs por API também trabalham lado a lado.
 - Cada tarefa que altera arquivos trabalha em uma cópia própria do projeto e traz de volta só o que mudou. Se alguém mudou as mesmas linhas nesse tempo, ela recomeça a partir dos arquivos atuais, em vez de apagar o trabalho do outro.
 - O custo de cada chamada paga é reservado antes de começar, para que chamadas simultâneas não passem juntas do teto do mês. A reserva é uma estimativa.
