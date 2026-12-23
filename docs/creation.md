@@ -5,6 +5,7 @@ One request, no questions, a finished and tested result. Code: `server/creation.
 ## Stages
 | Stage | What happens | Goes on when |
 |---|---|---|
+| repo | Only for a new project, with GitHub connected: recommends where to keep it ([repositories.md](repositories.md)) | The owner chooses with one click |
 | analysis | Reads the request, the project's context, spec and history. Compares approaches, chooses one, picks type, level, prototype and research | The answer has the fields asked. Asks the owner only when any guess would make the result useless |
 | research | Only if current facts matter | Always: what is missing becomes an assumption |
 | prototype | None, a sketch, or a digital twin: a simulation of the real thing that runs scenarios and reports numbers | The page was written |

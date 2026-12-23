@@ -10,6 +10,7 @@ import github
 import people
 import projects
 import sharing
+import shelf
 from core import TZ, one, setting, sql
 from costs import cap, costs, spent
 from orchestrator import computers, explain
@@ -39,5 +40,5 @@ def state():
         "now": time.time(), "computers": [c for c in computers() if c["name"] != github.HERE], "ais": ais(), "schedules": schedules,
         "tasks": tasks, "costs": costs(), "balance": balance.view(), "me": people.me(), "shared": sharing.mine(), "projects": projects.overview(), "creations": created.overview(),
         "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
-        "demo": setting("demo") == "1", "spent": spent(), "cap": cap(), "dollar": rate(),
+        "index": shelf.view(), "demo": setting("demo") == "1", "spent": spent(), "cap": cap(), "dollar": rate(),
         "channels": channels.state(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]}

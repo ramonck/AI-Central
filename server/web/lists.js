@@ -4,6 +4,7 @@ function draw() {
     focus = document.activeElement?.dataset?.id;
   drawCosts();
   drawBalance();
+  drawIndex();
   drawChannels();
   drawProjects();
   carryFiles();

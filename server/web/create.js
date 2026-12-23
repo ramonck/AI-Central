@@ -11,12 +11,13 @@ function drawCreations() {
     list = p ? data.creations.filter((c) => c.project_id === p.id) : [];
   $('create').hidden = place === 'chat' || !!inShared();
   $('creationsBox').hidden = !p;
+  $('creationsBox').classList.toggle('first', list.some((c) => c.choice)); // one click is missing: show it at the top
   $('ownProject').hidden = place !== 'new';
   $('quick').hidden = place === 'new' || inShared()?.role === 'see';
   if (place === 'chat' || inShared()) $('quick').open = true;
   $('createPrompt').placeholder = t('create_ph');
   const edits = p && (p.github ? p.push : data.computers.some((c) => c.projects.some((x) => x.name === p.repo && x.edit)));
-  $('createNote').textContent = !p ? t('create_new') : edits ? t(p.github ? 'create_github' : 'create_folder') : '';
+  $('createNote').textContent = !p ? t(githubLogin ? 'create_place' : 'create_new') : edits ? t(p.github ? 'create_github' : 'create_folder') : '';
   const chosen = list.some((c) => c.id === openCreation) || openCreation === 0 ? openCreation : list[0]?.id;
   const nodes = list.map((c) => card(c, c.id === chosen));
   // moving a frame in the page reloads it, so touch the list only when its members change
@@ -58,7 +59,7 @@ function card(c, isOpen) {
   return node;
 }
 function stages(c) {
-  const names = ['analysis', c.research_ask && 'research', c.prototype_ask && 'prototype', 'spec', c.tested && 'tests', 'build', c.type === 'film' && 'film', c.tested && 'check', 'end'].filter(Boolean),
+  const names = [c.stage === 'repo' && 'repo', 'analysis', c.research_ask && 'research', c.prototype_ask && 'prototype', 'spec', c.tested && 'tests', 'build', c.type === 'film' && 'film', c.tested && 'check', 'end'].filter(Boolean),
     now = names.indexOf({ trial: 'prototype', audit: 'tests' }[c.stage] || c.stage),
     steps = el('ol', 'steps');
   names.forEach((n, i) =>
@@ -78,7 +79,8 @@ function inside(c) {
     if (k?.waiting) box.append(el('p', 'warning', waitText(k)));
     if (waits(c)) box.append(el('small', '', t('testing_now')), testFrame(c));
   }
-  if (c.status === 'question') box.append(el('h3', '', c.question), words(c, 'reply', 'reply'));
+  if (c.choice) box.append(placeBox(c));
+  else if (c.status === 'question') box.append(el('h3', '', c.question), words(c, 'reply', 'reply'));
   if (c.notes && ['failed', 'doubt'].includes(c.status)) box.append(el('p', 'warning', unproved(c) ? t('check_failed', c.notes) : c.notes));
   const rest = el('div');
   box.append(rest);

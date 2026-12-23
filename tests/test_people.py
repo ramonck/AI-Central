@@ -198,6 +198,8 @@ class Apart(People):
             "/api/ai/model": [{"name": "Claude", "model": "opus"}],
             "/api/ai/remove": [{"name": mark + " AI"}],
             "/api/creation": [{"prompt": "x", "attached": [a["file"]]}, {"prompt": "x", "project": name}, {"prompt": "x"}],
+            "/api/creation/repo": [{"id": a["creation"], "use": "z/z"}, {"id": a["creation"], "new": "z"}, {"id": a["creation"]}],
+            "/api/index": [{"on": False}, {"on": True}, {"on": True, "name": "z/skynet-index"}],
             "/api/creation/reply": [{"id": a["creation"], "text": "z"}],
             "/api/creation/cancel": [{"id": a["creation"]}],
             "/api/creation/ran": [{"id": a["creation"], "run": 1, "report": {"passed": ["E1"], "failed": [], "errors": [], "findings": []}}],

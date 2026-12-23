@@ -12,7 +12,7 @@ server/
 - Creations (rules in `docs/creation.md`): `creation.py`: flow. `stages.py`: prompts. `created.py`: evals, reads. `pages.py`: runs a page with its tests. `film.py`: a video
 - Attached files: `attachments.py`: upload, what an AI gets (`text_for`, `pictures_for`), erasing. `extract.py`: text of Office files. `pdf.py`, `pdf_text.py`, `glyphs.py`: PDF. `boxes.py`: encrypted files read in pieces. `uploads.py`: HTTP. `vision.py`: which AIs see
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
-- `github.py`: access per person, repositories; the server as a computer, edits become a pull request
+- `github.py`: access per person; the server as a computer, edits become a pull request. `catalog.py`: repository index. `places.py`: the repository of a creation (`docs/repositories.md`). `shelf.py`: its copy on GitHub
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
 - Channels: `channels.py`: create, change, state. `posts.py`: plan > write > make > publish. `script.py`: prompts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: social networks. `media.py`: public port. `fetch.py`: HTTP call to a service
 - `people.py`: accounts, invitations, tokens (`people.db`). `signin.py`: login, sessions. `pairing.py`: approves a computer. `sharing.py`: a project shared with a guest
@@ -20,8 +20,8 @@ server/
 - `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: `/api/*`. `worker_routes.py`: `/worker/*`. `state.py`: what the page shows
 - `central.py`: start, `LOOPS` (a pass per person, shared threads), commands. `install.sh`: systemd. `window.py`: opens the installer (`core.LOCAL`: no server apart, no password). `demo.py`: page with invented data (`demo_creation.py`)
 
-server/web/ (new files are served automatically; link them in `index.html`, scripts in `scripts.html`)
-- `text.js`: texts in English|Portuguese|Spanish (also `text_projects.js`, `text-channels.js`, `text_create.js`, `text_people.js`, `text_sharing.js`, `text_moving.js`, `text_attach.js`). `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: costs and AI conversation. `check.js`: quality. `balance.html`, `balance.js`, `balance.css`: use of the plans. `connect.js`: adds, changes, tests an AI. `projects.js`, `projects.css`: spec, history, chat. `extras.js`: name, repositories. `ready.js`: ready for AI? `channels.html`, `channels.js`, `channels.css`: channels. `create.html`, `create.js`, `create.css`: creations. `account.html`, `people.js`, `people.css`: sign-in, account. `sharing.js`, `share.html`, `shared.html`: sharing. `moving.html`, `moving.js`, `moving.css`: coming from another AI (`unzip.js`, `chats.js` read exports). `phone.html`, `phone.js`, `sw.js`: app, notifications. `nav.js`, `nav.css`: sidebar, places (`data-in`: where a block appears). `attach.js`, `attach.css`: attaching files. `theme.js`: light or dark. `local.js`: own computer. `app.js`: refresh, forms. `style.css`: colours, always variables
+server/web/ (new files are served; link them in `index.html`, scripts in `scripts.html`)
+- `text.js`: texts in English|Portuguese|Spanish (also `text_projects.js`, `text-channels.js`, `text_create.js`, `text_people.js`, `text_sharing.js`, `text_moving.js`, `text_attach.js`). `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: costs and AI conversation. `check.js`: quality. `balance.html`, `balance.js`, `balance.css`: plans. `connect.js`: adds an AI. `projects.js`, `projects.css`: spec, history, chat. `extras.js`: name, repositories. `ready.js`: AI-ready? `channels.html`, `channels.js`, `channels.css`: channels. `create.html`, `create.js`, `create.css`: creations. `places.js`: repository. `account.html`, `people.js`, `people.css`: sign-in, account. `sharing.js`, `share.html`, `shared.html`. `moving.html`, `moving.js`, `moving.css`, `unzip.js`, `chats.js`: coming from another AI. `phone.html`, `phone.js`, `sw.js`: phone. `nav.js`, `nav.css`: sidebar, places (`data-in`: where a block appears). `attach.js`, `attach.css`: files. `theme.js`: light, dark. `local.js`: computer. `app.js`: refresh. `style.css`: colours, as variables
 
 computer/ (runs on the user's computer)
 - `worker.py`: loop, config. `job.py`: a task: copy, work, checks, delivery. `run.py`: runs Claude, Codex, Muse. `quota.py`: plan use. `copies.py`: a copy per task, `undo`. `readiness.py`: is a repository ready for AI? `rules.py`: checks of an optimization. `commands.py`: their prompts and permissions. `browser.py`: page tests. `edits.py`: applies edits of AIs that cannot open files. `project.py`: map, excerpts, secret removal. `checks.py`: checks after an edit (syntax, project tests)
@@ -29,7 +29,7 @@ computer/ (runs on the user's computer)
 
 download/: double-click files, tried and published by `download.yml`
 
-docs/index.html, docs/site/: public page (`text.js`: Portuguese, Spanish)
+docs/index.html, docs/site/: public page
 
 tests/: one file per area, `common.py` is the base. Run: `python3 -m unittest discover tests` (one: `-p test_tasks.py`)
 

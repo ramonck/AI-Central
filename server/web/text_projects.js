@@ -24,7 +24,7 @@ repo:'GitHub repository, private or public|Repositório do GitHub, privado ou p�
 github_on:'Connected to GitHub as {0}. Choose from the list or paste the address.|Conectado ao GitHub como {0}. Escolha na lista ou cole o endereço.|Conectado a GitHub como {0}. Elige de la lista o pega la dirección.',
 github_off:'Public repositories can be read without connecting. For private ones, or to change files, connect GitHub once:|Sem conectar, dá para ler repositórios públicos. Para usar os privados ou alterar arquivos, conecte o GitHub uma vez:|Sin conectar, se pueden leer repositorios públicos. Para usar los privados o cambiar archivos, conecta GitHub una vez:',
 github_open:'Create the key on GitHub (already filled in)|Criar a chave no GitHub (já vem preenchida)|Crear la clave en GitHub (ya viene completada)',
-github_pick:'Under "Repository access", choose the repositories.|Em "Repository access", escolha os repositórios.|En "Repository access", elige los repositorios.',
+github_pick:'Under "Repository access", choose "All repositories", so that Skynet finds the right one and can create new ones. Or choose only some.|Em "Repository access", escolha "All repositories", para a Skynet achar o repositório certo e poder criar novos. Ou escolha só alguns.|En "Repository access", elige "All repositories", para que Skynet encuentre el correcto y pueda crear otros. O elige solo algunos.',
 github_paste:'Generate it, copy it and paste it here. It is encrypted on your server.|Gere, copie e cole aqui. Ela fica criptografada no seu servidor.|Genérala, cópiala y pégala aquí. Queda cifrada en tu servidor.',
 github_key:'GitHub key|Chave do GitHub|Clave de GitHub',
 github_connect:'Connect GitHub|Conectar GitHub|Conectar GitHub',
