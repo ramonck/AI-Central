@@ -1,5 +1,5 @@
 # Skynet: index for any AI agent
-Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here, open only that one; use `grep -n "def name"` for the rest. READMEs are for people: skip them unless you change them.
+Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here, open only that one. READMEs are for people: skip them unless you change them.
 
 server/
 - `core.py`: settings, limits, `Refused`, one database per person: `sql`, `one`, `insert` act on whoever `acting(id)` set for this thread (tables in `prepare`; `home()` for files; `SECRET` lists the encrypted columns). `vault.py`: AES-256-GCM and the key
@@ -12,13 +12,13 @@ server/
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
 - `github.py`: access per person, repositories, and the server acting as a computer: reads a repository, delivers edits as a pull request
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
-- Channels that post by themselves: `channels.py`: create, change, state. `posts.py`: each post, plan > write > make > publish. `script.py`: prompts and rules of the scripts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: YouTube, Instagram, TikTok. `media.py`: public port of the files being posted. `fetch.py`: HTTP call to a service
+- Channels: `channels.py`: create, change, state. `posts.py`: plan > write > make > publish. `script.py`: prompts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: social networks. `media.py`: public port. `fetch.py`: HTTP call to a service
 - `people.py`: accounts, invitations, tokens (`people.db`). `signin.py`: login, sessions
 - `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`
 - `central.py`: start, `LOOPS` (one thread per person each), commands. `install.sh`: systemd. `demo.py`: the page with invented data (`demo_creation.py`)
 
 server/web/ (new files are served automatically; link them in `index.html`)
-- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `check.js`: texts and outcome of the quality check. `connect.js`: connects an AI. `projects.js`, `projects.css`: folders, spec, history, chat (texts in `text_projects.js`). `channels.js`, `channels.css`: channels (texts in `text-channels.js`). `create.html`, `create.js`, `create.css`: creations (texts in `text_create.js`). `app.js`: refresh, forms. `people.js`, `people.css`, `account.html`: sign-in, account, invitations (texts in `text_people.js`). `style.css`
+- `text.js`: texts in English|Portuguese|Spanish (also `text_projects.js`, `text-channels.js`, `text_create.js`, `text_people.js`). `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: costs and AI conversation. `check.js`: quality check. `connect.js`: adds, changes, tests an AI. `projects.js`, `projects.css`: spec, history, chat. `channels.html`, `channels.js`, `channels.css`: channels. `create.html`, `create.js`, `create.css`: creations. `account.html`, `people.js`, `people.css`: sign-in, account. `nav.js`, `nav.css`: sidebar, places (`data-in`: where a block appears). `theme.js`: light or dark. `app.js`: refresh, forms. `style.css`: colours, always variables
 
 computer/ (runs on the user's computer)
 - `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit. `browser.py`: opens a page isolated

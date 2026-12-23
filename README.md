@@ -42,7 +42,9 @@ When a provider does not report the cost, fill in its prices when adding the AI 
 
 ## Projects
 
-Each project is a folder on the page with its own repository, context, spec and history.
+![The sidebar with the projects, in the light and dark themes, with invented data](docs/themes.png)
+
+The projects are on the left: click one to open it, or "New project" to start another. Each has its own repository, context, spec and history. The button at the foot of the sidebar switches between the light and dark themes. "Settings" is where you add, change, test and remove AIs at any time.
 
 - **Starts from GitHub:** paste the address of a private or public repository, or choose it from the list after connecting GitHub on the page. Public ones can be read without connecting.
 - **No computer needed:** AIs by API read the repository straight from GitHub. Their changes go to a separate branch and arrive as a pull request, never on the main branch. Claude Code and Codex still work on your computer: when a connected folder comes from the same repository, Skynet recognizes it, and changes are saved in that folder.
