@@ -29,7 +29,7 @@ const waits = (c) => c.status === 'running' && ['trial', 'check'].includes(c.sta
 function card(c, isOpen) {
   const old = cards.get(c.id),
     { cost, tokens, updated, ...same } = c,
-    key = JSON.stringify([same, isOpen, lang]);
+    key = JSON.stringify([same, isOpen, lang, isOpen && data.tasks.find((k) => k.id === c.task)?.waiting]);
   const spent = [t(c.type ? 'ct_' + c.type : 'cs_running'), c.rounds && (c.rounds > 1 ? t('corrected', c.rounds) : t('corrected1')), tokens && count(tokens) + ' tokens', cost > 0 && '≈ ' + money(cost), ago(c.created)]
     .filter(Boolean)
     .join(', ');

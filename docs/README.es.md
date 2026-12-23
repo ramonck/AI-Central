@@ -18,6 +18,21 @@ Página web > servidor (cola, agenda, orquestador) > tu computadora: Claude Code
 - **Revisión:** una segunda IA puede comprobar el resultado.
 - **Idiomas:** inglés, portugués y español.
 
+## Crear de principio a fin
+
+![Una creación, del análisis a la prueba de cada criterio, con respuestas inventadas](creation.png)
+
+Di lo que quieres: una app, una animación, un dibujo, un documento o un cambio en un proyecto. Skynet hace el resto sin preguntar:
+
+1. **Análisis:** compara enfoques, elige uno y mira el historial del proyecto para completar lo que no dijiste.
+2. **Prototipo:** cuando ayuda, un boceto o un gemelo digital que simula la situación real. Lo que muestra entra en la especificación.
+3. **Especificación y pruebas:** el alcance completo y los criterios que deciden si el resultado es correcto. Las pruebas se escriben antes del resultado.
+4. **Creación y comprobación:** las páginas se abren en un navegador aislado y las pruebas se ejecutan de verdad. Los fallos vuelven para corregirse. Lo que el código no puede probar lo revisa una IA.
+
+Solo pregunta cuando cualquier suposición haría inútil el resultado. "Listo y comprobado" significa que todos los criterios pasaron; si no, dice cuáles faltan. El límite de gasto y los permisos de las carpetas siempre se respetan.
+
+Las pruebas se ejecutan en el navegador de una computadora conectada (Chrome, Edge o Chromium; `"browser": false` en `config.json` lo desactiva). Sin una, se ejecutan en la página de Skynet mientras la creación esté visible. Una creación hace unas 4 a 12 llamadas de IA.
+
 ## Mira a las IA trabajando
 
 ![Costos en vivo y la conversación entre las IA, con datos inventados](live.png)

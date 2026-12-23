@@ -18,6 +18,21 @@ Web page > server (queue, schedule, orchestrator) > your computer: Claude Code, 
 - **Reviews:** a second AI can check the result.
 - **Languages:** English, Portuguese and Spanish.
 
+## Create from start to finish
+
+![A creation, from the analysis to the proof of each criterion, with invented answers](docs/creation.png)
+
+Say what you want: an app, an animation, a drawing, a document or a change in a project. Skynet does the rest without asking:
+
+1. **Analysis:** compares approaches, chooses one, and looks at the project's history to fill in what you did not say.
+2. **Prototype:** when it helps, a sketch or a digital twin that simulates the real situation. What it shows goes into the spec.
+3. **Spec and tests:** the full scope, and the criteria that decide if the result is right. The tests are written before the result.
+4. **Creation and proof:** pages open in an isolated browser and the tests really run. Failures go back for correction. AI checks judge what code cannot.
+
+It asks only when any guess would make the result useless. "Ready and proved" means every criterion passed; otherwise it says which did not. The spending cap and folder permissions always apply.
+
+The tests run in the browser of a connected computer (Chrome, Edge or Chromium; `"browser": false` in `config.json` turns this off). Without one, they run on Skynet's page while the creation is visible. A creation makes about 4 to 12 AI calls.
+
 ## See the AIs working
 
 ![Live costs and the conversation between the AIs, with invented data](docs/live.png)
