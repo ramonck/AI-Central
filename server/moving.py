@@ -51,7 +51,8 @@ def bring(project_id, source, chats):
     with lock:
         # the date alone is not enough: some exports lack it
         same = lambda author, at, text: (author, round(at, 3), text.strip().partition("\n")[0])
-        brought = {same(r["author"], r["created"], r["text"]) for r in sql("SELECT * FROM history WHERE project_id=? AND kind='brought'", project_id)}
+        known = sql("SELECT id FROM history WHERE project_id=? AND kind='brought'", project_id)
+        brought = {same(r["author"], r["created"], r["text"]) for r in (one("SELECT * FROM history WHERE id=?", k["id"]) for k in known)}
         for c in chats:
             text = redact(c["text"].strip())
             if same(source, c["at"], text) in brought:
@@ -65,12 +66,19 @@ def bring(project_id, source, chats):
 
 
 def take(project_id):
-    """Everything a project knows, as one Markdown text that any person or AI can read."""
+    """Everything a project knows, as one Markdown text that any person or AI can read. Gives it in pieces: a history can be larger than the memory."""
     p = by_id(project_id)
     parts = [f"# {p['name']}", p["repo"] or "", f"## Context\n\n{p['context']}" if p["context"] else "", f"## Spec\n\n{p['spec']}" if p["spec"] else "", "## History"]
-    for h in sql("SELECT * FROM history WHERE project_id=? ORDER BY created, id", project_id):
-        parts.append(f"### {datetime.fromtimestamp(h['created'], TZ):%Y-%m-%d %H:%M}, {h['kind']}{', ' + h['author'] if h['author'] else ''}\n\n{h['text']}")
-    return "\n\n".join(x for x in parts if x) + "\n"
+    entries = [h["id"] for h in sql("SELECT id FROM history WHERE project_id=? ORDER BY created, id", project_id)]
+
+    def pieces():
+        yield "\n\n".join(x for x in parts if x)
+        for i in entries:
+            h = one("SELECT * FROM history WHERE id=?", i)
+            if h:  # erased meanwhile
+                yield f"\n\n### {datetime.fromtimestamp(h['created'], TZ):%Y-%m-%d %H:%M}, {h['kind']}{', ' + h['author'] if h['author'] else ''}\n\n{h['text']}"
+        yield "\n"
+    return pieces()
 
 
 ACTIONS = {

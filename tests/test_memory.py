@@ -12,6 +12,7 @@ import common
 import core
 import github
 import history
+import moving
 import networks
 import project
 
@@ -33,6 +34,9 @@ class Memory(common.Base):
         found, used = peak(lambda: history.recall(site, "verde", 1000))
         self.assertIn("verde escuro", found)
         self.assertLess(used, 2_000_000)  # the texts add up to 6 MB
+        size, used = peak(lambda: sum(map(len, moving.take(site))))
+        self.assertGreater(size, 5_900_000)
+        self.assertLess(used, 2_000_000)
 
     def test_excerpts_of_a_large_project(self):
         with tempfile.TemporaryDirectory() as folder:

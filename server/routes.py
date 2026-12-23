@@ -54,6 +54,17 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def stream(self, pieces, content_type, extra=()):
+        """Sends a long text without ever holding all of it. In chunks, so the browser notices if it stops halfway."""
+        self.send_response(200)
+        for k, v in (("Content-Type", content_type + "; charset=utf-8"), ("Transfer-Encoding", "chunked"), ("Cache-Control", "no-store"),
+                     ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"), *extra):
+            self.send_header(k, v)
+        self.end_headers()
+        for data in (p.encode("utf-8", "replace") for p in pieces if p):
+            self.wfile.write(b"%x\r\n%b\r\n" % (len(data), data))
+        self.wfile.write(b"0\r\n\r\n")
+
     def fail(self, code, error, message):
         self.send(code, {"code": error, "error": message})
 
@@ -148,7 +159,7 @@ class WebHandler(Computers, SignIn, Handler):
         m = re.fullmatch(r"/api/take/(\d{1,12})", self.path)
         if m:
             try:
-                return self.send(200, moving.take(int(m[1])).encode(), "text/markdown", [("Content-Disposition", 'attachment; filename="skynet.md"')])
+                return self.stream(moving.take(int(m[1])), "text/markdown", [("Content-Disposition", 'attachment; filename="skynet.md"')])
             except Refused as e:
                 return self.fail(404, e.code, str(e))
         if self.path == "/api/github":  # the key itself never leaves the server
