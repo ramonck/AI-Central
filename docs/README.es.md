@@ -78,6 +78,18 @@ Skynet verifica el trabajo antes de entregarlo. El esfuerzo acompaña a la tarea
 - La página muestra el costo de las verificaciones en cada tarea y en el mes.
 - La verificación reduce errores. No garantiza que no haya ninguno.
 
+## Varias personas
+
+Un servidor atiende hasta 50 personas, y cada una tiene sus propias cosas.
+
+- **Entrar:** la página pregunta quién eres. Quien instaló el servidor elige un nombre la primera vez, con la contraseña creada en la instalación. Por defecto la sesión termina con el navegador; "Solo yo uso este dispositivo" la mantiene 7 días.
+- **Quién puede tener cuenta:** solo quien reciba una invitación de quien instaló el servidor. Haz clic en tu nombre y en "Invitar a alguien": el enlace sirve una vez, durante 7 días.
+- **Lo que es tuyo:** proyectos, historial, claves de IA, acceso a GitHub, computadoras, asistentes, canales, idioma, gastos y tope. Cada persona tiene un archivo de base de datos separado. En la página, nadie ve ni usa lo tuyo, ni siquiera quien instaló el servidor.
+- **El límite de eso:** quien controla la máquina como root puede leer todo en ella. Entra solo en el servidor de alguien de confianza. Los modelos gratuitos instalados en el propio servidor, como los de Ollama, los pueden usar todos.
+- **Red privada:** cada persona necesita acceso al servidor por Tailscale. Comparte con ella solo esta máquina.
+- **Contraseña olvidada:** `sudo skynet as NOMBRE password`. Los demás comandos también aceptan `as NOMBRE`; sin eso, son para quien instaló el servidor. `sudo skynet people` lista las cuentas.
+- **Actualizar desde una versión anterior:** todo lo que ya existe queda para la primera persona, con la misma contraseña y los mismos tokens.
+
 ## Instalación
 
 ### 1. Servidor
@@ -108,7 +120,7 @@ Abre la dirección que muestra `sudo tailscale serve status`. Después apaga Tai
 **Suscripciones (Claude o ChatGPT), en tu computadora:**
 
 1. Instala Python 3.9+ y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) o ambos. Inicia sesión una vez.
-2. En el servidor, ejecuta `sudo skynet token computer mi-pc`. El token aparece una sola vez.
+2. En la página, en "Computadoras", escribe un nombre y crea el token. Se muestra una sola vez.
 3. Copia la carpeta `computer` fuera de tus proyectos y copia `config.example.json` como `config.json`.
 4. Completa la dirección, el token y las carpetas. En Windows usa `C:/Proyectos/mi-sitio`.
 5. Ejecútalo y deja la ventana abierta:
@@ -187,7 +199,7 @@ Cada publicación lleva el aviso de contenido hecho con IA, en las redes cuya AP
 - Los secretos en formatos comunes se eliminan de los resultados y fragmentos. El filtro no detecta todo, así que no guardes secretos en los proyectos.
 - Quien controle el servidor puede leer las tareas y crear otras, dentro de los límites de cada `config.json`.
 - ¿Perdiste un token? Créalo de nuevo con el mismo nombre o ejecuta `sudo skynet revoke NOMBRE`.
-- **Cifrado:** pedidos, respuestas, especificaciones, contexto e historial se cifran en la base de datos (AES-256-GCM). La clave está en `/etc/skynet/history.key`, fuera de la carpeta de datos. **Guarda una copia en un gestor de contraseñas: sin ella, nadie puede recuperar el historial.**
+- **Cifrado:** pedidos, respuestas, especificaciones, contexto e historial se cifran en la base de datos de cada persona (AES-256-GCM). La clave está en `/etc/skynet/history.key`, fuera de la carpeta de datos. **Guarda una copia en un gestor de contraseñas: sin ella, nadie puede recuperar el historial.**
 - **Qué protege el cifrado:** quien consiga solo la base de datos, o una copia de ella, no puede leer los textos. No protege contra quien controle el servidor encendido o sepa la contraseña de la página, y las IA que usas reciben el texto en el que trabajan. La clave de GitHub también se cifra. Nombres de proyectos, fechas, costos y las claves de los proveedores de IA no.
 - **Actualizar desde una versión anterior:** los textos existentes se cifran la primera vez que Skynet inicia. Las copias hechas antes siguen legibles, así que bórralas. Para volver atrás, `sudo skynet decrypt ARCHIVO` guarda una copia legible de la base de datos.
 - Las tareas salen de la lista después de 30 días. El historial de un proyecto queda hasta que elimines el proyecto.

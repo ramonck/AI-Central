@@ -126,7 +126,7 @@ class Channels(common.Base):
         self.openrouter()
         core.sql("INSERT INTO providers VALUES('gemini',?,'g-key')", self.url + "/chat/completions")
         core.sql("INSERT INTO settings VALUES('studio',?)", json.dumps(studio.SUGGESTED))
-        self.addCleanup(shutil.rmtree, core.DB_PATH.parent / "channels", True)
+        self.addCleanup(shutil.rmtree, core.home() / "channels", True)
 
     def account(self, network="youtube"):
         keys = {"token": "t" * 30, "since": time.time()} if network == "instagram" else {"client": "c", "secret": "s", "refresh": "r"}

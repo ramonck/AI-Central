@@ -1,0 +1,17 @@
+    <section id="myAccount" class="sheet" hidden>
+      <h2 id="myName"></h2>
+      <div class="actions"><button type="button" id="logout" class="main" data-t="switch_person"></button></div>
+      <details id="peopleBox"><summary data-t="people"></summary><p data-t="people_help"></p>
+        <div class="list" id="people"></div>
+        <button type="button" id="invite" data-t="invite"></button>
+        <div id="inviteBox" hidden><p data-t="invite_help"></p><input id="inviteLink" readonly><button type="button" id="copyInvite" data-t="copy"></button></div></details>
+      <form id="changePassword"><details><summary data-t="change_password"></summary>
+        <label><span data-t="old_password"></span><input id="oldPassword" type="password" maxlength="200" autocomplete="current-password" required></label>
+        <label><span data-t="new_password"></span><input id="newPassword" type="password" minlength="12" maxlength="200" autocomplete="new-password" required></label>
+        <button class="main" data-t="save"></button></details></form>
+      <div class="actions"><button type="button" id="removeMe" data-t="remove_me"></button></div>
+      <form id="confirmRemove" hidden><p id="removeText"></p>
+        <label><span data-t="password"></span><input id="removePassword" type="password" maxlength="200" autocomplete="current-password" required></label>
+        <div class="actions"><button class="main" data-t="remove_for_good"></button><button type="button" id="cancelRemove" data-t="back"></button></div></form>
+      <p class="error" id="myError" role="alert"></p>
+    </section>
