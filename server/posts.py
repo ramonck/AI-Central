@@ -46,8 +46,8 @@ def working(channel_id):
 
 def stop(channel_id, problem):
     """Drop the post in progress, unless it is already going out."""
-    e = one("SELECT * FROM episodes WHERE channel=? AND (stage IN ('plan','write','make') OR stage='publish' AND links='{}')", channel_id)
-    if e:
+    e = working(channel_id)
+    if e and e["links"] == "{}":
         sql("UPDATE episodes SET stage='failed', problem=?, finished=? WHERE id=?", problem, time.time(), e["id"])
         if e["task"]:
             cancel_task(e["task"])

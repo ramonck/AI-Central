@@ -17,13 +17,15 @@ from http.server import ThreadingHTTPServer
 
 import posts
 from api import work_api
-from core import VALID_NAME, digest, hash_password, open_db, setting, sql
+from core import VALID_NAME, decrypted_copy, digest, hash_password, open_db, setting, sql
 from media import MediaHandler
 from orchestrator import reassess
 from providers import PRESETS, chat_url, preset_url
 from routes import ConnectorHandler, WebHandler
 from schedules import run_schedules
+from spec import advance, request
 from tasks import housekeeping
+from vault import VaultError
 
 CONNECTOR_PORT = int(os.environ.get("SKYNET_CONNECTOR_PORT", 8787))
 WEB_PORT = int(os.environ.get("SKYNET_WEB_PORT", 8788))
@@ -34,7 +36,8 @@ def engine():
     while True:
         try:
             housekeeping()
-            run_schedules()
+            run_schedules(request)
+            advance()
             reassess()
             if work_api():
                 continue
@@ -43,7 +46,7 @@ def engine():
         time.sleep(3)
 
 
-USAGE = "Usage: skynet password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS"
+USAGE = "Usage: skynet password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS | decrypt NEW_FILE"
 
 
 def ask_secret(question):
@@ -52,7 +55,10 @@ def ask_secret(question):
 
 def main():
     cmd = sys.argv[1:]
-    open_db()
+    try:
+        open_db(unlock=not cmd or cmd[0] == "decrypt")
+    except VaultError as e:
+        sys.exit(str(e))
     if not cmd:
         if not setting("password"):
             sys.exit("Set the web password first: central.py password")
@@ -84,6 +90,12 @@ def main():
         token = secrets.token_urlsafe(32)
         sql("INSERT OR REPLACE INTO tokens VALUES(?,?,?)", cmd[2], cmd[1], digest(token))
         print(f"Token for {cmd[2]} (shown once; any earlier token with this name stopped working):\n{token}")
+    elif len(cmd) == 2 and cmd[0] == "decrypt":
+        try:
+            decrypted_copy(cmd[1])
+        except OSError as e:
+            sys.exit(f"Could not create the file: {e.strerror}. Choose a new name.")
+        print("Saved. Anyone who opens that file can read everything: delete it when you are done.")
     elif len(cmd) == 2 and cmd[0] == "revoke":
         sql("DELETE FROM tokens WHERE name=?", cmd[1])
         sql("DELETE FROM computers WHERE name=?", cmd[1])

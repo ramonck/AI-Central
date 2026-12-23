@@ -319,6 +319,8 @@ class Channels(common.Base):
         core.sql("INSERT INTO settings VALUES('media_url','https://files.example')")
         networks.connect_instagram("t" * 40)
         self.assertEqual([a["network"] for a in networks.list_accounts()], ["instagram", "tiktok", "youtube"])
+        stored = [r[0] for r in core.db.execute("SELECT CAST(keys AS BLOB) FROM accounts")]
+        self.assertFalse(any(b"secret-123" in x or b"tttt" in x for x in stored))  # encrypted in the database
         self.assertNotRegex(json.dumps(channels.state()), r"secret-123|g-key|tttt|next\"")
 
     def test_public_port_gives_only_what_is_being_posted(self):

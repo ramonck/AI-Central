@@ -2,9 +2,12 @@
 from common import Base
 import api
 import core
+import history
 import mcp
 import orchestrator
+import projects
 import quality
+import spec
 import team
 import workers
 from tasks import create_task
@@ -142,7 +145,7 @@ class Quality(Base):
         self.next()
         old, _ = create_task("currency invoices", project="shared", level="simple")
         self.step(old, "reais")
-        self.assertEqual(quality.recall("site", "currency invoices"), "")
+        self.assertEqual(history.recall("site", "currency invoices"), "")
 
     def test_criteria(self):
         self.next()
@@ -174,3 +177,34 @@ class Quality(Base):
         self.assertEqual(workers.locate("other", b, "a.py: f"), "")
         team.remove_ai("Mini")
         self.assertIsNone(orchestrator.locator(dict(self.task(b), ai="Solo")) if not core.sql("SELECT 1 FROM computers WHERE vias LIKE '%claude%'") else None)
+
+    def test_spec_drafts_and_the_spec_as_a_rule(self):
+        self.next()
+        _, a, _ = spec.request("Add a cart", project="site", edit=True)
+        self.step(a, "# Goal\nCart in reais")
+        t = self.step(a, "OK")
+        self.assertIn("Do not do the request itself", t["prompt"])  # a draft is judged as a draft
+        spec.advance()
+        self.assertEqual(projects.find("site")["spec"], "# Goal\nCart in reais")
+        b = core.one("SELECT id FROM tasks WHERE purpose='build'")["id"]
+        self.step(b, "built", diff="d")
+        self.assertIn("Cart in reais", self.next()["prompt"])
+        workers.report("pc", b, "done", "OK")
+        self.assertEqual(self.outcome(b), ("done", "ok", "built"))
+
+    def test_a_draft_that_asks_is_not_checked(self):
+        self.next()
+        for name, answer in (("site", "NEED_CONTEXT: Which currency?"), ("shared", "NEED_ANSWER: Which currency?")):
+            _, a, _ = spec.request("Add a cart", project=name, edit=True)
+            self.step(a, answer)
+            self.assertEqual(self.outcome(a), ("done", None, "NEED_CONTEXT: Which currency?"))
+            spec.advance()
+            self.assertEqual(spec.pending(projects.find(name)["id"])["text"], "Which currency?")
+
+    def test_notes_are_encrypted(self):
+        self.next()
+        a, _ = create_task("x", criteria="private rule")
+        self.step(a, "one")
+        self.step(a, "FIX: private problem")
+        row = core.db.execute("SELECT notes, criteria FROM tasks WHERE id=?", (a,)).fetchone()
+        self.assertEqual((type(row["notes"]), type(row["criteria"])), (bytes, bytes))

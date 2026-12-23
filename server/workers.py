@@ -46,7 +46,7 @@ def next_task(pc, projects, vias):
             if finder and finder["via"] == "claude":
                 finder = {"via": "claude", "model": model_for(finder["name"], "simple")} if "claude" in vias else None
             return {"id": t["id"], "via": ai["via"], "locator": finder and {"via": finder["via"], "model": finder["model"]}, "gather": gather,
-                    "project": project, "prompt": full_prompt(t), "edit": bool(t["edit"]) and not reviewing,
+                    "project": project, "prompt": full_prompt(t), "words": t["prompt"], "edit": bool(t["edit"]) and not reviewing,
                     "level": level, "model": model_for(name, level), "web": not project and not reviewing and t["kind"] == "research"}
     return None
 

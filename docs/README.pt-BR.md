@@ -26,6 +26,15 @@ A página mostra, ao vivo, o que cada IA diz para a outra, em que etapa está ca
 
 Quando um provedor não informa o custo, preencha os preços ao adicionar a IA e a página mostra uma estimativa, marcada com ≈, que também conta para o teto. Sem os preços, aparece "custo não informado".
 
+## Projetos
+
+Cada projeto é uma pasta na página, com repositório, contexto, especificação e histórico próprios.
+
+- **Repositório:** uma pasta conectada do seu computador, ou só um endereço. Só com o endereço, as IAs não abrem os arquivos.
+- **Especificação primeiro:** antes da primeira mudança nos arquivos, uma IA escreve a especificação do projeto, registra o que supôs e segue sozinha. Ela só pergunta quando o contexto e o histórico não bastam. Você pode ler e mudar a especificação quando quiser.
+- **Histórico:** pedidos, respostas, perguntas e cada versão da especificação ficam guardados até você apagar o projeto. Cada pedido novo leva só as partes que importam, escolhidas sem gastar tokens.
+- **Chat sem histórico:** para coisas rápidas fora de um projeto. "Novo chat" apaga tudo, e 24 horas também. Para algo simples, a sua IA de sempre é mais rápida.
+
 ## Como a IA é escolhida
 
 Quem decide são regras fixas, então escolher não gasta tokens.
@@ -137,13 +146,35 @@ No `config.json`, para cada projeto:
 
 O servidor não consegue mudar essas permissões.
 
+## Canais que publicam sozinhos
+
+Conte a ideia uma vez: uma história inicial com personagens, um assunto ou um desenho por dia. Todo dia o Skynet escreve o roteiro, confere, faz as imagens, a voz e as legendas, confere o resultado e publica, sem perguntar nada. Os personagens mantêm a mesma aparência, e a história pode continuar de uma publicação para a outra. Se uma publicação não passar na conferência, nada sai naquele dia e a página diz o motivo. Comece com **Testar sem publicar**.
+
+![Um canal na página, com dados inventados](channels.png)
+
+O que você precisa:
+
+- **Imagens e voz:** uma chave do Gemini com cobrança ativa, ou outro serviço no formato da OpenAI. Com os modelos sugeridos, um vídeo de 6 cenas custa cerca de US$ 0,22, mais o texto se essa IA for paga por uso. Um por dia dá cerca de US$ 7 por mês, acima do limite padrão de US$ 5: `sudo skynet cap 10`.
+- **Uma IA que enxerga imagens** (opcional, recomendado): confere as imagens antes de publicar. Sem ela, as imagens saem sem conferência e a página avisa.
+- **ffmpeg** no servidor. O `install.sh` instala.
+
+| Rede | Publica sozinho | O que ela exige |
+|---|---|---|
+| YouTube | sim, em público | um app gratuito do Google no modo Pessoal |
+| Instagram | sim, em público | conta profissional, um app da Meta para a sua própria conta e um endereço público para os arquivos |
+| TikTok | não: o vídeo chega no seu aplicativo do TikTok e você toca para publicar | um app com a Content Posting API |
+
+O TikTok deixa privadas as publicações de apps não auditados, e as regras dele recusam ferramentas particulares feitas para as próprias contas. O Instagram baixa o arquivo do seu servidor: `sudo tailscale funnel --bg --https=10000 http://127.0.0.1:8789` publica só a porta 8789, que entrega apenas os arquivos em publicação, com nomes secretos.
+
+Toda publicação leva o aviso de conteúdo feito com IA, nas redes cuja API tem esse aviso. O YouTube aceita vídeos feitos com IA, mas não paga canais que parecem produzidos em massa ou repetitivos, então uma ideia original faz diferença.
+
 ## Gastar menos tokens
 
 - O Claude recebe um prompt curto, só as ferramentas necessárias e um mapa pequeno do projeto. Em um teste, o contexto inicial caiu de 97 mil para cerca de 12 mil caracteres.
 - Em projetos com mais de 100 KB, uma IA mais barata, quando há uma, lê só o mapa do projeto e indica os arquivos. A IA principal começa por eles.
 - O raciocínio é limitado pelo nível: esforço baixo, médio ou alto.
 - Dependências, builds, logs, arquivos de lock e arquivos minificados nunca são lidos.
-- Ao continuar uma conversa, vão só o último pedido e a resposta encurtada.
+- Cada pedido leva no máximo 3.000 caracteres do histórico do projeto. Ao continuar uma conversa, vão o último pedido e a resposta encurtada.
 - Tenha um `AGENTS.md` curto em cada projeto.
 - Desligue o uso extra pago nas contas do Claude e do ChatGPT. Com ele ligado, elas podem cobrar em vez de avisar que o limite acabou.
 
@@ -154,7 +185,10 @@ O servidor não consegue mudar essas permissões.
 - Segredos em formatos comuns são removidos dos resultados e trechos. O filtro não pega tudo, então não guarde segredos nos projetos.
 - Quem controlar o servidor pode ler as tarefas e criar outras, dentro dos limites de cada `config.json`.
 - Perdeu um token? Crie de novo com o mesmo nome ou rode `sudo skynet revoke NOME`.
-- As tarefas são apagadas depois de 30 dias.
+- **Criptografia:** pedidos, respostas, especificações, contexto e histórico ficam criptografados no banco de dados (AES-256-GCM). A chave fica em `/etc/skynet/history.key`, fora da pasta de dados. **Guarde uma cópia dela em um gerenciador de senhas: sem ela, ninguém recupera o histórico.**
+- **O que a criptografia protege:** quem conseguir só o banco de dados, ou um backup dele, não lê os textos. Ela não protege contra quem controla o servidor ligado ou sabe a senha da página, e as IAs que você usa recebem o texto em que trabalham. Nomes de projetos, datas, custos e chaves de API não são criptografados.
+- **Atualizar de uma versão antiga:** os textos existentes são criptografados na primeira vez que o Skynet inicia. Backups feitos antes continuam legíveis, então apague-os. Para voltar atrás, `sudo skynet decrypt ARQUIVO` salva uma cópia legível do banco de dados.
+- As tarefas saem da lista depois de 30 dias. O histórico de um projeto fica até você apagar o projeto.
 
 ## Situação atual
 

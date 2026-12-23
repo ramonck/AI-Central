@@ -3,7 +3,6 @@ Object.assign(TEXT, {
 channels:'Channels that post by themselves|Canais que publicam sozinhos|Canales que publican solos',
 no_channels:'Create a channel and Skynet writes, produces, checks and posts every day.|Crie um canal e o Skynet escreve, produz, confere e publica todo dia.|Crea un canal y Skynet escribe, produce, revisa y publica cada día.',
 new_channel:'Create channel|Criar canal|Crear canal',
-save:'Save|Salvar|Guardar',
 ch_idea:'What is the channel about? Tell the starting story, the characters and the tone.|Sobre o que é o canal? Conte a história inicial, os personagens e o tom.|¿De qué trata el canal? Cuenta la historia inicial, los personajes y el tono.',
 ch_format:'Post|Publicação|Publicación',
 video:'Vertical video with narration|Vídeo vertical com narração|Vídeo vertical con narración',

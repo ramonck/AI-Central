@@ -21,9 +21,18 @@ install -d -m 755 /opt/skynet/web
 install -m 644 ./*.py /opt/skynet/
 install -m 644 web/* /opt/skynet/web/
 install -d -m 700 -o skynet -g skynet /var/lib/skynet
+# The key that encrypts the history stays outside the data folder, so a copy of the data alone cannot be read
+install -d -m 700 /etc/skynet
+NEW_KEY=
+if [ ! -f /etc/skynet/history.key ]; then
+  (umask 077; python3 -c 'import secrets; print(secrets.token_hex(32))' > /etc/skynet/history.key)
+  NEW_KEY=1
+fi
 cat > /usr/local/bin/skynet <<'S'
 #!/bin/sh
-[ $# -gt 0 ] || { echo "Usage: skynet password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS"; exit 1; }
+[ $# -gt 0 ] || { echo "Usage: skynet password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS | decrypt NEW_FILE"; exit 1; }
+# only this command needs the key, so only it runs as root
+[ "$1" != decrypt ] || exec env SKYNET_DB=/var/lib/skynet/central.db SKYNET_KEY=/etc/skynet/history.key python3 /opt/skynet/central.py "$@"
 exec runuser -u skynet -- env SKYNET_DB=/var/lib/skynet/central.db python3 /opt/skynet/central.py "$@"
 S
 chmod 755 /usr/local/bin/skynet
@@ -35,6 +44,7 @@ After=network.target
 User=skynet
 Environment=SKYNET_DB=/var/lib/skynet/central.db
 Environment=SKYNET_TZ=$ZONE
+LoadCredential=history.key:/etc/skynet/history.key
 ExecStart=/usr/bin/python3 /opt/skynet/central.py
 Restart=on-failure
 MemoryMax=800M
@@ -56,3 +66,4 @@ systemctl daemon-reload
 systemctl enable skynet
 systemctl restart skynet
 echo "Done. Time zone: $ZONE. Follow the README to set up Tailscale and the tokens."
+[ -z "$NEW_KEY" ] || echo "Keep a copy of /etc/skynet/history.key in a safe place, such as a password manager. Without it, nobody can recover the project history."
