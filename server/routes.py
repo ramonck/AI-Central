@@ -10,6 +10,7 @@ import created
 import creation
 import channels
 import github
+import film
 import history
 import media
 import networks
@@ -130,7 +131,10 @@ class WebHandler(Uploads, Computers, SignIn, Handler):
 
     def read(self):
         if self.path.startswith("/made/"):  # by an AI: the sandbox gives it another origin and no network, so it cannot reach this page or the session
-            made = created.page_at(self.path)
+            m = re.fullmatch(r"/made/(\d{1,12})/video", self.path)
+            made = film.file_of(int(m[1])) if m else created.page_at(self.path)
+            if m and made:
+                return media.send_file(self, made, "video/mp4")
             return self.send(200, made.encode(), "text/html", [("Content-Security-Policy", SANDBOX)]) if made else self.fail(404, "not_found", "not found")
         if self.path == "/api/state":
             housekeeping()

@@ -223,7 +223,7 @@ class Apart(People):
         n = {"talk": "task", "task": "task", "project": "project", "post": "episode", "creation": "creation", "file": "file"}
         ids = lambda kind: {a[n[kind]]} if kind in n else set(range(1, 40))
         return ["/api/state", "/api/providers", "/api/hello", "/api/github"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post", "creation", "file") for i in ids(k) | set(range(1, 9))] + \
-            [f"/made/{i}/{x}" for i in {a["creation"]} | set(range(1, 9)) for x in ("page", "prototype", "run")]
+            [f"/made/{i}/{x}" for i in {a["creation"]} | set(range(1, 9)) for x in ("page", "prototype", "run", "video")]
 
     def attack(self, cookie, a, mark):
         before, account = self.everything(a["who"]), tuple(people.find(a["who"]))

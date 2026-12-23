@@ -1,8 +1,9 @@
 """Task lifecycle: check, create, cancel, prompt, finish, housekeeping."""
+import shutil
 import time
 
 import attachments
-from core import LEVELS, OFFLINE_AFTER, Refused, insert, lock, one, sql
+from core import LEVELS, OFFLINE_AFTER, Refused, home, insert, lock, one, sql
 from orchestrator import ASK, check_level, computers, model_for, plan, reassess
 from quality import NEED_CONTEXT, after_work, check_prompt, fix_prompt, judge, question, release_stuck
 from projects import by_id, context_for, ensure, folder
@@ -178,7 +179,9 @@ def erase(ids):
 
 def delete_project(project_id):
     """Erases the project, its history and its schedules for good. The repository is not touched."""
-    row = by_id(project_id)
+    row, made = by_id(project_id), [c["id"] for c in sql("SELECT id FROM creations WHERE project_id=?", project_id)]
+    for i in made:
+        shutil.rmtree(home() / "creations" / str(i), ignore_errors=True)
     with lock:
         erase([t["id"] for t in sql("SELECT id FROM tasks WHERE project_id=?", project_id)])
         sql("DELETE FROM tasks WHERE project_id=?", project_id)  # a computer still working on one is told to stop

@@ -13,6 +13,7 @@ One request, no questions, a finished and tested result. Code: `server/creation.
 | tests | Pages only. Written before the page exists | Every `[test]` eval has a test; one without becomes `[review]` |
 | build | Creates it. The evals are the criteria of the quality check | The quality check ends |
 | check | The page opens in a browser and the tests run | All pass. If not: correct the page, then check the tests against the spec, then correct the page again |
+| film | Videos only, when a service of pictures and voice was chosen: makes pictures, voice and subtitles from the script, and an AI that sees pictures looks at them | The MP4 passes the technical check |
 
 ## Rules
 - `done` means every eval passed. Anything failed or not checked ends as `doubt`, showing which.
@@ -23,4 +24,4 @@ One request, no questions, a finished and tested result. Code: `server/creation.
 - A page made by an AI never touches Skynet: sandboxed, separate origin, no network.
 
 ## Types
-`document` (Markdown), `app`, `animation`, `drawing`, `video` (animated page for now) and `folder` (edits in the connected folder).
+`document` (Markdown), `app`, `animation`, `drawing`, `video` (a real MP4, called `film` in the code; without a service of pictures and voice, an animated page) and `folder` (edits in the connected folder).

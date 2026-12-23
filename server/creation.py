@@ -4,6 +4,7 @@ import re
 import time
 
 import attachments
+import film
 import history
 import projects
 import spec
@@ -11,6 +12,7 @@ from core import Refused, insert, lock, one, sql
 from created import IN_BROWSER, find, scorecard, to_run
 from orchestrator import choose
 from pages import clean_report, page_in, tests_in
+from script import Bad
 from stages import ALONE, PAGES, material, may_edit
 from tasks import MAX_PROMPT, cancel_task, create_task
 
@@ -116,6 +118,7 @@ def after_analysis(c, t):
     if c["own"] and title and title.isprintable() and not projects.find(title):  # a project made for this creation gets a real name
         sql("UPDATE projects SET name=? WHERE id=?", title, project["id"])
     kind = "app" if kind[0] == "folder" and not may_edit(project) else kind[0]
+    kind = "film" if kind == "video" and film.ready() else kind  # without pictures and voice, a video is an animated page
     body = re.split(r"^[\W_]*ANALYSIS[\W_]*:?[ \t*_]*$", text, maxsplit=1, flags=re.M | re.I)
     prototype = re.search(r"sketch|twin", field(text, "PROTOTYPE").lower())
     history.remember(c["project_id"], "decision", t["ai"], body[-1].strip()[:6000])
@@ -174,9 +177,17 @@ def after_build(c, t):
             return again(c, "The answer was not a complete HTML page, or was cut. Write less code for the same result.")
     elif t["cut"]:
         return again(c, "The answer was cut before the end. Be more concise.")
+    if c["type"] == "film":
+        try:
+            result = json.dumps(film.read(result))
+        except Bad as e:
+            return again(c, str(e))
     values = dict(result=result, verify=t["verify"], check_notes=t["notes"], author=t["ai"])
     if c["type"] in PAGES:  # even without tests, the page must open without errors
         return go(c, "check", **values)
+    if c["type"] == "film":
+        film.forget(c["id"])  # the video of an earlier version
+        return go(c, "film", report=None, **values)
     put(c, **values)
     finish(find(c["id"]))
 
@@ -185,7 +196,7 @@ def finish(c):
     card = scorecard(c)
     good = bool(card) and all(e["ok"] for e in card)
     put(c, status="done" if good else "doubt", stage="end", finished=time.time(), notes=None if c["verify"] in ("ok", "fixed") else c["check_notes"], wait=None)
-    result = c["result"] if c["type"] not in PAGES else f"{c['title']}: {c['type']} ready."
+    result = c["result"] if c["type"] not in (*PAGES, "film") else f"{c['title']}: {c['type']} ready."
     history.remember(c["project_id"], "answer", c["author"] or "", f"{result}\n\nEvals: " + ", ".join(
         f"{e['id']} {'ok' if e['ok'] else 'FAILED' if e['ok'] is False else 'not checked'}" for e in card))
 
@@ -215,14 +226,19 @@ def step(c):
     if c["stage"] == "trial" and time.time() - c["updated"] > TRIAL_SECONDS:  # no browser came
         go(c, "spec")
         c = find(c["id"])
-    if c["stage"] not in IN_BROWSER:
+    if c["stage"] not in (*IN_BROWSER, "film"):
         ask(c)
+
+
+def make_films():
+    """In its own loop, because a video takes minutes."""
+    film.work(put, again, finish, find)
 
 
 def advance():
     """Called by the engine: move each creation one step when its task ended."""
     for row in sql("SELECT c.id, c.wait FROM creations c LEFT JOIN tasks t ON t.id=c.task WHERE c.status='running' "
-                   "AND (c.task IS NULL OR t.id IS NULL OR t.finished IS NOT NULL) AND c.stage!='check' AND (c.stage!='trial' OR c.updated<?) ORDER BY c.id",
+                   "AND (c.task IS NULL OR t.id IS NULL OR t.finished IS NOT NULL) AND c.stage NOT IN ('check','film') AND (c.stage!='trial' OR c.updated<?) ORDER BY c.id",
                    time.time() - TRIAL_SECONDS):
         with lock:
             try:
