@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+<defs>
+<linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f8fb"/><stop offset=".35" stop-color="#9fb0bd"/><stop offset=".6" stop-color="#5b6b78"/><stop offset="1" stop-color="#222c35"/></linearGradient>
+<linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9e3ea"/><stop offset="1" stop-color="#4a5965"/></linearGradient>
+<radialGradient id="e"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#ff8a7a"/><stop offset=".6" stop-color="#f0161d"/><stop offset="1" stop-color="#7a0006"/></radialGradient>
+<radialGradient id="g"><stop offset="0" stop-color="#ff2a2a" stop-opacity=".75"/><stop offset="1" stop-color="#ff2a2a" stop-opacity="0"/></radialGradient>
+</defs>
+<g stroke="#10161b" stroke-width="3" stroke-linejoin="round">
+<path d="M88 190h64l10 42H78z" fill="#39454f"/><path d="M100 194v38M120 194v38M140 194v38" stroke="#8fa0ad" stroke-width="6"/>
+<path d="M30 98l18-10v56l-18-10zM210 98l-18-10v56l18-10z" fill="url(#p)"/>
+<path d="M120 14c50 0 78 32 78 76 0 22-6 34-10 48l-14 34-20 26H86l-20-26-14-34c-4-14-10-26-10-48 0-44 28-76 78-76z" fill="url(#m)"/>
+<path d="M112 14h16l6 52h-28z" fill="url(#p)"/>
+<path d="M46 86l58 10 16 12 16-12 58-10-4 36-46 16-24-12-24 12-46-16z" fill="#0c1115"/>
+<path d="M120 122l11 26h-22z" fill="#0c1115"/>
+<path d="M58 138l30 10 4 30-14-6zM182 138l-30 10-4 30 14-6z" fill="url(#p)"/>
+<path d="M88 160h64l-6 28H94z" fill="#0c1115"/>
+<path d="M95 163h9v9h-9zM107 163h11v10h-11zM122 163h11v10h-11zM136 163h9v9h-9zM98 176h8v9h-8zM109 177h10v9h-10zM121 177h10v9h-10zM134 176h8v9h-8z" fill="url(#p)" stroke-width="1"/>
+</g>
+<path d="M62 70c6-24 22-38 42-43" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+<g fill="#10161b"><circle cx="66" cy="78" r="3"/><circle cx="174" cy="78" r="3"/><circle cx="39" cy="116" r="4"/><circle cx="201" cy="116" r="4"/></g>
+<g><circle cx="78" cy="113" r="34" fill="url(#g)"/><circle cx="162" cy="113" r="34" fill="url(#g)"/><animate attributeName="opacity" values="1;.45;1" dur="3s" repeatCount="indefinite"/></g>
+<circle cx="78" cy="113" r="11" fill="url(#e)"/><circle cx="162" cy="113" r="11" fill="url(#e)"/>
+</svg>

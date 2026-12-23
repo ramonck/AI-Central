@@ -4,6 +4,8 @@
 
 ![Skynet](banner.png)
 
+**[Veja a página de apresentação da Skynet](https://ramonck.github.io/Skynet/?lang=pt)**
+
 Uma página web privada para todas as suas IAs. Você descreve a tarefa, e o orquestrador manda para a IA mais econômica que dá conta dela.
 
 Funciona com uma IA só ou com várias. Nenhuma é obrigatória.

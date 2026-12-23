@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skynet: all your AIs, one page</title>
+<meta name="description" content="One private page for all your AIs. Say what you want: Skynet plans it, builds it, tests it and proves it.">
+<meta name="theme-color" content="#0b0e11">
+<meta property="og:title" content="Skynet: all your AIs, one page">
+<meta property="og:description" content="Say what you want. Skynet plans it, builds it, tests it and proves it.">
+<meta property="og:image" content="https://ramonck.github.io/Skynet/banner.png">
+<meta property="og:url" content="https://ramonck.github.io/Skynet/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="site/icon.png">
+<link rel="preload" href="site/saira.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="bar">
+  <a class="mark" href="#top"><img src="site/robot.svg" alt="" width="34" height="34">Skynet</a>
+  <nav>
+    <a href="#mission" data-t="n1">How it works</a>
+    <a href="#screen" data-t="n2">The screen</a>
+    <a href="#channels" data-t="n3">Channels</a>
+    <a href="#install" data-t="n4">Install</a>
+  </nav>
+  <label class="lang"><span class="hide" data-t="lang">Language</span>
+    <select id="lang"><option value="en">English</option><option value="pt">Português</option><option value="es">Español</option></select></label>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div id="robot"><img src="site/robot.svg" alt=""></div>
+  <div class="say">
+    <h1 data-t="h1">All your AIs, one page. This time, they work for you.</h1>
+    <p data-t="lead">Say what you want. Skynet picks the right AI for each step, plans, builds, tests and only then calls it ready.</p>
+    <p class="go"><a class="btn" href="#install" data-t="go1">Install on your server</a>
+      <a class="btn line" href="https://github.com/ramonck/Skynet" data-t="go2">See it on GitHub</a></p>
+  </div>
+</section>
+
+<section class="band" id="mission">
+  <h2 data-t="m1">You ask once. It takes over from there.</h2>
+  <p class="intro" data-t="m2">Follow one request from a café owner. Skynet looks at the project’s history to fill in what was not said, and asks only when any guess would make the result useless.</p>
+  <blockquote id="ask" data-t="ask">I want to know how many people I need at the counter so nobody waits too long.</blockquote>
+  <div class="run">
+    <ol id="stages"></ol>
+    <div class="panel" id="panel">
+      <p class="who"><b id="who"></b> <span id="what"></span></p>
+      <div id="app" hidden>
+        <div class="dials">
+          <label><span data-t="a1">Customers per hour</span> <output id="nOut"></output><input id="n" type="range" min="10" max="120" step="5" value="75"></label>
+          <label><span data-t="a2">People at the counter</span> <output id="cOut"></output><input id="c" type="range" min="1" max="6" value="3"></label>
+        </div>
+        <svg id="shop" viewBox="0 0 560 130" aria-hidden="true"></svg>
+        <p class="verdict"><strong id="wait"></strong><span id="advice"></span></p>
+      </div>
+      <ul id="list"></ul>
+      <p id="proof" hidden><button class="btn small" id="runtests" data-t="t0">Run the tests again</button> <span id="result" role="status"></span></p>
+    </div>
+  </div>
+  <p class="note" data-t="m3">The AI answers here are an example. The small app is real, and so are its four tests: they run in your browser. It assumes random arrivals and 1.5 minutes per order.</p>
+</section>
+
+<section class="band red" id="choice">
+  <h2 data-t="c1">The cheapest AI that can do it well.</h2>
+  <p class="intro" data-t="c2">Fixed rules choose, so choosing costs nothing. Plans you already pay for and free models go first. Pay-per-use comes last, always inside your monthly cap.</p>
+  <div class="steps">
+    <div><h3 data-t="l1">Simple</h3><p>Claude Haiku</p><p data-t="l1b">ChatGPT, low effort</p><p data-t="l1c">Your API for simple tasks</p></div>
+    <div><h3 data-t="l2">Medium</h3><p>Claude Sonnet</p><p data-t="l2b">ChatGPT, medium effort</p><p data-t="l2c">Your API for medium tasks</p></div>
+    <div><h3 data-t="l3">Hard</h3><p>Claude Opus</p><p data-t="l3b">ChatGPT, high effort</p><p data-t="l3c">Your API for hard tasks</p></div>
+  </div>
+  <p class="names">Claude Code, Codex, Muse Code, DeepSeek, Qwen, Kimi, GLM, MiniMax, Gemini, Grok, OpenAI, OpenRouter, Ollama</p>
+  <p class="intro" data-t="c3">One is enough, and none is mandatory. Any other service with an OpenAI-style address works too.</p>
+</section>
+
+<section class="band steel" id="screen">
+  <h2 data-t="s1">Watch them talk to each other.</h2>
+  <div class="three">
+    <p data-t="s2"><b>The conversation.</b> What each AI says to the others, the step each task is in, and why one is waiting.</p>
+    <p data-t="s3"><b>The money.</b> Live cost of each pay-per-use AI, and how much of each monthly plan is used.</p>
+    <p data-t="s4"><b>The projects.</b> Each with its own repository, spec and history. Come from another AI and bring your conversations.</p>
+  </div>
+  <figure><div class="shot"><img src="live.png" width="2000" height="1912" loading="lazy" data-alt="s5" alt="The Skynet page with a creation in progress, live costs and the conversation between the AIs"></div>
+  <figcaption data-t="s6">Real screen, in Portuguese, with invented data. The page also speaks English and Spanish.</figcaption></figure>
+</section>
+
+<section class="band" id="channels">
+  <div class="split">
+    <div>
+      <h2 data-t="v1">Tell the story once. A new episode every day.</h2>
+      <p class="intro" data-t="v2">Skynet writes the script, keeps the same characters, makes the pictures, voice and subtitles, checks everything and posts. If an episode fails the checks, nothing goes out that day and the page says why.</p>
+      <dl>
+        <dt>YouTube</dt><dd data-t="v3">posts by itself</dd>
+        <dt>Instagram</dt><dd data-t="v3">posts by itself</dd>
+        <dt>TikTok</dt><dd data-t="v4">arrives in your app, you tap to post</dd>
+      </dl>
+      <p class="note" data-t="v5">A video of 6 scenes costs about US$ 0.22 in pictures and voice with the suggested models. Screen with invented data.</p>
+    </div>
+    <div class="tall"><img src="channels.png" width="1078" height="1604" loading="lazy" data-alt="v6" alt="A channel about a baker cat, with an episode in production"></div>
+  </div>
+</section>
+
+<section class="band deep" id="yours">
+  <h2 data-t="y1">It runs on your server and obeys your limits.</h2>
+  <div class="facts">
+    <p><strong>34 MB</strong><span data-t="y2">of memory with one person, measured idle. A small server is enough.</span></p>
+    <p><strong>AES-256</strong><span data-t="y3">encrypts requests, answers, specs and history. The key stays on your server.</span></p>
+    <p><strong data-t="y4a">0 terminals</strong><span data-t="y4">for the AIs. They only change folders you allow, and on GitHub they send a pull request.</span></p>
+    <p><strong>US$ 5</strong><span data-t="y5">is the monthly cap for pay-per-use until you change it.</span></p>
+  </div>
+</section>
+
+<section class="band" id="install">
+  <h2 data-t="i1">Look first. Install when you like it.</h2>
+  <div class="two">
+    <div>
+      <h3 data-t="i2">See it now, with no account</h3>
+      <p data-t="i3">Opens the page with invented data on your computer. Needs only Git and Python 3.9 or newer.</p>
+      <div class="code"><pre><code>git clone https://github.com/ramonck/Skynet.git
+cd Skynet
+python3 server/demo.py</code></pre><button data-t="copy">Copy</button></div>
+      <p data-t="i4">Open <b>http://localhost:8790</b> with the name <b>Ana</b> and the password <b>demo</b>.</p>
+    </div>
+    <div>
+      <h3 data-t="i5">Install it for real</h3>
+      <p data-t="i6">On a Debian 11+ or Ubuntu 22.04+ machine that stays on, with 1 GB of memory.</p>
+      <div class="code"><pre><code>git clone https://github.com/ramonck/Skynet.git skynet
+cd skynet/server
+sudo bash install.sh</code></pre><button data-t="copy">Copy</button></div>
+      <p data-t="i7">Then open it privately with Tailscale and connect your first AI on the page.</p>
+      <p><a class="btn" id="guide" href="https://github.com/ramonck/Skynet#install" data-t="i8">Read the full guide</a></p>
+    </div>
+  </div>
+  <p class="note" data-t="i9">Early version. The tests run on Windows, Mac and Linux at every change, with simulated AIs. Use with real accounts is still being tested.</p>
+</section>
+</main>
+
+<footer class="band">
+  <p data-t="f1">Skynet is an independent project, with an original robot. It has no connection with any film or with the AI companies named here.</p>
+  <p><a href="https://github.com/ramonck/Skynet">GitHub</a></p>
+</footer>
+<script src="site/text.js"></script>
+<script src="site/robot.js"></script>
+<script src="site/page.js"></script>
+</body>
+</html>

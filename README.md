@@ -4,6 +4,8 @@ English | [Português](docs/README.pt-BR.md) | [Español](docs/README.es.md)
 
 ![Skynet](docs/banner.png)
 
+**[See the page that presents Skynet](https://ramonck.github.io/Skynet/)**
+
 One private web page for all your AIs. You describe a task, and the orchestrator sends it to the cheapest AI that can do it well.
 
 It works with a single AI or with many. None is mandatory.
