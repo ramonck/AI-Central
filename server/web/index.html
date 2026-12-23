@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="projects.css">
 <link rel="stylesheet" href="live.css">
+<link rel="stylesheet" href="channels.css">
 </head>
 <body>
 <main>
@@ -27,17 +28,24 @@
       <h2 data-t="projects"></h2>
       <div id="folders"></div>
       <form id="newProject" hidden>
+        <label><span data-t="repo"></span><input id="projectRepo" list="repos" maxlength="300" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://github.com/..." required></label>
+        <datalist id="repos"></datalist>
+        <p id="githubState" role="status"></p>
+        <div id="githubConnect">
+          <ol><li><a id="githubLink" target="_blank" rel="noopener noreferrer" data-t="github_open"></a></li><li data-t="github_pick"></li><li data-t="github_paste"></li></ol>
+          <label><span data-t="github_key"></span><input id="githubKey" type="password" maxlength="255" autocomplete="off" spellcheck="false"></label>
+          <button type="button" id="githubSave" data-t="github_connect"></button>
+        </div>
+        <button type="button" id="githubForget" data-t="github_forget" hidden></button>
         <label><span data-t="project_name"></span><input id="projectName" maxlength="60" autocomplete="off" required></label>
-        <label><span data-t="repo"></span><select id="projectRepo"></select></label>
-        <label id="repoBox" hidden><span data-t="repo_address"></span><input id="repoAddress" maxlength="300" placeholder="https://github.com/..." autocomplete="off"></label>
-        <small id="repoHelp" data-t="repo_help" hidden></small>
         <label><span data-t="context"></span><textarea id="projectContext" maxlength="4000"></textarea></label>
+        <small data-t="github_share"></small>
         <div class="actions"><button class="main" data-t="create"></button><button type="button" id="cancelProject" data-t="back"></button></div>
         <p class="error" id="projectError" role="alert"></p>
       </form>
       <div id="chatPanel" class="sheet" hidden><p data-t="chat_note"></p><button type="button" id="newChat" data-t="new_chat"></button></div>
       <div id="projectPanel" class="sheet" hidden>
-        <small id="projectInfo"></small>
+        <small id="projectInfo"></small><a id="projectPull" target="_blank" rel="noopener noreferrer" data-t="pull_open" hidden></a>
         <div id="draft" hidden>
           <h3 id="draftTitle"></h3><small id="draftFor"></small><pre id="question"></pre>
           <textarea id="draftText" maxlength="12000"></textarea>
@@ -76,6 +84,63 @@
       <button class="main" data-t="send"></button><p class="error" id="newError" role="alert"></p>
     </form>
     <p class="error" id="notice" role="status"></p>
+    <section id="channelsBox">
+      <h2 data-t="channels"></h2><div class="list" id="channels"></div>
+      <div class="actions"><button type="button" id="newChannel" data-t="new_channel"></button></div>
+      <form id="channel" hidden>
+        <div class="actions" id="examples"></div>
+        <label><span data-t="name"></span><input id="cName" maxlength="60" autocomplete="off" required></label>
+        <label><span data-t="ch_idea"></span><textarea id="cIdea" maxlength="3000" required></textarea></label>
+        <div class="grid">
+          <label><span data-t="ch_format"></span><select id="cFormat" data-o="video drawing"></select></label>
+          <label id="cScenesBox"><span data-t="ch_scenes"></span><input id="cScenes" type="number" min="3" max="12" value="6" required></label>
+          <label><span data-t="ch_language"></span><select id="cLanguage"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select></label>
+          <label><span data-t="when"></span><select id="cFrequency" data-o="daily weekly"></select></label>
+          <label id="cDayBox" hidden><span data-t="day"></span><select id="cDay" data-o="monday tuesday wednesday thursday friday saturday sunday"></select></label>
+          <label><span data-t="hour"></span><input id="cHour" type="time" value="18:00" required></label>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="cSerial" checked><span data-t="ch_serial"></span></label>
+          <label class="check"><input type="checkbox" id="cKids"><span data-t="ch_kids"></span></label>
+        </div>
+        <p data-t="ch_where"></p><div class="checks" id="cAccounts"></div>
+        <p class="plan" id="cCost" role="status"></p>
+        <div class="actions"><button class="main" data-t="save"></button><button type="button" id="cClose" data-t="back"></button></div>
+        <p class="error" id="channelError" role="alert"></p>
+      </form>
+      <details id="setup"><summary data-t="ch_setup"></summary>
+        <h3 data-t="s_title"></h3>
+        <form id="studio">
+          <p id="studioHelp" data-t="s_help"></p>
+          <div class="grid">
+            <label><span data-t="s_image"></span><select id="sImageProvider"></select></label>
+            <label><span data-t="model"></span><input id="sImageModel" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false" required></label>
+            <label><span data-t="s_image_price"></span><input id="sImagePrice" type="number" min="0" max="100" step="any" required></label>
+            <label><span data-t="s_eye"></span><select id="sEye"></select></label>
+            <label><span data-t="s_voice"></span><select id="sVoiceProvider"></select></label>
+            <label><span data-t="model"></span><input id="sVoiceModel" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+            <label><span data-t="s_voice_price"></span><input id="sVoicePrice" type="number" min="0" max="100" step="any"></label>
+            <label><span data-t="s_voice_name"></span><input id="sVoice" maxlength="60" autocomplete="off"></label>
+          </div>
+          <button class="main" data-t="save"></button><p class="plan" id="studioDone" role="status"></p><p class="error" id="studioError" role="alert"></p>
+        </form>
+        <h3 data-t="a_title"></h3><div class="list" id="accounts"></div>
+        <form id="account">
+          <label><span data-t="a_network"></span><select id="aNetwork"><option value="youtube">YouTube</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option></select></label>
+          <p id="aHelp"></p><p><a id="aPage" target="_blank" rel="noopener noreferrer" data-t="a_page"></a></p>
+          <label id="aMediaBox"><span data-t="a_media"></span><input id="aMedia" type="url" placeholder="https://server.tailnet.ts.net:10000" autocomplete="off"></label>
+          <label id="aClientBox"><span data-t="a_client"></span><input id="aClient" maxlength="300" autocomplete="off" spellcheck="false"></label>
+          <label><span id="aSecretLabel"></span><input id="aSecret" type="password" maxlength="1000" autocomplete="off" spellcheck="false"></label>
+          <button class="main" id="aStart"></button>
+          <div id="aBackBox" hidden>
+            <p><a id="aAllow" target="_blank" rel="noopener noreferrer" data-t="a_allow"></a></p>
+            <label><span data-t="a_back"></span><input id="aBack" autocomplete="off" spellcheck="false" placeholder="http://localhost:8791/?state=..."></label>
+            <button type="button" class="main" id="aFinish" data-t="a_finish"></button>
+          </div>
+          <p class="error" id="accountError" role="alert"></p>
+        </form>
+      </details>
+    </section>
     <h2 data-t="tasks"></h2><div class="list" id="tasks"></div>
     <h2 data-t="schedules"></h2><div class="list" id="schedules"></div>
     <h2 data-t="team"></h2><div class="list" id="ais"></div>
@@ -120,12 +185,14 @@
   </div>
 </main>
 <script src="text.js"></script>
+<script src="text-channels.js"></script>
 <script src="text_projects.js"></script>
 <script src="ui.js"></script>
 <script src="check.js"></script>
 <script src="lists.js"></script>
 <script src="connect.js"></script>
 <script src="live.js"></script>
+<script src="channels.js"></script>
 <script src="projects.js"></script>
 <script src="app.js"></script>
 </body>

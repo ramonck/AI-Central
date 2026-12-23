@@ -35,6 +35,9 @@ SECRET = {
     "history": ("text",),
     "messages": ("text",),
     "github": ("token",),
+    "channels": ("idea", "story", "style", "characters"),
+    "episodes": ("script", "notes", "problem", "links"),
+    "accounts": ("keys",),
 }
 
 lock = threading.RLock()
@@ -88,6 +91,13 @@ def open_db(unlock=True):
         type TEXT, text TEXT, model TEXT, tokens INTEGER, cost REAL, seconds REAL);
       CREATE INDEX IF NOT EXISTS messages_task ON messages(task);
       CREATE TABLE IF NOT EXISTS usage(day TEXT, ai TEXT, calls INTEGER, tokens INTEGER, cost REAL, unpriced INTEGER, PRIMARY KEY(day, ai));
+      CREATE TABLE IF NOT EXISTS channels(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, idea TEXT, story TEXT, style TEXT, characters TEXT,
+        format TEXT, language TEXT, serial INTEGER, scenes INTEGER, kids INTEGER, frequency TEXT, day TEXT, hour TEXT, accounts TEXT,
+        enabled INTEGER, next REAL, created REAL);
+      CREATE TABLE IF NOT EXISTS episodes(id INTEGER PRIMARY KEY AUTOINCREMENT, channel INTEGER, number INTEGER, trial INTEGER, due REAL,
+        stage TEXT, task INTEGER, tries INTEGER DEFAULT 0, remakes INTEGER DEFAULT 0, retry REAL DEFAULT 0, script TEXT, notes TEXT, file TEXT,
+        links TEXT, cost REAL DEFAULT 0, unseen INTEGER DEFAULT 0, problem TEXT, created REAL, finished REAL);
+      CREATE TABLE IF NOT EXISTS accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, network TEXT, who TEXT, name TEXT, keys TEXT, problem TEXT);
     """)
     for table, column in (  # columns added after the first version
             ("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT"), ("tasks", "live INTEGER DEFAULT 0"), ("tasks", "saved INTEGER DEFAULT 0"),
