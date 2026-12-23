@@ -17,6 +17,7 @@ import attachments
 import core
 import creation
 import orchestrator
+import parallel
 import providers
 import schedules
 import spec
@@ -255,6 +256,15 @@ class Requests(Files):
         self.assertIn("dados do mes", tasks.full_prompt(self.task(c["task"])))
         schedules.change_schedule(1 if core.one("SELECT 1 FROM schedules WHERE id=1") else core.one("SELECT id FROM schedules")["id"], "delete")
         attachments.find(f)
+
+    def test_a_divided_request_hands_them_to_its_last_task(self):
+        self.connect(("claude", "pictures"))
+        f = self.add(b"dados do mes", "dados.txt")["id"]
+        parts = [{"title": n, "files": [n], "needs": []} for n in ("a.py", "b.py")]
+        last = parallel.build("Faca", "site", parts, attached=[f])
+        given = [bool(attachments.of("task", r["id"])) for r in core.sql("SELECT id FROM tasks ORDER BY id")]
+        self.assertEqual(given, [False, False, True])
+        self.assertIn("dados do mes", tasks.full_prompt(self.task(last)))
 
     def test_the_checker_reads_a_short_part(self):
         self.seeing()

@@ -17,12 +17,14 @@ from http.server import ThreadingHTTPServer
 
 import creation
 import github
+import optimize
+import parallel
 import people
 import posts
 import rates
 import sharing
 import vision
-from api import work_api
+from api import start_api
 from core import Gone, Refused, SECRET, VALID_NAME, acting, connection, is_open, lock, sql
 from media import MediaHandler
 from orchestrator import reassess
@@ -39,15 +41,17 @@ MEDIA_PORT = int(os.environ.get("SKYNET_MEDIA_PORT", 8789))
 
 
 def engine():
-    """One pass for one person. True when there may be more to do right away."""
+    """One pass for one person."""
     housekeeping()
     run_schedules(request)
     advance()
+    optimize.advance()
+    parallel.advance()
     creation.advance()
     sharing.deliver()
     reassess()
     vision.learn()
-    return work_api()
+    start_api()
 
 
 LOOPS = (engine, github.work, posts.engine)  # one pass of each, for each person, every 3 seconds

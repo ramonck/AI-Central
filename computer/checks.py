@@ -14,6 +14,7 @@ from project import hidden, redact
 WINDOWS = os.name == "nt"
 AI_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY")
 MAX_DIFF = 24_000
+RUNNING = set()  # programs to stop when the worker closes
 
 
 def kill(p):
@@ -119,6 +120,7 @@ def run_tests(folder, command, beat, minutes=5):
                                  **({} if WINDOWS else {"start_new_session": True}))
         except OSError as e:
             return None, f"The test command did not start: {e.strerror}."
+        RUNNING.add(p)
         deadline, stopped = time.time() + 60 * minutes, False
         while True:
             try:
@@ -130,6 +132,7 @@ def run_tests(folder, command, beat, minutes=5):
                     kill(p)
                     p.wait()
                     break
+        RUNNING.discard(p)
         size = out.seek(0, os.SEEK_END)
         out.seek(max(0, size - 6000))
         text = redact(out.read().decode("utf-8", "replace"))[-1500:].strip()

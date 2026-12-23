@@ -7,6 +7,7 @@ from unittest import mock
 
 import common  # noqa: F401
 import commands
+import job
 import project
 import worker
 
@@ -52,9 +53,9 @@ class Worker(unittest.TestCase):
             return "done", "ok", 1, None
         t = {"id": 1, "project": None, "edit": False, "web": False, "level": "simple", "prompt": "x", "pictures": True}
         c = {"projects": {}, "codex_off": commands.CODEX_OFF}
-        with mock.patch.object(worker, "run", run):
+        with mock.patch.object(job, "run", run):
             for via in ("claude", "codex"):
-                self.assertEqual(worker.work(Server(), c, {"claude": "claude", "codex": "codex"}, dict(t, via=via))[0], "done")
+                self.assertEqual(job.work(Server(), c, {"claude": "claude", "codex": "codex"}, dict(t, via=via), None)[0], "done")
         content = json.loads(seen[0][1])["message"]["content"]
         self.assertEqual([p["type"] for p in content], ["image", "image", "text"])
         self.assertIn("stream-json", seen[0][0][seen[0][0].index("--input-format") + 1])

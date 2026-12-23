@@ -121,6 +121,8 @@ class Quality(Base):
         api.work_api()
         self.assertEqual(self.next("none")["via"], "apply")
         workers.report("pc", a, "failed", "No file was changed: not found.", problems="not found in a.py")
+        self.assertTrue(self.next("none")["gather"])  # the file may have changed meanwhile, so it is read again
+        workers.report("pc", a, "gathered", "FILES")
         api.work_api()
         self.assertIn("not found in a.py", self.asked[1][1])
         self.assertEqual(self.next("none")["via"], "apply")

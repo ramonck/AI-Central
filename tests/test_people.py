@@ -196,6 +196,7 @@ class Apart(People):
             "/api/creation/ran": [{"id": a["creation"], "run": 1, "report": {"passed": ["E1"], "failed": [], "errors": [], "findings": []}}],
             "/api/project": [{"name": "y", "repo": "https://github.com/z/y"}],
             "/api/project/save": [{"id": p, "repo": "https://github.com/z/z", "context": "z"}],
+            "/api/project/prepare": [{"id": p, "what": w} for w in ("again", "skip", "undo")],
             "/api/project/delete": [{"id": p}],
             "/api/github": [{"token": "github_pat_" + "x" * 30}],
             "/api/github/forget": [{}],

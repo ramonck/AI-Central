@@ -18,7 +18,7 @@ if [ -d /var/lib/ai-central ] && [ ! -e /var/lib/skynet ]; then
 fi
 rm -rf /opt/skynet
 install -d -m 755 /opt/skynet/web
-install -m 644 ./*.py ../computer/checks.py ../computer/edits.py ../computer/project.py /opt/skynet/
+install -m 644 ./*.py ../computer/checks.py ../computer/edits.py ../computer/project.py ../computer/readiness.py ../computer/rules.py /opt/skynet/
 install -m 644 web/* /opt/skynet/web/
 install -d -m 700 -o skynet -g skynet /var/lib/skynet
 # The key that encrypts the history stays outside the data folder, so a copy of the data alone cannot be read

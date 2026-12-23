@@ -136,6 +136,19 @@ def project_map(folder, limit, task=""):
     return "\n".join([line for line in lines if line in chosen] + [f"({len(lines) - len(chosen)} more files; use Glob)"])
 
 
+def overview(folder, limit):
+    """What an AI needs to write the index of a project without opening it all: every file, its main names and how the project presents itself."""
+    known, parts = list_files(folder), []
+    for n in known:
+        if "/" not in n and re.fullmatch(r"(?i)readme(\.\w+)?|package\.json|pyproject\.toml|go\.mod|cargo\.toml|composer\.json|makefile|agents\.md|claude\.md|gemini\.md", n):
+            path = folder / n
+            if not path.is_symlink():
+                keep = 8000 if n.lower() in ("agents.md", "claude.md", "gemini.md") else 2500
+                parts.append(f"\n=== {n} ===\n{redact(path.read_text('utf-8', 'ignore'))[:keep]}")
+    said = "\n".join(parts)[:limit // 2]
+    return project_map(folder, limit - len(said)) + "\n" + said
+
+
 def describe(block):
     """What an AI is doing now, from the tool it called."""
     i = block.get("input") or {}
