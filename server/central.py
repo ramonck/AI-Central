@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AI Central server: web interface, task queue, schedules and the cost-aware orchestrator.
+"""Skynet server: web interface, task queue, schedules and the cost-aware orchestrator.
 
 Standard library only (Python 3.9+). Two ports, both bound to 127.0.0.1:
   8788  web interface and workers  -> publish inside your private network only
@@ -21,8 +21,8 @@ from routes import ConnectorHandler, WebHandler
 from schedules import run_schedules
 from tasks import housekeeping
 
-CONNECTOR_PORT = int(os.environ.get("CENTRAL_CONNECTOR_PORT", 8787))
-WEB_PORT = int(os.environ.get("CENTRAL_WEB_PORT", 8788))
+CONNECTOR_PORT = int(os.environ.get("SKYNET_CONNECTOR_PORT", 8787))
+WEB_PORT = int(os.environ.get("SKYNET_WEB_PORT", 8788))
 
 
 def engine():
@@ -38,7 +38,7 @@ def engine():
         time.sleep(3)
 
 
-USAGE = "Usage: ai-central password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS"
+USAGE = "Usage: skynet password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS"
 
 
 def ask_secret(question):
@@ -56,7 +56,7 @@ def main():
             server.daemon_threads = True
             threading.Thread(target=server.serve_forever).start()
         threading.Thread(target=engine, daemon=True).start()
-        print("AI Central is running.", flush=True)
+        print("Skynet is running.", flush=True)
     elif cmd == ["password"]:
         password = ask_secret("Web password (at least 12 characters): ")
         if len(password) < 12:

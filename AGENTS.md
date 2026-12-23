@@ -1,4 +1,4 @@
-# AI Central: index for any AI agent
+# Skynet: index for any AI agent
 Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here, open only that one; use `grep -n "def name"` for the rest. READMEs are for people: skip them unless you change them.
 
 server/

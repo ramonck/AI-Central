@@ -20,7 +20,7 @@ from workers import heartbeat, next_task, report
 
 SESSION_SECONDS = 7 * 86400
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ai-central"
+    server_version = "skynet"
     sys_version = ""
     protocol_version = "HTTP/1.1"
     timeout = 30

@@ -25,7 +25,7 @@ def save_ai(name, model, kinds, level="medium", priority=5, provider="openrouter
     if level not in LEVELS or type(priority) is not int or not 1 <= priority <= 99:
         raise Refused("bad_level", "Invalid level or priority.")
     if not isinstance(paid, bool) or not one("SELECT 1 FROM providers WHERE name=?", provider):
-        raise Refused("no_provider", "Set up this provider on the server first: ai-central provider NAME")
+        raise Refused("no_provider", "Set up this provider on the server first: skynet provider NAME")
     if any(p is not None and (type(p) not in (int, float) or not 0 <= p <= 10_000) for p in (price_in, price_out)) \
             or (price_in is None) != (price_out is None):
         raise Refused("bad_price", "Fill in both prices, in US$ per million tokens, or neither.")

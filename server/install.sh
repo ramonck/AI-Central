@@ -1,32 +1,39 @@
 #!/usr/bin/env bash
-# Installs AI Central on Debian or Ubuntu with systemd. Run with sudo from this folder.
+# Installs Skynet on Debian or Ubuntu with systemd. Run with sudo from this folder.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Run with sudo."; exit 1; }
 cd "$(dirname "$0")"
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' || { echo "Python 3.9 or newer is required."; exit 1; }
-ZONE="${CENTRAL_TZ:-$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)}"
+ZONE="${SKYNET_TZ:-$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)}"
 python3 -c 'import sys, zoneinfo; zoneinfo.ZoneInfo(sys.argv[1])' "$ZONE" || { echo "Unknown time zone: $ZONE"; exit 1; }
-id aicentral >/dev/null 2>&1 || useradd --system --home-dir /var/lib/ai-central --shell /usr/sbin/nologin aicentral
-rm -rf /opt/ai-central
-install -d -m 755 /opt/ai-central/web
-install -m 644 ./*.py /opt/ai-central/
-install -m 644 web/* /opt/ai-central/web/
-install -d -m 700 -o aicentral -g aicentral /var/lib/ai-central
-cat > /usr/local/bin/ai-central <<'S'
+id skynet >/dev/null 2>&1 || useradd --system --home-dir /var/lib/skynet --shell /usr/sbin/nologin skynet
+# Until version 1 this was called AI Central: keep its data
+if [ -d /var/lib/ai-central ] && [ ! -e /var/lib/skynet ]; then
+  systemctl disable --now ai-central 2>/dev/null || true
+  mv /var/lib/ai-central /var/lib/skynet
+  chown -R skynet:skynet /var/lib/skynet
+  rm -rf /opt/ai-central /usr/local/bin/ai-central /etc/systemd/system/ai-central.service
+fi
+rm -rf /opt/skynet
+install -d -m 755 /opt/skynet/web
+install -m 644 ./*.py /opt/skynet/
+install -m 644 web/* /opt/skynet/web/
+install -d -m 700 -o skynet -g skynet /var/lib/skynet
+cat > /usr/local/bin/skynet <<'S'
 #!/bin/sh
-[ $# -gt 0 ] || { echo "Usage: ai-central password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS"; exit 1; }
-exec runuser -u aicentral -- env CENTRAL_DB=/var/lib/ai-central/central.db python3 /opt/ai-central/central.py "$@"
+[ $# -gt 0 ] || { echo "Usage: skynet password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS"; exit 1; }
+exec runuser -u skynet -- env SKYNET_DB=/var/lib/skynet/central.db python3 /opt/skynet/central.py "$@"
 S
-chmod 755 /usr/local/bin/ai-central
-cat > /etc/systemd/system/ai-central.service <<S
+chmod 755 /usr/local/bin/skynet
+cat > /etc/systemd/system/skynet.service <<S
 [Unit]
-Description=AI Central
+Description=Skynet
 After=network.target
 [Service]
-User=aicentral
-Environment=CENTRAL_DB=/var/lib/ai-central/central.db
-Environment=CENTRAL_TZ=$ZONE
-ExecStart=/usr/bin/python3 /opt/ai-central/central.py
+User=skynet
+Environment=SKYNET_DB=/var/lib/skynet/central.db
+Environment=SKYNET_TZ=$ZONE
+ExecStart=/usr/bin/python3 /opt/skynet/central.py
 Restart=on-failure
 MemoryMax=200M
 TasksMax=64
@@ -37,13 +44,13 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
-ReadWritePaths=/var/lib/ai-central
+ReadWritePaths=/var/lib/skynet
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 [Install]
 WantedBy=multi-user.target
 S
-[ -f /var/lib/ai-central/central.db ] || ai-central password
+[ -f /var/lib/skynet/central.db ] || skynet password
 systemctl daemon-reload
-systemctl enable ai-central
-systemctl restart ai-central
+systemctl enable skynet
+systemctl restart skynet
 echo "Done. Time zone: $ZONE. Follow the README to set up Tailscale and the tokens."
