@@ -18,6 +18,8 @@ jobs:
       matrix:
         os: [ubuntu-22.04, windows-latest, macos-latest]
         python: ["3.9", "3.13"]
+        exclude: [{os: macos-latest, python: "3.9"}]
+        include: [{os: macos-15-intel, python: "3.9"}]  # each kind of Mac once: the one line downloads a different Python on each
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -29,7 +31,7 @@ jobs:
         run: pip install tzdata  # the server needs it there; the worker does not
       - run: python -m unittest discover tests -v
       # What a new person does, on a system without our Python: the one line, the page, the way out
-      - if: matrix.python == '3.13' && runner.os != 'Windows'
+      - if: runner.os == 'macOS' || (matrix.python == '3.13' && runner.os == 'Linux')
         run: |
           export SKYNET_SOURCE="$PWD" BROWSER=echo
           yes n | head -20 | sh docs/install.sh
@@ -52,8 +54,3 @@ jobs:
           cmd /c "echo y| $python $env:LOCALAPPDATA\Skynet\install.py uninstall"  # PowerShell's own pipe would add a mark before the y
           Start-Sleep 12
           if ((Test-Path "$env:LOCALAPPDATA\Skynet") -or (Test-Path "$env:LOCALAPPDATA\SkynetPython")) { throw 'something was left' }
-      - name: TEMPORARY official installers
-        if: always() && matrix.python == '3.13'
-        continue-on-error: true
-        working-directory: computer
-        run: python -X utf8 -c "import programs as p; r={n:(p.install(n), p.find(n) and p.ask(p.find(n),'--version')[:80], p.find(n) and p.signed_in(n,p.find(n)), n!='muse' and p.find(n) and p.signed_out(n,p.find(n))) for n in p.NAMES}; print('RESULT', r); import commands as c; print('RESULT', c.muse_ready(p.find('muse')), c.codex_features(p.find('codex')))"
