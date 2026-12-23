@@ -2,6 +2,7 @@
 import json
 import time
 
+import github
 from core import Refused, VALID_NAME, lock, one, sql
 from costs import record_usage
 from orchestrator import model_for, reassess
@@ -9,12 +10,26 @@ from talk import CENTRAL, say
 from tasks import finish, full_prompt, housekeeping
 
 def next_task(pc, projects, vias):
-    """Record that a computer is alive and hand it the next task it can do."""
+    """Record that a computer is alive and hand it the next task it can do.
+    A folder that comes from GitHub also answers for its repository, whatever the folder is called there."""
+    known, folders = [], {}
+    for p in projects[:200] if isinstance(projects, list) else []:
+        if isinstance(p, dict):
+            known.append(p)
+            repo = github.name_of(p.get("github"))
+            if repo and pc != github.HERE:
+                folders[repo.lower()] = p.get("name")
+                known.append(dict(p, name=repo.lower()))
+    t = pick_task(pc, known, vias)
+    return t and dict(t, project=folders.get(t["project"], t["project"]))
+
+
+def pick_task(pc, projects, vias):
     housekeeping()
     vias = [v for v in ("claude", "codex") if isinstance(vias, list) and v in vias]
     clean = [{"name": p["name"], "edit": p.get("edit") is True, "share": p.get("share") is True,
-              "patch": p.get("patch") is True} for p in (projects[:200] if isinstance(projects, list) else [])
-             if isinstance(p, dict) and VALID_NAME.match(str(p.get("name", "")))]
+              "patch": p.get("patch") is True} for p in projects
+             if VALID_NAME.match(str(p.get("name", ""))) or github.name_of(p.get("name"))]
     allowed, shared = {p["name"]: p["edit"] for p in clean}, {p["name"] for p in clean if p["share"]}
     patchable = {p["name"] for p in clean if p["edit"] and p["share"] and p["patch"]}  # may receive edits written by other AIs
     with lock:

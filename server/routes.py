@@ -8,6 +8,7 @@ from datetime import datetime
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 
+import github
 import history
 import projects
 import spec
@@ -127,7 +128,7 @@ class WebHandler(Handler):
             for t in tasks:
                 t["waiting"] = waiting(find_task(t["id"])) if t["status"] == "queued" else None
             return self.send(200, {
-                "now": time.time(), "computers": computers(), "ais": ais(), "schedules": schedules,
+                "now": time.time(), "computers": [c for c in computers() if c["name"] != github.HERE], "ais": ais(), "schedules": schedules,
                 "tasks": tasks, "costs": costs(), "projects": projects.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"]},
                 "demo": setting("demo") == "1", "spent": spent(), "cap": cap(),
@@ -138,6 +139,11 @@ class WebHandler(Handler):
         if self.path == "/api/providers":  # names only: a saved key never leaves the server
             return self.send(200, {"presets": [{"name": k, "label": label, "key_page": page, "model": model, "local": url.startswith("http:")}
                                                for k, (label, url, page, model) in PRESETS.items()]})
+        if self.path == "/api/github":  # the key itself never leaves the server
+            try:
+                return self.send(200, github.repositories())
+            except Refused as e:
+                return self.fail(400, e.code, str(e))
         m = re.fullmatch(r"/api/(project|history)/(\d{1,12})(?:\?before=(\d{1,12}))?", self.path)
         if m:
             try:
@@ -209,6 +215,10 @@ class WebHandler(Handler):
             spec.answer(d.get("id"), d.get("task"), d.get("text"))
         elif self.path == "/api/spec/discard":
             spec.discard(d.get("id"))
+        elif self.path == "/api/github":
+            return {"login": github.connect(d.get("token"))}
+        elif self.path == "/api/github/forget":
+            github.disconnect()
         elif self.path == "/api/chat/new":
             new_chat()
         elif self.path == "/api/schedule":

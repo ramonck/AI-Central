@@ -45,8 +45,8 @@ def replace_lines(name, lines, old, new):
     return lines[:at] + new + lines[at + len(old):]
 
 
-def apply_edits(folder, text):
-    """Apply every block or none. Returns the AI's explanation and the changed files."""
+def read_edits(folder, text):
+    """Check every block against the files. Returns the AI's explanation, {path: new content} and {path: old bytes}. Writes nothing."""
     known, files, before = set(list_files(folder)), {}, {}
     text = text.replace("\r\n", "\n")
     blocks = BLOCK.findall(text)
@@ -78,6 +78,12 @@ def apply_edits(folder, text):
         crlf = "\r\n" in files[path]
         lines = replace_lines(name, files[path].replace("\r\n", "\n").split("\n"), old.split("\n")[:-1], new.split("\n")[:-1])
         files[path] = ("\r\n" if crlf else "\n").join(lines)
+    return re.sub(r"^```\w*\n\s*```\n?", "", rest, flags=re.M).strip(), files, before
+
+
+def apply_edits(folder, text):
+    """Apply every block or none. Returns the AI's explanation and the changed files."""
+    rest, files, before = read_edits(folder, text)
     try:
         for path, content in files.items():
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -86,5 +92,4 @@ def apply_edits(folder, text):
         for path in files:  # put everything back
             path.write_bytes(before[path]) if path in before else path.unlink(missing_ok=True)
         raise Rejected("the files could not be written")
-    rest = re.sub(r"^```\w*\n\s*```\n?", "", rest, flags=re.M).strip()
     return (rest + "\n\n" if rest else "") + "Files changed: " + ", ".join(p.relative_to(folder).as_posix() for p in files)

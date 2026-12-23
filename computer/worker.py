@@ -20,7 +20,7 @@ from pathlib import Path
 
 from commands import ESCALATE, WITHOUT_PROJECT, claude_command, codex_command, codex_features
 from edits import FORMAT, Rejected, apply_edits
-from project import excerpts, project_map, redact
+from project import excerpts, github_name, project_map, redact
 
 HERE = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
@@ -232,7 +232,7 @@ def main():
     if not programs and not any(p["share"] for p in c["projects"].values()):
         sys.exit("Nothing to do here: install Claude Code or Codex and log in, or mark a project as shared for API AIs.")
     server, warned = Server(c), False
-    hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"]} for n, p in c["projects"].items()], "vias": list(programs)}
+    hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": list(programs)}
     print(f"Worker running. AIs: {', '.join(programs) or 'none (API AIs only)'}. Projects: {', '.join(c['projects']) or 'none'}. Ctrl+C to stop.", flush=True)
     while True:
         try:

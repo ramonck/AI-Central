@@ -14,6 +14,7 @@ import threading
 import time
 from http.server import ThreadingHTTPServer
 
+import github
 from api import work_api
 from core import VALID_NAME, decrypted_copy, digest, hash_password, open_db, setting, sql
 from orchestrator import reassess
@@ -62,7 +63,8 @@ def main():
             server = ThreadingHTTPServer(("127.0.0.1", port), handler)
             server.daemon_threads = True
             threading.Thread(target=server.serve_forever).start()
-        threading.Thread(target=engine, daemon=True).start()
+        for loop in (engine, github.loop):
+            threading.Thread(target=loop, daemon=True).start()
         print("Skynet is running.", flush=True)
     elif cmd == ["password"]:
         password = ask_secret("Web password (at least 12 characters): ")
