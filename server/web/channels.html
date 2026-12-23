@@ -1,0 +1,57 @@
+    <section id="channelsBox" data-in="channels">
+      <div class="list" id="channels"></div>
+      <div class="actions"><button type="button" id="newChannel" data-t="new_channel"></button></div>
+      <form id="channel" hidden>
+        <div class="actions" id="examples"></div>
+        <label><span data-t="name"></span><input id="cName" maxlength="60" autocomplete="off" required></label>
+        <label><span data-t="ch_idea"></span><textarea id="cIdea" maxlength="3000" required></textarea></label>
+        <div class="grid">
+          <label><span data-t="ch_format"></span><select id="cFormat" data-o="video drawing"></select></label>
+          <label id="cScenesBox"><span data-t="ch_scenes"></span><input id="cScenes" type="number" min="3" max="12" value="6" required></label>
+          <label><span data-t="ch_language"></span><select id="cLanguage"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select></label>
+          <label><span data-t="when"></span><select id="cFrequency" data-o="daily weekly"></select></label>
+          <label id="cDayBox" hidden><span data-t="day"></span><select id="cDay" data-o="monday tuesday wednesday thursday friday saturday sunday"></select></label>
+          <label><span data-t="hour"></span><input id="cHour" type="time" value="18:00" required></label>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="cSerial" checked><span data-t="ch_serial"></span></label>
+          <label class="check"><input type="checkbox" id="cKids"><span data-t="ch_kids"></span></label>
+        </div>
+        <p data-t="ch_where"></p><div class="checks" id="cAccounts"></div>
+        <p class="plan" id="cCost" role="status"></p>
+        <div class="actions"><button class="main" data-t="save"></button><button type="button" id="cClose" data-t="back"></button></div>
+        <p class="error" id="channelError" role="alert"></p>
+      </form>
+      <details id="setup"><summary data-t="ch_setup"></summary>
+        <h3 data-t="s_title"></h3>
+        <form id="studio">
+          <p id="studioHelp" data-t="s_help"></p>
+          <div class="grid">
+            <label><span data-t="s_image"></span><select id="sImageProvider"></select></label>
+            <label><span data-t="model"></span><input id="sImageModel" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false" required></label>
+            <label><span data-t="s_image_price"></span><input id="sImagePrice" type="number" min="0" max="100" step="any" required></label>
+            <label><span data-t="s_eye"></span><select id="sEye"></select></label>
+            <label><span data-t="s_voice"></span><select id="sVoiceProvider"></select></label>
+            <label><span data-t="model"></span><input id="sVoiceModel" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+            <label><span data-t="s_voice_price"></span><input id="sVoicePrice" type="number" min="0" max="100" step="any"></label>
+            <label><span data-t="s_voice_name"></span><input id="sVoice" maxlength="60" autocomplete="off"></label>
+          </div>
+          <button class="main" data-t="save"></button><p class="plan" id="studioDone" role="status"></p><p class="error" id="studioError" role="alert"></p>
+        </form>
+        <h3 data-t="a_title"></h3><div class="list" id="accounts"></div>
+        <form id="account">
+          <label><span data-t="a_network"></span><select id="aNetwork"><option value="youtube">YouTube</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option></select></label>
+          <p id="aHelp"></p><p><a id="aPage" target="_blank" rel="noopener noreferrer" data-t="a_page"></a></p>
+          <label id="aMediaBox"><span data-t="a_media"></span><input id="aMedia" type="url" placeholder="https://server.tailnet.ts.net:10000" autocomplete="off"></label>
+          <label id="aClientBox"><span data-t="a_client"></span><input id="aClient" maxlength="300" autocomplete="off" spellcheck="false"></label>
+          <label><span id="aSecretLabel"></span><input id="aSecret" type="password" maxlength="1000" autocomplete="off" spellcheck="false"></label>
+          <button class="main" id="aStart"></button>
+          <div id="aBackBox" hidden>
+            <p><a id="aAllow" target="_blank" rel="noopener noreferrer" data-t="a_allow"></a></p>
+            <label><span data-t="a_back"></span><input id="aBack" autocomplete="off" spellcheck="false" placeholder="http://localhost:8791/?state=..."></label>
+            <button type="button" class="main" id="aFinish" data-t="a_finish"></button>
+          </div>
+          <p class="error" id="accountError" role="alert"></p>
+        </form>
+      </details>
+    </section>

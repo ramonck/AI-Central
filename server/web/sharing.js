@@ -1,13 +1,12 @@
 // Projects shared between people: what others shared with me (place 's' + id), and who can open one of mine.
 let sharedNow = {}; // the open shared project: key (which version of the data), history
 const inShared = () => data.shared.find((s) => 's' + s.id === place);
-const sharedCards = () => data.shared.map((s) => folderCard('s' + s.id, s.name, t('shared_by', s.owner)));
+const sharedPlaces = () => data.shared.map((s) => placeButton('s' + s.id, s.name, t('shared_by', s.owner)));
 
 function drawShared() {
   const s = inShared();
   $('sharedPanel').hidden = !s;
   if (!s) return void (sharedNow = {});
-  $('sharedName').textContent = s.name;
   $('sharedHelp').textContent = t(s.role === 'ask' ? 'guest_ask' : 'guest_see', s.owner);
   const key = [s.id, s.version, s.entries, lang].join();
   if (sharedNow.key !== key) loadShared(s, key);
@@ -41,8 +40,8 @@ $('sharedOlder').onclick = async () => {
     $('sharedError').textContent = why(e);
   }
 };
-$('leave').onclick = async () => {
-  if (!confirm(t('sure_leave', inShared().name))) return;
+$('leaveProject').onclick = async () => {
+  if (!confirm(t('sure_leave_project', inShared().name))) return;
   try {
     await api('/api/shared/leave', { id: inShared().id });
     await refresh();

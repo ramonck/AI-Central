@@ -36,6 +36,8 @@ SECRET = {
     "projects": ("context", "spec"),
     "history": ("text",),
     "messages": ("text",),
+    "creations": ("title", "request", "question", "analysis", "research_ask", "research", "prototype", "findings", "spec", "evals", "tests", "result",
+                  "report", "notes", "check_notes"),
     "github": ("token",),
     "channels": ("idea", "story", "style", "characters"),
     "episodes": ("script", "notes", "problem", "links"),
@@ -138,12 +140,13 @@ def prepare(unlock):
     path.parent.mkdir(parents=True, exist_ok=True)
     if person() in _open:
         _open.pop(person()).close()
-    db = _open[person()] = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10)
+    db = _open[person()] = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10, cached_statements=16)  # small, because everyone has one open
     db.row_factory = sqlite3.Row
     db.executescript("""
       PRAGMA journal_mode=WAL;
       PRAGMA secure_delete=ON;
       PRAGMA cache_spill=OFF;
+      PRAGMA cache_size=-256;
       PRAGMA temp_store=MEMORY;
       CREATE TABLE IF NOT EXISTS tasks(
         id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, prompt TEXT, context TEXT, edit INTEGER, computer TEXT,
@@ -171,6 +174,11 @@ def prepare(unlock):
       CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, task INTEGER, at REAL, sender TEXT, receiver TEXT,
         type TEXT, text TEXT, model TEXT, tokens INTEGER, cost REAL, seconds REAL);
       CREATE INDEX IF NOT EXISTS messages_task ON messages(task);
+      CREATE TABLE IF NOT EXISTS creations(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER, own INTEGER, title TEXT, request TEXT, question TEXT, asks INTEGER DEFAULT 0, urgent INTEGER,
+        type TEXT, level TEXT, stage TEXT, status TEXT, task INTEGER, wait TEXT, tries INTEGER DEFAULT 0, rounds INTEGER DEFAULT 0, runs INTEGER DEFAULT 0,
+        analysis TEXT, research_ask TEXT, research TEXT, prototype_ask TEXT, prototype TEXT, findings TEXT, spec TEXT, evals TEXT, tests TEXT, result TEXT,
+        report TEXT, notes TEXT, verify TEXT, check_notes TEXT, author TEXT, cost REAL DEFAULT 0, tokens INTEGER DEFAULT 0, created REAL, updated REAL, finished REAL);
       CREATE TABLE IF NOT EXISTS quotas(ai TEXT, span TEXT, used REAL, resets REAL, PRIMARY KEY(ai, span));
       CREATE TABLE IF NOT EXISTS usage(day TEXT, ai TEXT, calls INTEGER, tokens INTEGER, cost REAL, unpriced INTEGER, PRIMARY KEY(day, ai));
       CREATE TABLE IF NOT EXISTS channels(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, idea TEXT, story TEXT, style TEXT, characters TEXT,
@@ -187,7 +195,8 @@ def prepare(unlock):
             ("tasks", "verify TEXT"), ("tasks", "notes TEXT"), ("tasks", "rounds INTEGER DEFAULT 0"), ("tasks", "recalled INTEGER DEFAULT 0"),
             ("tasks", "criteria TEXT"), ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0"),  # both also inside cost and tokens
             ("tasks", "project_id INTEGER"), ("tasks", "purpose TEXT"), ("tasks", "chat INTEGER DEFAULT 0"), ("tasks", "run TEXT"),
-                          ("tasks", "shared INTEGER"), ("tasks", "delivered INTEGER DEFAULT 0"),
+            ("tasks", "creation INTEGER"), ("tasks", "step TEXT"),  # a stage of a creation
+            ("tasks", "shared INTEGER"), ("tasks", "delivered INTEGER DEFAULT 0"),  # a request in a project of another person
             ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"), ("ais", "price_in REAL"), ("ais", "price_out REAL")):
         if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
             sql(f"ALTER TABLE {table} ADD COLUMN {column}")
@@ -224,11 +233,11 @@ def protect():
                 changed += db.execute(f"{sealed} WHERE {in_the_open('')}").rowcount
             # the permanent record of a project writes itself, whatever path a task takes
             for name, body in (
-                    ("history_request", """AFTER INSERT ON tasks WHEN NEW.project_id IS NOT NULL AND COALESCE(NEW.purpose,'')!='build'
+                    ("history_request", """AFTER INSERT ON tasks WHEN NEW.project_id IS NOT NULL AND COALESCE(NEW.purpose,'') NOT IN ('build','create')
                       BEGIN INSERT INTO history(project_id,task_id,kind,author,text,created)
                       VALUES(NEW.project_id,NEW.id,'request',NEW.origin,NEW.prompt,NEW.created); END"""),
                     ("history_answer", """AFTER UPDATE OF status ON tasks WHEN NEW.project_id IS NOT NULL AND NEW.finished IS NOT NULL
-                      AND OLD.finished IS NULL AND COALESCE(NEW.result,'')!=''
+                      AND OLD.finished IS NULL AND COALESCE(NEW.result,'')!='' AND COALESCE(NEW.purpose,'')!='create'
                       BEGIN INSERT INTO history(project_id,task_id,kind,author,text,created) VALUES(NEW.project_id,NEW.id,
                       CASE WHEN NEW.status='failed' THEN 'failure' WHEN NEW.status='done' AND NEW.purpose='spec' THEN 'draft'
                       WHEN NEW.status='done' THEN 'answer' ELSE NEW.status END,NEW.ai,NEW.result,NEW.finished); END""")):
@@ -241,24 +250,6 @@ def protect():
         if changed:  # rewrite the file so that no page keeps the old open text
             db.execute("VACUUM")
             db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
-
-
-def decrypted_copy(path):
-    """The way back: a copy of the database in the open, which versions without encryption can also use."""
-    os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
-    copy = sqlite3.connect(path, isolation_level=None)
-    try:
-        with lock:
-            connection().backup(copy)
-        copy.create_function("unseal", 1, lambda v: vault.unseal(v) if type(v) is bytes else v)
-        for (name,) in copy.execute("SELECT name FROM sqlite_master WHERE type='trigger'").fetchall():
-            copy.execute(f"DROP TRIGGER {name}")
-        for table, columns in SECRET.items():
-            copy.execute(f"UPDATE {table} SET " + ",".join(f"{c}=unseal({c})" for c in columns))
-        copy.execute("DELETE FROM settings WHERE key='key_check'")
-        copy.execute("VACUUM")
-    finally:
-        copy.close()
 
 
 def adopt_old_tasks():

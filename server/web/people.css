@@ -1,9 +1,8 @@
 /* Sign-in, account, people and computers. */
 #login p { color: var(--soft); text-align: center }
 #login p.error { color: var(--red) }
-#me { max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#myAccount { max-width: 760px }
 #myAccount { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 20px }
-#myAccount h2 { margin-top: 0 }
 #myAccount form { border: 0; padding: 0 }
 #myAccount .list { background: var(--bg); margin-bottom: 12px }
 #myAccount p:not(.error), #tokenBox p { color: var(--soft) }

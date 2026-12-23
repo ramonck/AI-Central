@@ -10,10 +10,25 @@ It works with a single AI or with many. None is mandatory.
 
 **Set it up:** [what the server needs](#what-the-server-needs) · [how it fits together](#how-it-fits-together) · [the steps, with links](#the-steps)
 
-- **Small server:** Python only, no dependencies. It used 30 to 46 MB of memory in tests.
+- **Small server:** Python only, no dependencies. In tests it used 33 MB of memory for one person and 61 MB with 50 accounts.
 - **Schedules:** daily or weekly tasks, showing in advance which AIs will work.
 - **Reviews:** a second AI can check the result.
 - **Languages:** English, Portuguese and Spanish.
+
+## Create from start to finish
+
+![A creation, from the analysis to the proof of each criterion, with invented answers](docs/creation.png)
+
+Say what you want: an app, an animation, a drawing, a document or a change in a project. Skynet does the rest without asking:
+
+1. **Analysis:** compares approaches, chooses one, and looks at the project's history to fill in what you did not say.
+2. **Prototype:** when it helps, a sketch or a digital twin that simulates the real situation. What it shows goes into the spec.
+3. **Spec and tests:** the full scope, and the criteria that decide if the result is right. The tests are written before the result.
+4. **Creation and proof:** pages open in an isolated browser and the tests really run. Failures go back for correction. AI checks judge what code cannot.
+
+It asks only when any guess would make the result useless. "Ready and proved" means every criterion passed; otherwise it says which did not. The spending cap and folder permissions always apply.
+
+The tests run in the browser of a connected computer (Chrome, Edge or Chromium; `"browser": false` in `config.json` turns this off). Without one, they run on Skynet's page while the creation is visible. A creation makes about 4 to 12 AI calls.
 
 ## See the AIs working
 
@@ -27,7 +42,9 @@ When a provider does not report the cost, fill in its prices when adding the AI 
 
 ## Projects
 
-Each project is a folder on the page with its own repository, context, spec and history.
+![The sidebar with the projects, in the light and dark themes, with invented data](docs/themes.png)
+
+The projects are on the left: click one to open it, or "New project" to start another. Each has its own repository, context, spec and history. The button at the foot of the sidebar switches between the light and dark themes. "Settings" is where you add, change, test and remove AIs at any time.
 
 - **Starts from GitHub:** paste the address of a private or public repository, or choose it from the list after connecting GitHub on the page. Public ones can be read without connecting.
 - **No computer needed:** AIs by API read the repository straight from GitHub. Their changes go to a separate branch and arrive as a pull request, never on the main branch. Claude Code and Codex still work on your computer: when a connected folder comes from the same repository, Skynet recognizes it, and changes are saved in that folder.
@@ -100,7 +117,7 @@ A small cloud server (VPS), a mini PC or an old computer that stays on.
 |---|---|---|
 | System | Debian 11+ or Ubuntu 22.04+, with systemd | The installer uses `apt` and systemd |
 | Processor | 1 core | 2 cores make channel videos faster. No graphics card needed |
-| Memory | 1 GB | Skynet used 30 MB idle and 46 MB with API tasks running. Making a video added up to 170 MB. The service never passes 800 MB |
+| Memory | 1 GB | Idle, Skynet used 33 MB with one person and 61 MB with 50 accounts. Large texts, files and videos are read from disk in pieces. Making a video added up to 170 MB, one at a time. The service never passes 800 MB |
 | Disk | 10 GB | Skynet itself takes under 1 MB. The rest is for the system, ffmpeg, history, videos and temporary copies of repositories (up to 400 MB each) |
 | Software | Python 3.9+ | Already in these systems. The installer adds ffmpeg, used only by channels |
 | Network | Internet access, going out | No port to open on the router or firewall: Tailscale makes the private connection |
@@ -178,23 +195,21 @@ Open the address shown by `sudo tailscale serve status`. Then turn Tailscale off
 
 **Subscriptions (Claude or ChatGPT), on your computer:**
 
-1. Install Python 3.9+ and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), or both. Log in once.
+1. Install [Python 3.9+](https://www.python.org/downloads/) (on Windows, not the Microsoft Store one) and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), or both. Log in once.
 2. On the page, under "Computers", type a name and create a token. It is shown once.
-3. Copy the `computer` folder to a place outside your projects, and copy `config.example.json` to `config.json`.
-4. Fill in the address, the token and your folders. On Windows use `C:/Projects/my-site`.
-5. Run it and keep the window open:
+3. [Download this repository](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), unzip it and open the `computer` folder.
+4. Windows: double-click `install.py`. Mac or Linux: run `python3 install.py` in that folder.
+5. Answer the questions: address, token and project folders.
 
-```
-python3 worker.py     (Mac, Linux)
-python worker.py      (Windows)
-```
+It then runs without a window and starts by itself when you log in. No administrator needed. Open `install.py` again to stop it, change settings, see the log or uninstall it. `python3 install.py stop`, `start`, `status`, `log` and `uninstall` also work.
+
+If you used `worker.py` in an open window before, close that window.
 
 **APIs, with no computer needed.** Open the web page: it asks for the service and its key, checks the key, shows the models and tests the one you choose with one tiny question.
 
 DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok and Ollama (free models on the same machine) are built in. Qwen, Kimi, GLM and MiniMax have separate options for accounts in China. Any other service with an OpenAI-style chat completions endpoint works by its `https://` address. An address inside your own network can only be added on the server: `sudo skynet provider my-ai http://127.0.0.1:1234/v1`
 
 The page never shows a saved key again. The monthly cap, `sudo skynet cap 5`, adds up the cost the provider reports. OpenRouter reports it; DeepSeek and others may not. So **always set a spending limit at the provider too**.
-
 
 ### 4. Optional: talk through an assistant
 
@@ -209,7 +224,7 @@ Give the assistant `https://YOUR-SERVER.YOUR-TAILNET.ts.net:8443/mcp` with Beare
 
 ## Project settings
 
-In `config.json`, for each project:
+The installer keeps `config.json` in `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`). After changing it, stop and start Skynet. For each project:
 
 - `edit`: AIs may change files. Only works in Git folders, so you can undo. Commit first. AIs other than Claude also need `share`.
 - `web`: Claude may search the web.
@@ -265,6 +280,6 @@ Every post carries the network's label for content made with AI where the networ
 
 ## Status
 
-Early version. It was tested on Linux with the real Claude Code and Codex programs and simulated model answers. The API providers were tested against a simulated service only. Windows, Mac, Tailscale and real accounts still need testing. Images and video are not supported yet.
+Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code and Codex programs were tested only on Linux, with simulated model answers. The API providers were tested against a simulated service only. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing. Images and video are not supported yet.
 
 Tests: `python3 -m unittest discover tests`

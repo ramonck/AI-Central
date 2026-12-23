@@ -10,10 +10,25 @@ Funciona con una sola IA o con varias. Ninguna es obligatoria.
 
 **Cómo montarlo:** [qué necesita el servidor](#qué-necesita-el-servidor) · [cómo encajan las partes](#cómo-encajan-las-partes) · [los pasos, con enlaces](#los-pasos)
 
-- **Servidor ligero:** solo Python, sin dependencias. Usó de 30 a 46 MB de memoria en las pruebas.
+- **Servidor ligero:** solo Python, sin dependencias. En las pruebas usó 33 MB de memoria con una persona y 61 MB con 50 cuentas.
 - **Agenda:** tareas diarias o semanales, mostrando antes qué IA trabajarán.
 - **Revisión:** una segunda IA puede comprobar el resultado.
 - **Idiomas:** inglés, portugués y español.
+
+## Crear de principio a fin
+
+![Una creación, del análisis a la prueba de cada criterio, con respuestas inventadas](creation.png)
+
+Di lo que quieres: una app, una animación, un dibujo, un documento o un cambio en un proyecto. Skynet hace el resto sin preguntar:
+
+1. **Análisis:** compara enfoques, elige uno y mira el historial del proyecto para completar lo que no dijiste.
+2. **Prototipo:** cuando ayuda, un boceto o un gemelo digital que simula la situación real. Lo que muestra entra en la especificación.
+3. **Especificación y pruebas:** el alcance completo y los criterios que deciden si el resultado es correcto. Las pruebas se escriben antes del resultado.
+4. **Creación y comprobación:** las páginas se abren en un navegador aislado y las pruebas se ejecutan de verdad. Los fallos vuelven para corregirse. Lo que el código no puede probar lo revisa una IA.
+
+Solo pregunta cuando cualquier suposición haría inútil el resultado. "Listo y comprobado" significa que todos los criterios pasaron; si no, dice cuáles faltan. El límite de gasto y los permisos de las carpetas siempre se respetan.
+
+Las pruebas se ejecutan en el navegador de una computadora conectada (Chrome, Edge o Chromium; `"browser": false` en `config.json` lo desactiva). Sin una, se ejecutan en la página de Skynet mientras la creación esté visible. Una creación hace unas 4 a 12 llamadas de IA.
 
 ## Mira a las IA trabajando
 
@@ -27,7 +42,9 @@ Cuando un proveedor no informa el costo, completa los precios al añadir la IA y
 
 ## Proyectos
 
-Cada proyecto es una carpeta en la página, con su repositorio, contexto, especificación e historial.
+![La barra lateral con los proyectos, en los temas claro y oscuro, con datos inventados](themes.png)
+
+Los proyectos están a la izquierda: haz clic en uno para abrirlo, o en "Nuevo proyecto" para empezar otro. Cada uno tiene su repositorio, contexto, especificación e historial. El botón al pie de la barra cambia entre el tema claro y el oscuro. En "Ajustes" agregas, cambias, pruebas y quitas IA cuando quieras.
 
 - **Empieza en GitHub:** pega la dirección de un repositorio privado o público, o elígelo de la lista después de conectar GitHub en la página. Los públicos se pueden leer sin conectar.
 - **No hace falta una computadora:** las IA por API leen el repositorio directamente de GitHub. Los cambios van a una rama separada y llegan en un pull request, nunca a la rama principal. Claude Code y Codex siguen trabajando en tu computadora: cuando una carpeta conectada viene del mismo repositorio, Skynet la reconoce, y los cambios se guardan en esa carpeta.
@@ -100,7 +117,7 @@ Un servidor pequeño en la nube (VPS), un mini PC o una computadora vieja que qu
 |---|---|---|
 | Sistema | Debian 11+ o Ubuntu 22.04+, con systemd | El instalador usa `apt` y systemd |
 | Procesador | 1 núcleo | Con 2 núcleos, los videos de los canales se hacen más rápido. No necesita tarjeta gráfica |
-| Memoria | 1 GB | Skynet usó 30 MB en reposo y 46 MB con tareas por API en curso. Hacer un video sumó hasta 170 MB. El servicio nunca pasa de 800 MB |
+| Memoria | 1 GB | En reposo, Skynet usó 33 MB con una persona y 61 MB con 50 cuentas. Los textos, archivos y videos grandes se leen del disco por partes. Hacer un video sumó hasta 170 MB, uno a la vez. El servicio nunca pasa de 800 MB |
 | Disco | 10 GB | Skynet ocupa menos de 1 MB. El resto es para el sistema, ffmpeg, el historial, los videos y las copias temporales de repositorios (hasta 400 MB cada una) |
 | Programas | Python 3.9+ | Ya viene en estos sistemas. El instalador añade ffmpeg, que solo usan los canales |
 | Red | Acceso a internet, de salida | Ningún puerto que abrir en el router o el firewall: Tailscale hace la conexión privada |
@@ -178,23 +195,21 @@ Abre la dirección que muestra `sudo tailscale serve status`. Después apaga Tai
 
 **Suscripciones (Claude o ChatGPT), en tu computadora:**
 
-1. Instala Python 3.9+ y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) o ambos. Inicia sesión una vez.
+1. Instala [Python 3.9+](https://www.python.org/downloads/) (en Windows, no uses el de Microsoft Store) y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) o ambos. Inicia sesión una vez.
 2. En la página, en "Computadoras", escribe un nombre y crea el token. Se muestra una sola vez.
-3. Copia la carpeta `computer` fuera de tus proyectos y copia `config.example.json` como `config.json`.
-4. Completa la dirección, el token y las carpetas. En Windows usa `C:/Proyectos/mi-sitio`.
-5. Ejecútalo y deja la ventana abierta:
+3. [Descarga este repositorio](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), descomprímelo y abre la carpeta `computer`.
+4. Windows: haz doble clic en `install.py`. Mac o Linux: ejecuta `python3 install.py` en esa carpeta.
+5. Responde las preguntas: dirección, token y carpetas de los proyectos.
 
-```
-python3 worker.py     (Mac, Linux)
-python worker.py      (Windows)
-```
+Después funciona sin ventana y se inicia solo cuando entras a la computadora. No necesita administrador. Abre `install.py` otra vez para detenerlo, cambiar ajustes, ver el registro o desinstalarlo. También funcionan `python3 install.py stop`, `start`, `status`, `log` y `uninstall`.
+
+Si antes usabas `worker.py` en una ventana abierta, ciérrala.
 
 **API, sin necesidad de computadora.** Abre la página web: pide el servicio y la clave, comprueba la clave, muestra los modelos y prueba el elegido con una pregunta mínima.
 
 DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok y Ollama (modelos gratuitos en la misma máquina) ya vienen listos. Qwen, Kimi, GLM y MiniMax tienen opciones separadas para cuentas en China. Cualquier otro servicio con endpoint de chat completions al estilo de OpenAI funciona con su dirección `https://`. Una dirección dentro de tu red solo se puede añadir en el servidor: `sudo skynet provider mi-ia http://127.0.0.1:1234/v1`
 
 La página nunca vuelve a mostrar una clave guardada. El límite del mes, `sudo skynet cap 5`, suma el costo que informa el proveedor. OpenRouter lo informa; DeepSeek y otros pueden no hacerlo. Por eso, **define siempre un límite de gasto también en el proveedor**.
-
 
 ### 4. Opcional: pedir por un asistente
 
@@ -209,7 +224,7 @@ Indica al asistente `https://TU-SERVIDOR.TU-RED.ts.net:8443/mcp` con autenticaci
 
 ## Ajustes de cada proyecto
 
-En `config.json`, para cada proyecto:
+El instalador guarda el `config.json` en `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`). Después de cambiarlo, detén e inicia Skynet. Para cada proyecto:
 
 - `edit`: las IA pueden cambiar archivos. Solo funciona en carpetas con Git, para poder deshacer. Haz un commit antes. Las IA que no son Claude también necesitan `share`.
 - `web`: Claude puede buscar en la web.
@@ -265,6 +280,6 @@ Cada publicación lleva el aviso de contenido hecho con IA, en las redes cuya AP
 
 ## Estado
 
-Versión inicial. Se probó en Linux con los programas reales de Claude Code y Codex y respuestas simuladas de los modelos. Los proveedores de API se probaron solo con un servicio simulado. Falta probar Windows, Mac, Tailscale y cuentas reales. Todavía no admite imágenes ni video.
+Versión inicial. Las pruebas, incluido el instalador, corren en Windows, Mac y Linux con cada cambio, con una IA simulada. Los programas reales de Claude Code y Codex se probaron solo en Linux, con respuestas simuladas de los modelos. Los proveedores de API se probaron solo con un servicio simulado. Falta probar Tailscale, cuentas reales y reiniciar de verdad una computadora Windows o Mac. Todavía no admite imágenes ni video.
 
 Pruebas: `python3 -m unittest discover tests`

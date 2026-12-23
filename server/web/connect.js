@@ -32,11 +32,12 @@ function drawConnect() {
 function placeConnect() {
   const first = !isReady(),
     box = $('connect');
-  $('new').hidden = first || place === 'new' || inShared()?.role === 'see';
+  if (first) $('create').hidden = $('quick').hidden = true;
+  box.dataset.in = first ? 'work new team' : 'team';
   $('connectIntro').hidden = !first;
-  $('connectTitle').textContent = t(first ? 'connect_first' : 'add_ai');
-  if (first && box.nextElementSibling !== $('new')) $('new').before(box);
-  if (!first && box.previousElementSibling !== $('ais')) $('ais').after(box);
+  $('connectTitle').textContent = connected?.change ? t('change_ai', connected.change) : t(first ? 'connect_first' : 'add_ai');
+  if (first && box.nextElementSibling !== $('create')) $('create').before(box);
+  if (!first && box.nextElementSibling !== $('computersBox')) $('computersBox').before(box);
   drawConnect();
 }
 
@@ -45,7 +46,52 @@ function step(info) {
   $('provider').hidden = !!info;
   $('addAi').hidden = !info;
   $('providerError').textContent = $('aiError').textContent = '';
-  drawConnect();
+  $('aiName').readOnly = !!info?.change;
+  $('addButton').textContent = t(info?.change ? 'test_save' : 'test_add');
+  data ? placeConnect() : drawConnect();
+}
+/** What the server needs to test and save an AI again as it is. */
+const asSaved = ({ name, model, level, priority, provider, paid, price_in, price_out, kinds }) => ({ name, model, level, priority, provider, paid: !!paid, price_in, price_out, kinds });
+const tried = {}; // the last test of each AI: { ok, text }
+
+function changeButtons(a) {
+  const change = el('button', '', t('change')),
+    test = el('button', '', t(tried[a.name]?.busy ? 'testing' : 'test'));
+  change.type = test.type = 'button';
+  change.onclick = () => changeAi(a);
+  test.disabled = !!tried[a.name]?.busy;
+  test.onclick = async () => {
+    tried[a.name] = { busy: true, text: () => '' };
+    draw();
+    try {
+      await api('/api/ai', asSaved(a)); // one tiny question; nothing is saved when the AI does not answer
+      tried[a.name] = { ok: true, text: () => t('test_ok') };
+    } catch (e) {
+      tried[a.name] = { ok: false, text: () => t('test_bad', why(e)) };
+    }
+    draw();
+    refresh();
+  };
+  return [test, change];
+}
+async function changeAi(a) {
+  $('addAi').reset();
+  $('models').replaceChildren();
+  for (const [id, value] of [['aiName', a.name], ['aiModel', a.model], ['aiLevel', a.level], ['aiPriority', a.priority], ['aiPriceIn', a.price_in ?? ''], ['aiPriceOut', a.price_out ?? '']])
+    $(id).value = value;
+  $('aiFlat').checked = !a.paid;
+  document.querySelectorAll('.kinds').forEach((k) => (k.checked = a.kinds.includes(k.value)));
+  step({ name: a.provider, label: a.provider, change: a.name });
+  $('addAi').querySelector('details').open = true;
+  $('connect').scrollIntoView({ block: 'start' });
+  $('aiModel').focus({ preventScroll: true });
+  try {
+    const { models } = await api('/api/provider', { name: a.provider }); // with the key already saved
+    if (connected?.change !== a.name) return;
+    connected.listed = !!models;
+    $('models').replaceChildren(...(models || []).map((m) => Object.assign(el('option'), { value: m })));
+    drawConnect();
+  } catch {} // the list only helps to type; saving tests the AI anyway
 }
 
 $('service').onchange = () => {
@@ -107,14 +153,15 @@ $('addAi').onsubmit = async (e) => {
       price_out: price('aiPriceOut'),
       kinds: [...document.querySelectorAll('.kinds:checked')].map((k) => k.value),
     });
+    delete tried[$('aiName').value.trim()];
     step(null);
     await refresh();
-    $('prompt').focus();
+    if (view() === 'work') $('prompt').focus();
   } catch (x) {
     $('aiError').textContent = why(x);
   }
   $('addButton').disabled = false;
-  $('addButton').textContent = t('test_add');
+  $('addButton').textContent = t(connected?.change ? 'test_save' : 'test_add');
 };
 async function loadPresets() {
   if (presets.length) return;

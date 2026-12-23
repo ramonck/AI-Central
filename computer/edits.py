@@ -5,6 +5,7 @@ from project import SENSITIVE, SKIP, list_files, redact
 
 BLOCK = re.compile(r"^<<<<<<<[ \t]*(\S[^\n]*?)[ \t]*\n(.*?)^=======[ \t]*\n(.*?)^>>>>>>>[^\n]*(?:\n|\Z)", re.M | re.S)
 MARK = "[redacted]"
+MAX_RESULT = 200_000
 FORMAT = """ You cannot open or test files. Change them only with blocks in this exact format, one per change, and explain in at most 5 lines:
 <<<<<<< path/of/file
 whole lines copied exactly from the excerpt, enough to be unique in the file (empty to create a file)
@@ -93,3 +94,11 @@ def apply_edits(folder, text):
             path.write_bytes(before[path]) if path in before else path.unlink(missing_ok=True)
         raise Rejected("the files could not be written")
     return (rest + "\n\n" if rest else "") + "Files changed: " + ", ".join(p.relative_to(folder).as_posix() for p in files)
+
+
+def save_edits(folder, text):
+    """The outcome of a step that answers with edits: status, text, tokens, when the quota resets."""
+    try:
+        return "done", redact(apply_edits(folder, text))[:MAX_RESULT], 0, None
+    except Rejected as e:
+        return "rejected", f"No file was changed: {e}.", 0, None

@@ -48,7 +48,7 @@ def folder(name, edit=False):
         return name or None
     if "/" in row["repo"] and github.name_of(row["repo"]):
         return github.name_of(row["repo"]).lower()
-    if not ADDRESS.fullmatch(row["repo"]):
+    if row["repo"] and not ADDRESS.fullmatch(row["repo"]):
         return row["repo"]
     if edit:
         raise Refused("needs_folder", "To change files, connect this project's folder on a computer.")
@@ -56,7 +56,10 @@ def folder(name, edit=False):
 
 
 def check_repo(repo):
-    """A project starts from a GitHub repository. Returns (address to save, may Skynet change it?). A connected folder also works."""
+    """A project starts from a GitHub repository. Returns (address to save, may Skynet change it?). A connected folder also works.
+    None: a project that lives only on this server, such as one started by a creation."""
+    if repo is None:
+        return "", 0
     if repo in folders():
         return repo, 0
     found = github.look(repo)

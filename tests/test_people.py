@@ -1,5 +1,7 @@
 """Several people on one server: who may come in, and that nobody reaches what belongs to another, by any address."""
+import contextlib
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -28,6 +30,7 @@ from test_http import Server
 MARK = "ANAS-PRIVATE"
 OTHER = "BRUNOS-OWN"
 PASSWORD = "a long password"
+WINDOWS = {k: v for k, v in os.environ.items() if k.upper() in ("SYSTEMROOT", "TEMP", "TMP")}  # Python does not start there without them
 
 
 class People(Server):
@@ -158,7 +161,9 @@ class Apart(People):
             e = core.insert("INSERT INTO episodes(channel,number,trial,due,stage,links,created,file) VALUES(?,1,0,1,'done','{}',1,'post.jpg')", c)
             import posts
             (posts.folder(c, e) / "post.jpg").write_bytes(mark.encode())
-            return {"task": t, "project": p, "channel": c, "account": account, "episode": e}
+            made = core.insert("INSERT INTO creations(project_id,title,request,type,stage,status,analysis,prototype,spec,evals,tests,result,runs,created,updated) "
+                               "VALUES(?,?,?,'app','check','running',?,?,?,'[]',?,?,1,1,1)", p, *[mark + " result"] * 7)
+            return {"creation": made, "task": t, "project": p, "channel": c, "account": account, "episode": e}
 
     def everything(self, who):
         with core.acting(who):
@@ -180,6 +185,10 @@ class Apart(People):
             "/api/ai/enable": [{"name": mark + " AI", "enabled": False}, {"name": "Claude", "enabled": False}],
             "/api/ai/model": [{"name": "Claude", "model": "opus"}],
             "/api/ai/remove": [{"name": mark + " AI"}],
+            "/api/creation": [{"prompt": "x", "project": name}, {"prompt": "x"}],
+            "/api/creation/reply": [{"id": a["creation"], "text": "z"}],
+            "/api/creation/cancel": [{"id": a["creation"]}],
+            "/api/creation/ran": [{"id": a["creation"], "run": 1, "report": {"passed": ["E1"], "failed": [], "errors": [], "findings": []}}],
             "/api/project": [{"name": "y", "repo": "https://github.com/z/y"}],
             "/api/project/save": [{"id": p, "repo": "https://github.com/z/z", "context": "z"}],
             "/api/project/delete": [{"id": p}],
@@ -216,10 +225,11 @@ class Apart(People):
         }
 
     def gets(self, a):
-        n = {"talk": "task", "task": "task", "project": "project", "post": "episode"}
+        n = {"talk": "task", "task": "task", "project": "project", "post": "episode", "creation": "creation"}
         ids = lambda kind: {a[n[kind]]} if kind in n else set(range(1, 40))
-        return ["/api/state", "/api/providers", "/api/hello", "/api/github"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post") for i in ids(k) | set(range(1, 9))] \
-            + [f"/api/shared/{i}{end}" for i in range(1, 5) for end in ("", "/1", "?before=99")]
+        return ["/api/state", "/api/providers", "/api/hello", "/api/github"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post", "creation") for i in ids(k) | set(range(1, 9))] + \
+            [f"/made/{i}/{x}" for i in {a["creation"]} | set(range(1, 9)) for x in ("page", "prototype", "run")] + \
+            [f"/api/shared/{i}{end}" for i in range(1, 5) for end in ("", "/1", "?before=99")]
 
     def attack(self, cookie, a, mark):
         before, account = self.everything(a["who"]), tuple(people.find(a["who"]))
@@ -253,10 +263,10 @@ class Apart(People):
             with core.acting(x["who"]):
                 x["state"] = re.search(r"state=([\w-]+)", networks.start("youtube", "client-id", "client-secret"))[1]
         known = set(self.bodies(a, MARK)) | {"/api/login", "/api/join", "/api/hello", "/api/state", "/api/providers"}
-        exact = set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS) | set(sharing.ACTIONS)
+        exact = (set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS) | set(sharing.ACTIONS)) - {"/api/shared/"}
         self.assertEqual(exact - known, set(), "add the new endpoint to Apart.bodies")
         patterns = {x for m in re.findall(r'fullmatch\(r"/api/\(?([a-z|]+)', source) for x in m.split("|")}
-        self.assertEqual(patterns, {"talk", "task", "project", "history", "post", "shared"}, "add the new address to Apart.gets")
+        self.assertEqual(patterns, {"talk", "task", "project", "history", "post", "creation"}, "add the new address to Apart.gets")
         for path in known - {"/api/login", "/api/join", "/api/hello"}:  # nothing without signing in
             self.assertEqual((self.ask("", path)[0], self.ask("", path, {})[0]), (401, 401), path)
         # each keeps an own session, because an attack may not end the other's
@@ -286,8 +296,10 @@ class Apart(People):
         work = lambda path, body: json.loads(self.call(self.web, "POST", path, body, Authorization="Bearer " + token)[1])
         # the same computer name and the same folder name still give him nothing
         self.assertIsNone(work("/worker/next", {"projects": [{"name": MARK + " site", "edit": True, "share": True, "repo": "owner/" + MARK}], "vias": ["claude", "codex"]})["task"])
+        self.assertNotIn(MARK, str(work("/worker/next", {"projects": [], "vias": [], "browser": True})))
         before = self.everything(1)
         for i in range(1, t + 1):
+            work("/worker/ran", {"id": i, "run": 1, "report": {"passed": ["E1"], "failed": [], "errors": [], "findings": []}})
             self.assertTrue(work("/worker/beat", {"id": i, "action": "x"})["cancel"])
             work("/worker/report", {"id": i, "status": "done", "result": "forged"})
             self.assertNotIn(MARK, str(work("/worker/locate", {"id": i, "map": "x"})))
@@ -318,18 +330,52 @@ class Apart(People):
 
         def loop():
             seen.add(core.person())
-        with mock.patch.object(central, "LOOPS", (loop,)):
-            threading.Thread(target=central.supervise, daemon=True).start()
-            for _ in range(100):
-                if len(seen) == 2:
+        self.supervised((loop,), lambda: len(seen) == 2)
+        self.assertEqual(seen, set(people.everyone()))
+
+    def supervised(self, loops, done):
+        """Runs the engine with these loops until done() or 10 seconds."""
+        stop = threading.Event()
+        with mock.patch.object(central, "LOOPS", loops):
+            engine = threading.Thread(target=central.supervise, args=(stop,))
+            engine.start()
+            for _ in range(200):
+                if done():
                     break
                 time.sleep(0.05)
-        self.assertEqual(seen, set(people.everyone()))
+            stop.set()
+            engine.join()
+
+    def test_long_work_holds_nobody_and_idle_people_cost_no_threads(self):
+        ana = self.sign("Ana")[2]
+        for name in ("Bruno", "Carla", "Davi", "Elisa"):
+            self.newcomer(ana, name)
+        free, passed, twice, threads = threading.Event(), [], [], set()
+
+        def video():
+            twice.append(core.person())
+            free.wait(20)
+
+        def light():
+            passed.append(core.person())
+            threads.add(threading.get_ident())
+        self.supervised((light,), lambda: len(passed) >= 5)
+        self.assertLessEqual(len(threads), central.READY)
+        passed.clear()
+        self.supervised((video, light), lambda: len(set(passed)) == 5 and len(twice) == 5)
+        self.assertEqual((sorted(set(passed)), sorted(twice)), (people.everyone(), people.everyone()))  # a pass still going never starts again
+        free.set()
+
+    def test_sign_in_survives_a_restart(self):
+        ana = self.sign("Ana")[2]
+        people.start()
+        self.assertEqual(self.ask(ana, "/api/state")[0], 200)
+        self.assertNotIn(ana.partition("=")[2], str([tuple(r) for r in people.rows("SELECT * FROM sessions")]))
 
 
 class Upgrade(unittest.TestCase):
     def run_in(self, folder, code):
-        env = {"SKYNET_DB": str(Path(folder) / "central.db"), "SKYNET_KEY": str(Path(folder) / "k"), "PATH": ""}
+        env = {"SKYNET_DB": str(Path(folder) / "central.db"), "SKYNET_KEY": str(Path(folder) / "k"), "PATH": "", **WINDOWS}
         p = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'server')!r})\n{code}"], env=env, capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stderr)
         return p.stdout
@@ -364,7 +410,7 @@ print("good")
     def test_commands(self):
         with tempfile.TemporaryDirectory() as folder:
             def skynet(*args, text=""):
-                env = {"SKYNET_DB": str(Path(folder) / "central.db"), "SKYNET_KEY": str(Path(folder) / "k"), "PATH": ""}
+                env = {"SKYNET_DB": str(Path(folder) / "central.db"), "SKYNET_KEY": str(Path(folder) / "k"), "PATH": "", **WINDOWS}
                 p = subprocess.run([sys.executable, str(ROOT / "server" / "central.py"), *args], env=env, input=text, capture_output=True, text=True)
                 return p.returncode, p.stdout + p.stderr
             self.assertEqual(skynet("password", text="short\n")[0], 1)
@@ -377,7 +423,10 @@ print("good")
             self.assertIn("2. Bruno", skynet("people")[1])
             self.assertEqual(skynet("as", "bruno", "password", text="another password\n")[0], 0)
             self.assertEqual(skynet("as", "bruno", "provider", "mine", "http://127.0.0.1:1/v1", text="\n")[0], 0)
-            count = lambda f: sqlite3.connect(Path(folder) / f).execute("SELECT COUNT(*) FROM providers").fetchone()[0]
+
+            def count(f):
+                with contextlib.closing(sqlite3.connect(Path(folder) / f)) as db:  # left open, Windows could not delete the folder
+                    return db.execute("SELECT COUNT(*) FROM providers").fetchone()[0]
             self.assertEqual((count("central.db"), count("people/2.db")), (0, 1))
             self.assertEqual(skynet("as", "Bruno", "decrypt", str(Path(folder) / "copy.db"))[0], 0)
             self.assertEqual(skynet("revoke", "pc")[0], 0)

@@ -27,7 +27,7 @@ PROJECTS = [{"name": "site", "edit": True}, {"name": "notes", "edit": False},
 class Base(unittest.TestCase):
     def setUp(self):
         core.open_db()
-        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "messages", "usage", "quotas", "channels", "episodes", "accounts", "projects", "history", "github"):
+        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "messages", "usage", "quotas", "channels", "episodes", "accounts", "projects", "history", "github", "creations"):
             core.sql("DELETE FROM " + table)
         core.db.close()
         core.open_db()
@@ -37,11 +37,12 @@ class Base(unittest.TestCase):
         for table in ("people", "invites", "tokens"):
             people.rows("DELETE FROM " + table)
         people.start()  # one person, who has no name and no password yet
-        signin.sessions.clear()
+        people.rows("DELETE FROM sessions")
         signin.bad_logins.clear()
 
     def tearDown(self):
-        core.db.close()
+        with core.lock:  # closing while a server thread still reads would crash Python
+            core.db.close()
 
     def connect(self, vias=("claude", "codex")):
         return workers.next_task("pc", PROJECTS, list(vias))

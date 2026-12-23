@@ -24,7 +24,7 @@ const span = (s) => {
 const called = (n) => (n === '' ? t('you') : n === '*' ? 'Skynet' : n);
 function hue(n) {
   const i = data.ais.findIndex((a) => a.name === n);
-  return n === '' ? '#edf1f4' : n === '*' ? '#ff4d4d' : HUES[i] || '#9caab5';
+  return n === '' ? 'var(--text)' : n === '*' ? '#ff4d4d' : HUES[i] || 'var(--soft)';
 }
 const paint = (e, n) => {
   e.style.setProperty('--who', hue(n));
@@ -182,7 +182,7 @@ function drawTalk() {
     working = running ? (reviewing ? k.reviewer : k.stage === 'apply' ? '*' : k.ai) : null;
   const head = el('div', 'head'),
     title = el('span');
-  title.append(el('span', 'title', k.prompt));
+  title.append(el('span', 'title', taskTitle(k)));
   head.append(title);
   if (watched !== null && watched !== liveTask()?.id) {
     const b = el('button', '', t('follow_live'));
@@ -304,8 +304,10 @@ function drawTalk() {
   feed.scrollTop = stick ? feed.scrollHeight : scroll;
   tick();
 }
-const liveTask = () =>
-  data.tasks.find((k) => k.status === 'running') || data.tasks.find((k) => k.status === 'queued' && !k.waiting) || data.tasks[0];
+const liveTask = () => {
+  const mine = data.tasks.filter(isHere);
+  return mine.find((k) => k.status === 'running') || mine.find((k) => k.status === 'queued' && !k.waiting) || mine[0];
+};
 function tick() {
   if (data)
     document.querySelectorAll('[data-since]').forEach((e) => {

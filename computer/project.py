@@ -87,22 +87,27 @@ def excerpts(folder, limit, task, edit=False, places=()):
     An AI that edits needs whole files, and files that share no word with the task, while there is room.
     With `places` (files a locator chose), only those go."""
     words, scored, root = key_words(task), [], folder.resolve()
-    for n in list(places) or list_files(folder):
+
+    def read(n):
         path = folder / n
         try:
             if path.is_symlink() or root not in path.resolve().parents or path.stat().st_size > 200_000:
-                continue
-            text = path.read_text("utf-8")
+                return None
+            return path.read_text("utf-8")
         except (OSError, UnicodeDecodeError):
-            continue
-        low = text.lower()
-        scored.append((sum(3 * (w in n.lower()) + (w in low) for w in words) / (1 + len(text) / 20_000), n, text))
+            return None
+
+    for n in list(places) or list_files(folder):
+        text = read(n)
+        if text is not None:  # only the score stays: all the texts together could fill the memory
+            low = text.lower()
+            scored.append((sum(3 * (w in n.lower()) + (w in low) for w in words) / (1 + len(text) / 20_000), n))
     parts = [project_map(folder, limit // 6, task)]
     room = limit - len(parts[0])
-    for score, n, text in scored if places else sorted(scored, key=lambda x: -x[0]):
+    for score, n in scored if places else sorted(scored, key=lambda x: -x[0]):
         if (score <= 0 and not edit and not places) or room < 500:
             break
-        piece = f"\n=== {n} ===\n{redact(text)[:min(20_000 if edit else 8000, room - 100)]}"
+        piece = f"\n=== {n} ===\n{redact(read(n) or '')[:min(20_000 if edit else 8000, room - 100)]}"
         parts.append(piece)
         room -= len(piece)
     return "\n".join(parts)
@@ -129,3 +134,10 @@ def project_map(folder, limit, task=""):
         chosen.add(line)
         used += len(line) + 1
     return "\n".join([line for line in lines if line in chosen] + [f"({len(lines) - len(chosen)} more files; use Glob)"])
+
+
+def describe(block):
+    """What an AI is doing now, from the tool it called."""
+    i = block.get("input") or {}
+    target = os.path.basename(str(i.get("file_path") or i.get("pattern") or i.get("query") or ""))[:80]
+    return redact(f"{block.get('name')} {target}".strip())

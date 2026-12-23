@@ -38,6 +38,7 @@ def start(unlock=True):
           PRAGMA secure_delete=ON;
           CREATE TABLE IF NOT EXISTS people(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, key TEXT UNIQUE, password TEXT, created REAL, seen REAL, lang TEXT, theme TEXT);
           CREATE TABLE IF NOT EXISTS invites(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE, created REAL);
+          CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, ends REAL, person INTEGER, password TEXT);
           CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY, person INTEGER, name TEXT, type TEXT, UNIQUE(person, name));
           CREATE TABLE IF NOT EXISTS shares(id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER, project INTEGER, guest INTEGER, role TEXT,
             UNIQUE(owner, project, guest));
@@ -196,6 +197,7 @@ def erase(who):
     with lock:
         rows("DELETE FROM tokens WHERE person=?", who)
         rows("DELETE FROM shares WHERE owner=? OR guest=?", who, who)
+        rows("DELETE FROM sessions WHERE person=?", who)
         rows("DELETE FROM people WHERE id=?", who)
         core.erase_person(who)
 

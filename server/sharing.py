@@ -4,10 +4,13 @@ A guest sees the project's name, repository address, context, spec and history. 
 guest's own database, on the guest's own AIs, computers and cap; only the request and its answer go back to the project's history.
 Nothing here opens the owner's keys, computers, tasks, costs or GitHub access.
 """
+import re
+
 import history
 import people
 import projects
 from core import Refused, acting, is_open, lock, one, person, sql
+from orchestrator import explain
 from people import rows
 from tasks import create_task
 
@@ -117,7 +120,21 @@ def deliver():
                 sql("UPDATE history SET task_id=? WHERE id IN (?,?)", -asked, asked, history.remember(p["id"], "answer", t["ai"], t["result"]))
 
 
+def read(path):
+    """/api/shared/ID, /api/shared/ID?before=ENTRY or /api/shared/ID/ENTRY"""
+    m = re.fullmatch(r"/api/shared/(\d{1,12})(?:/(\d{1,12})|\?before=(\d{1,12}))?", path)
+    if not m:
+        raise Refused("not_found", "not found")
+    return entry(int(m[1]), int(m[2])) if m[2] else view(int(m[1]), int(m[3] or 0))
+
+
+def asked(d):
+    options = {k: d[k] for k in ("kind", "level", "ai", "review", "urgent", "parent") if d.get(k) not in (None, "")}
+    return dict(explain(ask(d.get("id"), d.get("prompt"), **options)), made="task")  # nothing of the owner's can be picked
+
+
 ACTIONS = {
+    "/api/shared/ask": asked,
     "/api/share": lambda d: share(d.get("id"), d.get("name"), d.get("role", "see")),
     "/api/share/remove": lambda d: unshare(d.get("id"), d.get("person")),
     "/api/shared/leave": lambda d: leave(d.get("id")),

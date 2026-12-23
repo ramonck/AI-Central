@@ -199,6 +199,5 @@ w_ai_off:'{0} is disabled.|{0} está desligada.|{0} está desactivada.',
 w_turn:'Waiting for its turn: {0} is on another task.|Esperando a vez: {0} está em outra tarefa.|Esperando su turno: {0} está en otra tarea.',
 w_soon:'Starting in a few seconds.|Começa em alguns segundos.|Empieza en unos segundos.',
 e_bad_price:'|Preencha os dois preços ou nenhum.|Completa los dos precios o ninguno.',
-e_wrong_password:'|Senha errada.|Contraseña incorrecta.',
 e_too_many:'|Muitas tentativas. Espere 15 minutos.|Demasiados intentos. Espera 15 minutos.',
 };
