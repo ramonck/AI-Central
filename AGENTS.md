@@ -21,7 +21,8 @@ server/web/ (new files are served automatically; link them in `index.html`)
 - `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `check.js`: texts and outcome of the quality check. `connect.js`: connects an AI. `projects.js`, `projects.css`: folders, spec, history, chat (texts in `text_projects.js`). `channels.js`, `channels.css`: channels (texts in `text-channels.js`). `create.html`, `create.js`, `create.css`: creations (texts in `text_create.js`). `app.js`: refresh, forms. `people.js`, `people.css`, `account.html`: sign-in, account, invitations (texts in `text_people.js`). `style.css`
 
 computer/ (runs on the user's computer)
-- `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit (what changed, syntax, project tests). `browser.py`: opens a page isolated
+- `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit. `browser.py`: opens a page isolated
+- `install.py`: installer, menu. `background.py`: hidden process, start at login (Windows, Mac, Linux). `install_text.py`: its texts in 3 languages
 
 tests/: one file per area, `common.py` is the base. Run all: `python3 -m unittest discover tests`. Run one: `python3 -m unittest discover tests -p test_tasks.py`
 
