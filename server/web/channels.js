@@ -31,7 +31,7 @@ function drawPost(e) {
     box.append(m);
   }
   side.append(el('span', 'title', (e.trial ? t('ch_test') : t('ch_post', e.number)) + (e.title ? ': ' + e.title.title : '')));
-  side.append(el('small', '', [e.finished && ago(e.finished), e.cost > 0 && 'US$ ' + e.cost.toFixed(2)].filter(Boolean).join(', ')));
+  side.append(el('small', '', [e.finished && ago(e.finished), e.cost > 0 && money(e.cost)].filter(Boolean).join(', ')));
   if (e.stage === 'failed') side.append(el('small', 'failed', e.problem === 'paused' ? t('ch_paused') : t('ch_failed', e.problem)));
   if (e.unseen) side.append(el('small', 'off', t('ch_unseen')));
   for (const [id, x] of Object.entries(e.links)) {
@@ -130,7 +130,7 @@ function shape() {
   if (!s?.image_model) return void ($('cCost').textContent = t('e_studio_missing'));
   const post = scenes * s.image_price + (video ? (scenes * 6 * s.voice_price) / 60 : 0),
     month = post * ($('cFrequency').value === 'weekly' ? 4.3 : 30);
-  $('cCost').textContent = t('ch_cost', post.toFixed(2), month.toFixed(2)) + (month > data.cap ? t('ch_over_cap', data.cap) : '');
+  $('cCost').textContent = t('ch_cost', money(post), money(month)) + (month > data.cap ? t('ch_over_cap', money(data.cap)) : '');
 }
 function openChannel(c) {
   editing = c?.id ?? null;
