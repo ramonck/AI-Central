@@ -8,19 +8,40 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="projects.css">
 <link rel="stylesheet" href="live.css">
+<link rel="stylesheet" href="people.css">
 </head>
 <body>
 <main>
   <form id="login" hidden>
     <img src="skynet.svg" alt="" width="132" height="132">
     <h1>Skynet</h1>
-    <label><span data-t="password"></span><input id="password" type="password" autocomplete="current-password" required></label>
-    <button class="main" data-t="enter"></button><p class="error" id="loginError" role="alert"></p>
+    <p id="loginHelp"></p>
+    <label><span data-t="your_name"></span><input id="loginName" maxlength="40" autocomplete="username" autocapitalize="words" required></label>
+    <label><span data-t="password"></span><input id="password" type="password" maxlength="200" autocomplete="current-password" required></label>
+    <label class="check"><input type="checkbox" id="keep"><span data-t="keep"></span></label>
+    <button class="main" id="enter"></button><p class="error" id="loginError" role="alert"></p>
   </form>
   <div id="app" hidden>
     <header><img src="skynet.svg" alt="" width="48" height="48"><h1>Skynet</h1>
       <select id="lang" aria-label="Language"><option value="en">EN</option><option value="pt">PT</option><option value="es">ES</option></select>
-      <button id="logout" data-t="logout"></button></header>
+      <button id="me" aria-controls="account" aria-expanded="false"></button></header>
+    <section id="account" class="sheet" hidden>
+      <h2 id="accountName"></h2>
+      <div class="actions"><button type="button" id="logout" class="main" data-t="switch_person"></button></div>
+      <details id="peopleBox"><summary data-t="people"></summary><p data-t="people_help"></p>
+        <div class="list" id="people"></div>
+        <button type="button" id="invite" data-t="invite"></button>
+        <div id="inviteBox" hidden><p data-t="invite_help"></p><input id="inviteLink" readonly><button type="button" id="copyInvite" data-t="copy"></button></div></details>
+      <form id="changePassword"><details><summary data-t="change_password"></summary>
+        <label><span data-t="old_password"></span><input id="oldPassword" type="password" maxlength="200" autocomplete="current-password" required></label>
+        <label><span data-t="new_password"></span><input id="newPassword" type="password" minlength="12" maxlength="200" autocomplete="new-password" required></label>
+        <button class="main" data-t="save"></button></details></form>
+      <div class="actions"><button type="button" id="removeMe" data-t="remove_me"></button></div>
+      <form id="confirmRemove" hidden><p id="removeText"></p>
+        <label><span data-t="password"></span><input id="removePassword" type="password" maxlength="200" autocomplete="current-password" required></label>
+        <div class="actions"><button class="main" data-t="remove_for_good"></button><button type="button" id="cancelRemove" data-t="back"></button></div></form>
+      <p class="error" id="accountError" role="alert"></p>
+    </section>
     <p id="demo" data-t="demo" hidden></p>
     <div id="columns"><div>
     <section id="projects">
@@ -113,20 +134,28 @@
       </form>
     </section>
     <h2 data-t="computers"></h2><div class="list" id="computers"></div>
+    <form id="newComputer"><small data-t="computer_help"></small>
+      <label><span data-t="computer_name"></span><input id="computerName" maxlength="60" autocomplete="off" required></label>
+      <button data-t="add_computer"></button>
+      <div id="tokenBox" hidden><p data-t="token_help"></p><input id="token" readonly><button type="button" id="copyToken" data-t="copy"></button></div>
+      <p class="error" id="computerError" role="alert"></p></form>
     </div><div id="side">
-      <h2 data-t="costs"></h2><div class="panel"><div class="tiles" id="tiles"></div><div id="shares"></div></div>
+      <h2 data-t="costs"></h2><div class="panel"><div class="tiles" id="tiles"></div><div id="shares"></div>
+        <form id="capForm"><label><span data-t="cap_label"></span><input id="cap" type="number" min="0" max="9999" step="0.01" required></label><button data-t="save"></button></form></div>
       <h2 data-t="talk"></h2><div class="panel" id="talk"></div>
     </div></div>
   </div>
 </main>
 <script src="text.js"></script>
 <script src="text_projects.js"></script>
+<script src="text_people.js"></script>
 <script src="ui.js"></script>
 <script src="check.js"></script>
 <script src="lists.js"></script>
 <script src="connect.js"></script>
 <script src="live.js"></script>
 <script src="projects.js"></script>
+<script src="people.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

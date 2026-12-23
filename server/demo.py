@@ -1,4 +1,4 @@
-"""Shows the page with invented data, no accounts and no cost: python3 server/demo.py, then http://localhost:8790 (password: demo).
+"""Shows the page with invented data, no accounts and no cost: python3 server/demo.py, then http://localhost:8790 (name: Ana, password: demo).
 
 The queue, orchestrator, costs and page are the real ones. Only the answers, token counts and prices are invented.
 """
@@ -11,6 +11,7 @@ from pathlib import Path
 
 import api
 import core
+import people
 import projects
 import spec
 from orchestrator import reassess
@@ -58,6 +59,11 @@ def answer(name, *_):
 
 
 def play():
+    with core.acting(1):
+        perform()
+
+
+def perform():
     for prompt, level, review, script in SCENES:
         answers[:] = script
         create_task(prompt, PROJECT, level=level, review=review, urgent=True)  # do not wait for the computer that is off
@@ -73,8 +79,8 @@ def main():
     for name in ("Claude", "ChatGPT"):
         enable_ai(name, name == "Claude")
     core.sql("INSERT INTO settings VALUES('demo','1')")
-    salt = "00" * 16
-    core.sql("INSERT INTO settings VALUES('password',?)", f"{salt}:{core.hash_password('demo', salt)}")
+    people.start()
+    people.rows("UPDATE people SET name='Ana', key='ana', password=?", f"00:{core.hash_password('demo', '00')}")
     core.sql("INSERT INTO providers(name,url,key) VALUES('demo','http://127.0.0.1:1/','')")
     save_ai("Qwen", "qwen-demo", ["text", "code"], "simple", 3, "demo", True, None, 0.2, 0.6)
     save_ai("DeepSeek", "deepseek-demo", ["text", "code"], "hard", 2, "demo", True, None, 0.4, 1.6)
@@ -90,7 +96,7 @@ def main():
     server = ThreadingHTTPServer(("127.0.0.1", PORT), WebHandler)
     server.daemon_threads = True
     threading.Thread(target=play, daemon=True).start()
-    print(f"Demo with invented data: http://localhost:{PORT} (password: demo). Ctrl+C to stop.", flush=True)
+    print(f"Demo with invented data: http://localhost:{PORT} (name: Ana, password: demo). Ctrl+C to stop.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

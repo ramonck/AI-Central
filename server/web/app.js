@@ -1,4 +1,4 @@
-// Refresh loop, forms and login.
+// Refresh loop and forms.
 async function load(id) {
   results[id] = t('loading');
   try {
@@ -81,21 +81,6 @@ $('new').onsubmit = async (e) => {
   }
 };
 $('unfollow').onclick = unfollow;
-$('login').onsubmit = async (e) => {
-  e.preventDefault();
-  $('loginError').textContent = '';
-  try {
-    await api('/api/login', { password: $('password').value });
-    $('password').value = '';
-    refresh();
-  } catch (x) {
-    $('loginError').textContent = why(x);
-  }
-};
-$('logout').onclick = async () => {
-  await api('/api/logout', {}).catch(() => {});
-  show(false);
-};
 $('lang').onchange = () => {
   lang = $('lang').value;
   try {
@@ -103,6 +88,7 @@ $('lang').onchange = () => {
   } catch {}
   translate();
   drawConnect();
+  drawLogin();
   if (data) {
     draw();
     syncTalk();

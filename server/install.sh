@@ -28,9 +28,11 @@ if [ ! -f /etc/skynet/history.key ]; then
 fi
 cat > /usr/local/bin/skynet <<'S'
 #!/bin/sh
-[ $# -gt 0 ] || { echo "Usage: skynet password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS | decrypt NEW_FILE"; exit 1; }
+[ $# -gt 0 ] || { echo "Usage: skynet people | [as PERSON] password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS | decrypt NEW_FILE"; exit 1; }
+WHAT="$1"
+[ "$1" != as ] || WHAT="${3:-}"
 # only this command needs the key, so only it runs as root
-[ "$1" != decrypt ] || exec env SKYNET_DB=/var/lib/skynet/central.db SKYNET_KEY=/etc/skynet/history.key python3 /opt/skynet/central.py "$@"
+[ "$WHAT" != decrypt ] || exec env SKYNET_DB=/var/lib/skynet/central.db SKYNET_KEY=/etc/skynet/history.key python3 /opt/skynet/central.py "$@"
 exec runuser -u skynet -- env SKYNET_DB=/var/lib/skynet/central.db python3 /opt/skynet/central.py "$@"
 S
 chmod 755 /usr/local/bin/skynet
@@ -45,8 +47,8 @@ Environment=SKYNET_TZ=$ZONE
 LoadCredential=history.key:/etc/skynet/history.key
 ExecStart=/usr/bin/python3 /opt/skynet/central.py
 Restart=on-failure
-MemoryMax=200M
-TasksMax=64
+MemoryMax=400M
+TasksMax=512
 UMask=0077
 NoNewPrivileges=yes
 CapabilityBoundingSet=

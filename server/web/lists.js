@@ -147,10 +147,11 @@ function draw() {
         el('span', 'state ' + (c.online ? 'on' : 'off'), t(c.online ? 'online' : 'offline')),
         el('small', '', c.vias.map((v) => (v === 'claude' ? 'Claude' : 'ChatGPT')).join(', ')),
         el('small', '', c.projects.map((p) => p.name + (p.edit ? '' : ` (${t('read_only_tag')})`)).join(', ') || t('no_projects')),
-      ]),
+      ], [button(t('disconnect'), '/api/computer/remove', { name: c.name }, t('sure_disconnect', c.name))]),
     ),
     'no_computers',
   );
   placeConnect();
+  drawPeople();
   fill('ai', [['', t('auto_ai')], ...d.ais.filter((a) => a.enabled).map((a) => [a.name, a.name])]);
 }

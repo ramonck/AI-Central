@@ -6,16 +6,16 @@ from http.server import ThreadingHTTPServer
 from common import Base
 import core
 import mcp
+import people
 import routes
 
 
 class Http(Base):
     def setUp(self):
         super().setUp()
-        salt = "00" * 16
-        core.sql("INSERT INTO settings VALUES('password',?)", f"{salt}:{core.hash_password('a long password', salt)}")
+        people.set_password(1, "a long password")
         for name, kind in (("pc", "computer"), ("muse", "connector")):
-            core.sql("INSERT INTO tokens VALUES(?,?,?)", name, kind, core.digest(name + "-token"))
+            people.rows("INSERT INTO tokens VALUES(?,1,?,?)", core.digest(name + "-token"), name, kind)
         self.servers = [ThreadingHTTPServer(("127.0.0.1", 0), h) for h in (routes.ConnectorHandler, routes.WebHandler)]
         for s in self.servers:
             s.daemon_threads = True
@@ -49,7 +49,7 @@ class Http(Base):
 
     def test_web_login(self):
         self.assertEqual(self.call(self.web, "GET", "/api/state")[0], 401)
-        good = {"password": "a long password"}
+        good = {"name": "Ana", "password": "a long password"}
         self.assertEqual(self.call(self.web, "POST", "/api/login", good, X_Central="1", Origin="https://bad.example")[0], 403)
         status, _, cookie = self.call(self.web, "POST", "/api/login", good, **self.page())
         self.assertEqual(status, 200)
@@ -60,7 +60,7 @@ class Http(Base):
         status, body, _ = self.call(self.web, "GET", "/api/state", Cookie=cookie.split(";")[0])
         self.assertEqual(status, 200)
         self.assertNotIn(b"router-secret", body)
-        codes = [self.call(self.web, "POST", "/api/login", {"password": "x"}, **self.page())[0] for _ in range(9)]
+        codes = [self.call(self.web, "POST", "/api/login", {"name": "Ana", "password": "x"}, **self.page())[0] for _ in range(9)]
         self.assertEqual(codes, [401] * 8 + [429])
 
     def test_connector(self):

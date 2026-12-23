@@ -29,7 +29,7 @@ async function api(path, body) {
       : { method: 'POST', headers: { 'X-Central': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
   );
   const d = await r.json();
-  if (r.status === 401 && path !== '/api/login') show(false);
+  if (r.status === 401 && path !== '/api/login' && path !== '/api/account/password') show(false);
   if (!r.ok) throw Object.assign(new Error(d.error), { code: d.code });
   return d;
 }
@@ -43,6 +43,8 @@ function show(logged) {
     clearTimeout(timer);
     last = '';
     results = {};
+    data = undefined;
+    hello();
   }
 }
 function ago(s) {

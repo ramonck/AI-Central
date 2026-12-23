@@ -1,18 +1,19 @@
 """HTTP: connector port, web interface API, login and worker endpoints."""
-import hmac
 import json
 import re
 import secrets
+import threading
 import time
 from datetime import datetime
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 
 import history
+import people
 import projects
 import spec
 from api import test_api
-from core import HERE, Refused, TZ, digest, hash_password, lock, one, setting, sql, token_owner
+from core import Gone, HERE, Refused, TZ, acting, digest, lock, one, setting, sql
 from costs import cap, costs, spent
 from mcp import answer_mcp
 from orchestrator import computers, explain, plan
@@ -23,7 +24,10 @@ from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_
 from waiting import waiting
 from workers import heartbeat, locate, next_task, report
 
-SESSION_SECONDS = 7 * 86400
+SESSION_SECONDS = 7 * 86400  # when the person chose to stay signed in; otherwise until the browser closes, at most SHORT_SESSION
+SHORT_SESSION = 12 * 3600
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "skynet"
     sys_version = ""
@@ -66,8 +70,9 @@ class Handler(BaseHTTPRequestHandler):
         return data
 
     def bearer(self, kind):
+        """(person, name of the token) or None."""
         h = self.headers.get("Authorization", "")
-        return token_owner(h[7:].strip(), kind) if h.startswith("Bearer ") else None
+        return people.token_owner(h[7:].strip(), kind) if h.startswith("Bearer ") else None
 
 
 class ConnectorHandler(Handler):
@@ -76,12 +81,14 @@ class ConnectorHandler(Handler):
             return self.fail(404, "not_found", "not found")
         if self.headers.get("Origin"):  # assistants call server to server; browsers have no business here
             return self.fail(403, "origin", "origin refused")
-        if not self.bearer("connector"):
+        who = self.bearer("connector")
+        if not who:
             return self.fail(401, "token", "invalid token")
         data = self.read_json(100_000)
         if data is None:
             return
-        reply = answer_mcp(data)
+        with acting(who[0]):
+            reply = answer_mcp(data)
         self.send(202) if reply is None else self.send(200, reply)
 
     def do_GET(self):
@@ -93,19 +100,23 @@ TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".s
 PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-sessions = {}
-bad_logins = []
+sessions = {}  # digest of the cookie: (when it ends, person, the password it began with)
+bad_logins = []  # (when, name)
+login_lock = threading.Lock()
 OPTIONS = ("project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
 
 
 class WebHandler(Handler):
-    def logged_in(self):
+    def signed_in(self):
+        """The id of the person this browser belongs to now, or None."""
         try:
             c = SimpleCookie(self.headers.get("Cookie", "")).get("session")
         except Exception:
-            return False
+            return None
         with lock:
-            return bool(c) and sessions.get(digest(c.value), 0) > time.time()
+            ends, who, password = sessions.get(digest(c.value), (0, 0, None)) if c else (0, 0, None)
+        p = people.find(who) if ends > time.time() else None
+        return who if p and p["password"] == password else None
 
     def do_GET(self):
         file = PAGES.get("index.html" if self.path == "/" else self.path[1:])
@@ -113,8 +124,18 @@ class WebHandler(Handler):
             return self.send(200, file.read_bytes(), TYPES[file.suffix], [("Content-Security-Policy", CSP)])
         if not self.path.startswith("/api/"):
             return self.fail(404, "not_found", "not found")
-        if not self.logged_in():
+        if self.path == "/api/hello":  # the only thing said before signing in
+            return self.send(200, {"first": bool(people.unnamed()), "demo": people.demo()})
+        who = self.signed_in()
+        if not who:
             return self.fail(401, "login", "log in first")
+        try:
+            with acting(who):  # from here on, only this person's data exists
+                self.read()
+        except Gone:
+            self.fail(401, "login", "log in first")
+
+    def read(self):
         if self.path == "/api/state":
             housekeeping()
             columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut,"\
@@ -130,7 +151,7 @@ class WebHandler(Handler):
                 t["waiting"] = waiting(find_task(t["id"])) if t["status"] == "queued" else None
             return self.send(200, {
                 "now": time.time(), "computers": computers(), "ais": ais(), "schedules": schedules,
-                "tasks": tasks, "costs": costs(), "projects": projects.overview(),
+                "tasks": tasks, "costs": costs(), "me": people.me(), "projects": projects.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
                 "demo": setting("demo") == "1", "spent": spent(), "cap": cap(),
                 "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
@@ -161,20 +182,27 @@ class WebHandler(Handler):
         origin = self.headers.get("Origin", "").split("://", 1)[-1]
         if self.headers.get("X-Central") != "1" or origin != self.headers.get("Host"):
             return self.fail(403, "origin", "origin refused")
-        if self.path == "/api/login":
+        if self.path in ("/api/login", "/api/join"):
             return self.login()
-        if not self.logged_in():
+        who = self.signed_in()
+        if not who:
             return self.fail(401, "login", "log in first")
         d = self.read_json(100_000)
         if d is None:
             return
         try:
-            self.send(200, self.act(d))
+            with acting(who):
+                reply = self.act(d)
         except Refused as e:
-            self.fail(400, e.code, str(e))
+            return self.fail(400, e.code, str(e))
+        except Gone:
+            return self.fail(401, "login", "log in first")
+        self.send(200, reply)
 
     def act(self, d):
         options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}
+        if self.path in people.ACTIONS:
+            return people.ACTIONS[self.path](d) or {"ok": True}
         if self.path == "/api/task":
             if d.get("frequency"):
                 options.update(frequency=d["frequency"], hour=d.get("hour"), day=d.get("day"))
@@ -216,52 +244,65 @@ class WebHandler(Handler):
         elif self.path == "/api/schedule":
             change_schedule(d.get("id"), d.get("action"))
         elif self.path == "/api/logout":
-            with lock:
-                sessions.clear()
+            c = SimpleCookie(self.headers.get("Cookie", "")).get("session")
+            with lock:  # only this browser
+                sessions.pop(digest(c.value), None)
         else:
             raise Refused("not_found", "not found")
         return {"ok": True}
 
     def login(self):
+        """Sign in, or make an account with an invitation. Either way the cookie says who this browser belongs to."""
         d = self.read_json(2_000)
         if d is None:
             return
-        now, good = time.time(), False
-        with lock:  # also serialises attempts
-            bad_logins[:] = [t for t in bad_logins if now - t < 900]
-            if len(bad_logins) >= 8:
-                return self.fail(429, "too_many", "Too many attempts. Wait 15 minutes.")
-            saved, password = setting("password"), d.get("password")
-            if saved and isinstance(password, str):
-                salt, wanted = saved.split(":")
-                good = hmac.compare_digest(hash_password(password, salt), wanted)
-            if not good:
-                bad_logins.append(now)
-                return self.fail(401, "wrong_password", "Wrong password.")
-            for k in [k for k, v in sessions.items() if v < now]:
+        now, name = time.time(), people.key_of(str(d.get("name", "")))
+        try:
+            with login_lock:  # one attempt at a time
+                bad_logins[:] = [x for x in bad_logins if now - x[0] < 900]
+                if sum(x[1] == name for x in bad_logins) >= 8 or len(bad_logins) >= 100:
+                    return self.fail(429, "too_many", "Too many attempts. Wait 15 minutes.")
+                p = people.join(d.get("code"), d.get("name"), d.get("password")) if self.path == "/api/join" else \
+                    people.sign_in(d.get("name"), d.get("password"))
+                if not p:
+                    bad_logins.append((now, name))
+                    return self.fail(401, "wrong_password", "Wrong name or password.")
+        except Refused as e:
+            if e.code == "bad_invite":
+                bad_logins.append((now, name))
+            return self.fail(400, e.code, str(e))
+        keep, cookie = d.get("keep") is True, secrets.token_urlsafe(32)
+        with lock:
+            for k in [k for k, v in sessions.items() if v[0] < now]:
                 del sessions[k]
-            cookie = secrets.token_urlsafe(32)
-            sessions[digest(cookie)] = now + SESSION_SECONDS
-        self.send(200, {"ok": True}, extra=[("Set-Cookie", f"session={cookie}; Path=/; Max-Age={SESSION_SECONDS}; HttpOnly; Secure; SameSite=Strict")])
+            sessions[digest(cookie)] = (now + (SESSION_SECONDS if keep else SHORT_SESSION), p["id"], p["password"])
+        age = f"Max-Age={SESSION_SECONDS}; " if keep else ""
+        self.send(200, {"ok": True}, extra=[("Set-Cookie", f"session={cookie}; Path=/; {age}HttpOnly; Secure; SameSite=Strict")])
 
     def worker(self):
-        pc = self.bearer("computer")
-        if not pc:
+        who = self.bearer("computer")
+        if not who:
             return self.fail(401, "token", "invalid token")
         d = self.read_json(2_000_000)
         if d is None:
             return
         try:
-            if self.path == "/worker/next":
-                return self.send(200, {"task": next_task(pc, d.get("projects"), d.get("vias"))})
-            if self.path == "/worker/beat":
-                return self.send(200, {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))})
-            if self.path == "/worker/locate":
-                return self.send(200, {"places": locate(pc, d.get("id"), d.get("map"))})
-            if self.path == "/worker/report":
-                report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),
-                       d.get("problems"), d.get("diff"), d.get("tested"))
-                return self.send(200, {"ok": True})
+            with acting(who[0]):  # a computer serves one person
+                reply = self.serve(who[1], d)
         except Refused as e:
             return self.fail(400, e.code, str(e))
-        self.fail(404, "not_found", "not found")
+        except Gone:
+            return self.fail(401, "token", "invalid token")
+        self.send(200, reply) if reply else self.fail(404, "not_found", "not found")
+
+    def serve(self, pc, d):
+        if self.path == "/worker/next":
+            return {"task": next_task(pc, d.get("projects"), d.get("vias"))}
+        if self.path == "/worker/beat":
+            return {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))}
+        if self.path == "/worker/locate":
+            return {"places": locate(pc, d.get("id"), d.get("map"))}
+        if self.path == "/worker/report":
+            report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),
+                   d.get("problems"), d.get("diff"), d.get("tested"))
+            return {"ok": True}

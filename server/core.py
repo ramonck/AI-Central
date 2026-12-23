@@ -121,6 +121,8 @@ def prepare(unlock):
     os.umask(0o077)
     path = db_path(person())
     path.parent.mkdir(parents=True, exist_ok=True)
+    if person() in _open:
+        _open.pop(person()).close()
     db = _open[person()] = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10)
     db.row_factory = sqlite3.Row
     db.executescript("""
