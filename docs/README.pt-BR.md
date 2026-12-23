@@ -10,7 +10,47 @@ Uma página web privada para todas as suas IAs. Você descreve a tarefa, e o orq
 
 Funciona com uma IA só ou com várias. Nenhuma é obrigatória.
 
-**Como montar:** [o que o servidor precisa ter](#o-que-o-servidor-precisa-ter) · [como as partes se encaixam](#como-as-partes-se-encaixam) · [as etapas, com links](#as-etapas)
+## Instalação
+
+**Cole uma linha. A Skynet faz o resto.** Sem servidor, chave de API ou administrador, e sem instalar nada antes.
+
+**Mac:** aperte ⌘ e Espaço, digite `Terminal` e aperte Enter. **Linux:** abra o terminal. Cole isto e aperte Enter:
+
+```
+curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh
+```
+
+**Windows:** abra o menu Iniciar, digite `PowerShell` e aperte Enter. Cole isto e aperte Enter:
+
+```
+irm https://ramonck.github.io/Skynet/install.ps1 | iex
+```
+
+Depois responda às perguntas e entre nas IAs que você já usa: Claude, ChatGPT ou Muse Code. Uma já basta. A página do Skynet abre sozinha, sem senha. **Da próxima vez, é só abrir o ícone do Skynet.**
+
+<details>
+<summary><b>Prefere um arquivo de dois cliques?</b></summary>
+
+[Baixar para Mac](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Mac.zip) (descompacte e abra `Skynet.command`) · [Baixar para Windows](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Windows.cmd)
+
+Fazem o mesmo que a linha. Eles não são assinados, o que é um registro pago na Apple e na Microsoft, então o sistema avisa na primeira vez:
+
+- **Mac:** ele diz que a Apple não conseguiu verificar o arquivo. Feche o aviso, abra Ajustes do Sistema > Privacidade e Segurança e clique em Abrir Mesmo Assim. A linha acima não gera esse aviso.
+- **Windows:** se aparecer "O Windows protegeu o computador", clique em Mais informações e depois em Executar assim mesmo. O navegador também pode perguntar se você quer manter o arquivo.
+</details>
+
+<details>
+<summary><b>Pastas, atualização, desinstalação</b></summary>
+
+- **Suas pastas:** na página, em Configurações, "Adicionar uma pasta de projeto" abre uma janela para escolher a pasta e o que as IAs podem fazer nela.
+- **Só neste computador:** a página responde só em `127.0.0.1`, para o navegador aberto pelo ícone. Projetos, histórico e chaves ficam em `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`). Copie essa pasta para ter um backup.
+- **Com o computador ligado:** o Skynet inicia quando você entra no computador e trabalha enquanto ele está acordado. Para tarefas a qualquer hora, ou para o celular, use [um servidor](#o-que-o-servidor-precisa-ter). Por enquanto, os projetos não passam de um para o outro.
+- **Atualizar:** cole a mesma linha de novo. Tudo continua lá.
+- **Desinstalar:** Mac e Linux: `~/.skynet-python/*/bin/python3 ~/.skynet/install.py uninstall`. Windows: `& (gi "$env:LOCALAPPDATA\SkynetPython\*\python.exe") "$env:LOCALAPPDATA\Skynet\install.py" uninstall`. Ele pergunta antes de apagar seus projetos.
+- Os vídeos dos canais também precisam do [ffmpeg](https://ffmpeg.org/download.html).
+</details>
+
+## Em resumo
 
 - **Servidor leve:** só Python, sem dependências. Nos testes, usou 34 MB de memória com uma pessoa e 66 MB com 50 contas.
 - **Arquivos no pedido:** fotos, PDF, Word, Excel, PowerPoint e texto, até 25 MB cada, pelo botão, arrastando ou colando, também no celular. A IA recebe só o texto que importa para o pedido, e imagens vão só para uma IA que provou que enxerga. Os arquivos ficam criptografados, são só de quem anexou e são apagados junto com a tarefa (30 dias) ou com o agendamento que os usa.
@@ -144,40 +184,11 @@ Um servidor atende até 50 pessoas, e cada uma tem as próprias coisas.
 - **Esqueceu a senha:** `sudo skynet as NOME password`. Os outros comandos também aceitam `as NOME`; sem isso, valem para quem instalou o servidor. `sudo skynet people` lista as contas.
 - **Atualizar de uma versão antiga:** tudo o que já existe fica com a primeira pessoa, com a mesma senha e os mesmos tokens.
 
-## Instalação
+## Um servidor sempre ligado (opcional)
 
-### No seu computador, com uma linha
+Você não precisa dele para começar. Um servidor serve para tarefas a qualquer hora, para o celular e para mais de um computador.
 
-Sem servidor, chave de API, Tailscale ou administrador, e sem instalar nada antes.
-
-**Mac ou Linux:** abra o Terminal, cole e aperte Enter:
-
-```
-curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh
-```
-
-**Windows:** abra o PowerShell, cole e aperte Enter:
-
-```
-irm https://ramonck.github.io/Skynet/install.ps1 | iex
-```
-
-**Prefere baixar e abrir com dois cliques?** [Skynet para Mac](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Mac.zip) (descompacte e abra `Skynet.command`) ou [Skynet para Windows](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Windows.cmd). Fazem o mesmo que a linha. Eles não são assinados, o que é um registro pago na Apple e na Microsoft, então na primeira vez o sistema avisa:
-
-- **Mac:** ele diz que a Apple não conseguiu verificar o arquivo. Feche o aviso, abra Ajustes do Sistema > Privacidade e Segurança e clique em Abrir Mesmo Assim. A linha acima não gera esse aviso.
-- **Windows:** se aparecer "O Windows protegeu o computador", clique em Mais informações e depois em Executar assim mesmo. O navegador também pode perguntar se você quer manter o arquivo.
-
-Ele baixa o próprio Python, pergunta quais assinaturas você tem (Claude, ChatGPT, Muse Code), instala o programa oficial de cada uma se faltar e abre o navegador para você entrar. Depois a página do Skynet abre, sem senha. Da próxima vez, use o ícone do Skynet.
-
-- **Suas pastas:** na página, em Configurações, "Adicionar uma pasta de projeto" abre uma janela para escolher a pasta e o que as IAs podem fazer nela.
-- **Só neste computador:** a página responde só em `127.0.0.1`, para o navegador aberto pelo ícone. Projetos, histórico e chaves ficam em `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`). Copie essa pasta para ter um backup.
-- **Com o computador ligado:** o Skynet inicia quando você entra no computador e trabalha enquanto ele está acordado. Para tarefas a qualquer hora, ou para o celular, use [um servidor](#o-que-o-servidor-precisa-ter). Por enquanto, os projetos não passam de um para o outro.
-- **Atualizar:** cole a mesma linha de novo. Tudo continua lá.
-- **Desinstalar:** Mac e Linux: `~/.skynet-python/*/bin/python3 ~/.skynet/install.py uninstall`. Windows: `& (gi "$env:LOCALAPPDATA\SkynetPython\*\python.exe") "$env:LOCALAPPDATA\Skynet\install.py" uninstall`. Ele pergunta antes de apagar seus projetos.
-- Os vídeos dos canais também precisam do [ffmpeg](https://ffmpeg.org/download.html).
-
-O resto desta página é opcional: um servidor que fica sempre ligado.
-
+[O que ele precisa ter](#o-que-o-servidor-precisa-ter) · [como as partes se encaixam](#como-as-partes-se-encaixam) · [as etapas, com links](#as-etapas)
 
 ### O que o servidor precisa ter
 
@@ -266,7 +277,7 @@ Abra o endereço mostrado por `sudo tailscale serve status`. Depois desligue o T
 
 **Assinaturas (Claude, ChatGPT ou Muse Code), no seu computador:**
 
-1. Nesse computador, cole [a mesma linha](#no-seu-computador-com-uma-linha). Ela encontra o seu Skynet na sua rede Tailscale. Para outro endereço, copie a linha da página, em Configurações, "Conectar um computador".
+1. Nesse computador, cole [a mesma linha](#instalação). Ela encontra o seu Skynet na sua rede Tailscale. Para outro endereço, copie a linha da página, em Configurações, "Conectar um computador".
 2. A página do seu Skynet abre. Se o código dela for igual ao da janela do instalador, clique em "Sim, conectar". Não há token para copiar.
 3. Entre nas suas assinaturas pelo navegador. O Muse Code precisa usar a assinatura própria, que não é o plano pago do app Muse: com uma chave de API ele cobraria por uso, então o Skynet não o usa.
 4. Escolha a pasta de um projeto. Para adicionar outras depois, abra o `install.py` em `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`) como em "Desinstalar" acima, com `folders` no lugar de `uninstall`.

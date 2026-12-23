@@ -14,16 +14,16 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="site/icon.png">
 <link rel="preload" href="site/saira.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site/site.css?v=2">
+<link rel="stylesheet" href="site/site.css?v=3">
 </head>
 <body>
 <header class="bar">
   <a class="mark" href="#top"><img src="site/robot.svg" alt="" width="34" height="34">Skynet</a>
   <nav>
+    <a href="#install" data-t="n4">Install</a>
     <a href="#mission" data-t="n1">How it works</a>
     <a href="#screen" data-t="n2">The screen</a>
     <a href="#channels" data-t="n3">Channels</a>
-    <a href="#install" data-t="n4">Install</a>
   </nav>
   <label class="lang"><span class="hide" data-t="lang">Language</span>
     <select id="lang"><option value="en">English</option><option value="pt">Português</option><option value="es">Español</option></select></label>
@@ -38,6 +38,27 @@
     <p class="go"><a class="btn" href="#install" data-t="go1">Install on your computer</a>
       <a class="btn line" href="https://github.com/ramonck/Skynet" data-t="go2">See it on GitHub</a></p>
   </div>
+</section>
+
+<section class="band" id="install">
+  <h2 data-t="i1">Paste one line. Skynet does the rest.</h2>
+  <p class="intro" data-t="i3">It installs what is missing, connects the subscriptions you already have and opens the page. No server, no API key, no administrator.</p>
+  <p class="away" data-t="i14" hidden>Open this page on your computer to install: ramonck.github.io/Skynet</p>
+  <div class="box">
+    <div class="os" role="group" aria-label="Your computer"><button type="button" data-pick="mac" aria-pressed="true">Mac</button><button type="button" data-pick="windows" aria-pressed="false">Windows</button><button type="button" data-pick="linux" aria-pressed="false">Linux</button></div>
+    <div class="code" data-os="mac linux"><pre><code>curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh</code></pre><button class="btn" data-t="copy">Copy</button></div>
+    <div class="code" data-os="windows" hidden><pre><code>irm https://ramonck.github.io/Skynet/install.ps1 | iex</code></pre><button class="btn" data-t="copy">Copy</button></div>
+    <ol class="how">
+      <li><b data-t="i10">Copy the line</b><span data-t="i11">The button above copies it for you.</span></li>
+      <li data-os="mac"><b data-t="i15">Paste it in Terminal</b><span data-t="i16">Press ⌘ and Space, type Terminal and press Enter. Paste the line and press Enter.</span></li>
+      <li data-os="windows" hidden><b data-t="i17">Paste it in PowerShell</b><span data-t="i18">Open the Start menu, type PowerShell and press Enter. Paste the line and press Enter.</span></li>
+      <li data-os="linux" hidden><b data-t="i19">Paste it in the terminal</b><span data-t="i20">Open the terminal, paste the line and press Enter.</span></li>
+      <li><b data-t="i21">Answer the questions</b><span data-t="i22">Sign in to the AIs you already use. The page opens by itself, and next time you just open the Skynet icon.</span></li>
+    </ol>
+    <p class="file" data-os="mac"><a href="https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Mac.zip" data-t="i12">Prefer a file to double-click? Download it for Mac</a> <span data-t="i13">It is not signed, so the Mac warns you the first time. The guide shows how to continue.</span></p>
+    <p class="file" data-os="windows" hidden><a href="https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Windows.cmd" data-t="i23">Prefer a file to double-click? Download it for Windows</a> <span data-t="i24">It is not signed, so Windows warns you the first time: click More info and then Run anyway.</span></p>
+  </div>
+  <p class="note"><a data-guide="install" href="https://github.com/ramonck/Skynet#install" data-t="i4">How to update, uninstall and choose folders</a></p>
 </section>
 
 <section class="band" id="mission">
@@ -112,31 +133,13 @@
   </div>
 </section>
 
-<section class="band" id="install">
-  <h2 data-t="i1">Paste one line and start.</h2>
-  <div class="two">
-    <div>
-      <h3 data-t="i2">On your computer, with one line</h3>
-      <p data-t="i3">Installs what is missing, connects the subscriptions you already have and opens the page. No server, no API key, no administrator.</p>
-      <p><b data-t="i10">Mac or Linux: open Terminal and paste</b></p>
-      <div class="code"><pre><code>curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh</code></pre><button data-t="copy">Copy</button></div>
-      <p><b data-t="i11">Windows: open PowerShell and paste</b></p>
-      <div class="code"><pre><code>irm https://ramonck.github.io/Skynet/install.ps1 | iex</code></pre><button data-t="copy">Copy</button></div>
-      <p><b data-t="i12">Or download and double-click</b></p>
-      <p class="go"><a class="btn line" href="https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Mac.zip">Mac</a> <a class="btn line" href="https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Windows.cmd">Windows</a></p>
-      <p data-t="i13">These files are not signed, so the system warns you the first time. The guide shows how to continue.</p>
-      <p data-t="i4">To uninstall, run <b>install.py uninstall</b>, as the guide shows.</p>
-    </div>
-    <div>
-      <h3 data-t="i5">Optional: a server that never sleeps</h3>
-      <p data-t="i6">For tasks at any hour, your phone and more than one computer. Debian 11+ or Ubuntu 22.04+, with 1 GB of memory.</p>
-      <div class="code"><pre><code>git clone https://github.com/ramonck/Skynet.git skynet
+<section class="band" id="server">
+  <h2 data-t="i5">Optional: a server that never sleeps</h2>
+  <p class="intro" data-t="i6">You do not need it to start. It is for tasks at any hour, your phone and more than one computer. Debian 11+ or Ubuntu 22.04+, with 1 GB of memory.</p>
+  <div class="code"><pre><code>git clone https://github.com/ramonck/Skynet.git skynet
 cd skynet/server
 sudo bash install.sh</code></pre><button data-t="copy">Copy</button></div>
-      <p data-t="i7">Then open it privately with Tailscale and connect your first AI on the page.</p>
-      <p><a class="btn" id="guide" href="https://github.com/ramonck/Skynet#install" data-t="i8">Read the full guide</a></p>
-    </div>
-  </div>
+  <p class="go"><a class="btn line" data-guide="server" href="https://github.com/ramonck/Skynet#a-server-that-stays-on-optional" data-t="i8">Read the full guide</a></p>
   <p class="note" data-t="i9">Early version. The tests run on Windows, Mac and Linux at every change, with simulated AIs. Use with real accounts is still being tested.</p>
 </section>
 </main>
@@ -145,8 +148,8 @@ sudo bash install.sh</code></pre><button data-t="copy">Copy</button></div>
   <p data-t="f1">Skynet is an independent project, with an original robot. It has no connection with any film or with the AI companies named here.</p>
   <p><a href="https://github.com/ramonck/Skynet">GitHub</a></p>
 </footer>
-<script src="site/text.js?v=2"></script>
-<script src="site/robot.js?v=2"></script>
-<script src="site/page.js?v=2"></script>
+<script src="site/text.js?v=3"></script>
+<script src="site/robot.js?v=3"></script>
+<script src="site/page.js?v=3"></script>
 </body>
 </html>
