@@ -45,7 +45,7 @@ def answer(name, *_):
     scene = answers.pop(0)
     time.sleep((scene[3] if scene else 2) * PACE)
     if not scene:
-        raise api.Unavailable("api", f"{name}: limit reached or too many requests.")
+        raise api.Unavailable("api_limit", f"{name}: limit reached or too many requests.")
     ai = core.one("SELECT * FROM ais WHERE name=?", name)
     usage = {"prompt_tokens": scene[1], "completion_tokens": scene[2]}
     return (scene[0], *api.charge(name, usage, True, ai["price_in"], ai["price_out"]), False)

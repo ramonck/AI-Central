@@ -28,3 +28,4 @@ main{max-width:1240px}#columns>div:first-child{display:contents}#columns{display
 @media(max-width:520px){.share{grid-template-columns:1fr auto}.share .meter{grid-column:1/-1;grid-row:2}.tile{padding:12px 10px}.tile b{font-size:19px}.steps li{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 #demo{margin:0 0 14px;padding:8px 14px;border:1px solid var(--orange);border-radius:10px;color:var(--orange);font-size:14px}
+#shares .event{padding:0 16px 12px}#shares .share+.event{padding-top:4px}

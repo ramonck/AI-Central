@@ -110,7 +110,7 @@ def work_api():
         with lock:
             sql("UPDATE ais SET paused_until=? WHERE name=?", time.time() + 900, name)
             sql("UPDATE tasks SET status='queued' WHERE id=? AND status='running' AND cancel=0", t["id"])
-            say(t["id"], name, CENTRAL, "unavailable", str(e))
+            say(t["id"], name, CENTRAL, "unavailable", f"{e.code}\n{e}")  # the page translates the code
             reassess()
             after = one("SELECT * FROM tasks WHERE id=?", t["id"])
             if after["status"] == "queued" and (after["reviewer"] if reviewing else after["ai"]) == name:  # nobody else can take it

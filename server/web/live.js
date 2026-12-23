@@ -232,7 +232,18 @@ function drawTalk() {
           ),
         );
     } else {
-      const extra = m.type === 'assign' ? t(m.text).toLowerCase() : m.text;
+      const extra =
+        m.type === 'assign'
+          ? t(m.text).toLowerCase()
+          : m.type === 'unavailable'
+            ? why({
+                code: m.text.split('\n')[0],
+                message: m.text
+                  .split('\n')
+                  .pop()
+                  .replace(m.sender + ': ', ''),
+              })
+            : m.text;
       feed.append(
         el(
           'div',
