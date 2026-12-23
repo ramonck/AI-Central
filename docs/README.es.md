@@ -30,7 +30,9 @@ Cuando un proveedor no informa el costo, completa los precios al añadir la IA y
 
 Cada proyecto es una carpeta en la página, con su repositorio, contexto, especificación e historial.
 
-- **Repositorio:** una carpeta conectada de tu computadora, o solo una dirección. Solo con la dirección, las IA no abren los archivos.
+- **Empieza en GitHub:** pega la dirección de un repositorio privado o público, o elígelo de la lista después de conectar GitHub en la página. Los públicos se pueden leer sin conectar.
+- **No hace falta una computadora:** las IA por API leen el repositorio directamente de GitHub. Los cambios van a una rama separada y llegan en un pull request, nunca a la rama principal. Claude Code y Codex siguen trabajando en tu computadora: cuando una carpeta conectada viene del mismo repositorio, Skynet la reconoce, y los cambios se guardan en esa carpeta.
+- **Clave de GitHub:** la página abre GitHub con los permisos ya completados (contenido y pull requests). Elige solo los repositorios que quieras. La clave queda cifrada en el servidor y nunca va a una IA ni a una computadora.
 - **Primero la especificación:** antes del primer cambio en los archivos, una IA escribe la especificación del proyecto, registra lo que supuso y sigue sola. Solo pregunta cuando el contexto y el historial no bastan. Puedes leer y cambiar la especificación cuando quieras.
 - **Historial:** pedidos, respuestas, preguntas y cada versión de la especificación se guardan hasta que elimines el proyecto. Cada pedido nuevo lleva solo las partes que importan, elegidas sin gastar tokens.
 - **Chat sin historial:** para cosas rápidas fuera de un proyecto. "Nuevo chat" lo borra todo, y 24 horas también. Para algo simple, tu IA de siempre es más rápida.
@@ -164,7 +166,7 @@ El servidor no puede cambiar estos permisos.
 - Quien controle el servidor puede leer las tareas y crear otras, dentro de los límites de cada `config.json`.
 - ¿Perdiste un token? Créalo de nuevo con el mismo nombre o ejecuta `sudo skynet revoke NOMBRE`.
 - **Cifrado:** pedidos, respuestas, especificaciones, contexto e historial se cifran en la base de datos (AES-256-GCM). La clave está en `/etc/skynet/history.key`, fuera de la carpeta de datos. **Guarda una copia en un gestor de contraseñas: sin ella, nadie puede recuperar el historial.**
-- **Qué protege el cifrado:** quien consiga solo la base de datos, o una copia de ella, no puede leer los textos. No protege contra quien controle el servidor encendido o sepa la contraseña de la página, y las IA que usas reciben el texto en el que trabajan. Nombres de proyectos, fechas, costos y claves de API no se cifran.
+- **Qué protege el cifrado:** quien consiga solo la base de datos, o una copia de ella, no puede leer los textos. No protege contra quien controle el servidor encendido o sepa la contraseña de la página, y las IA que usas reciben el texto en el que trabajan. La clave de GitHub también se cifra. Nombres de proyectos, fechas, costos y las claves de los proveedores de IA no.
 - **Actualizar desde una versión anterior:** los textos existentes se cifran la primera vez que Skynet inicia. Las copias hechas antes siguen legibles, así que bórralas. Para volver atrás, `sudo skynet decrypt ARCHIVO` guarda una copia legible de la base de datos.
 - Las tareas salen de la lista después de 30 días. El historial de un proyecto queda hasta que elimines el proyecto.
 

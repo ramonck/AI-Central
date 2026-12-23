@@ -27,17 +27,24 @@
       <h2 data-t="projects"></h2>
       <div id="folders"></div>
       <form id="newProject" hidden>
+        <label><span data-t="repo"></span><input id="projectRepo" list="repos" maxlength="300" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://github.com/..." required></label>
+        <datalist id="repos"></datalist>
+        <p id="githubState" role="status"></p>
+        <div id="githubConnect">
+          <ol><li><a id="githubLink" target="_blank" rel="noopener noreferrer" data-t="github_open"></a></li><li data-t="github_pick"></li><li data-t="github_paste"></li></ol>
+          <label><span data-t="github_key"></span><input id="githubKey" type="password" maxlength="255" autocomplete="off" spellcheck="false"></label>
+          <button type="button" id="githubSave" data-t="github_connect"></button>
+        </div>
+        <button type="button" id="githubForget" data-t="github_forget" hidden></button>
         <label><span data-t="project_name"></span><input id="projectName" maxlength="60" autocomplete="off" required></label>
-        <label><span data-t="repo"></span><select id="projectRepo"></select></label>
-        <label id="repoBox" hidden><span data-t="repo_address"></span><input id="repoAddress" maxlength="300" placeholder="https://github.com/..." autocomplete="off"></label>
-        <small id="repoHelp" data-t="repo_help" hidden></small>
         <label><span data-t="context"></span><textarea id="projectContext" maxlength="4000"></textarea></label>
+        <small data-t="github_share"></small>
         <div class="actions"><button class="main" data-t="create"></button><button type="button" id="cancelProject" data-t="back"></button></div>
         <p class="error" id="projectError" role="alert"></p>
       </form>
       <div id="chatPanel" class="sheet" hidden><p data-t="chat_note"></p><button type="button" id="newChat" data-t="new_chat"></button></div>
       <div id="projectPanel" class="sheet" hidden>
-        <small id="projectInfo"></small>
+        <small id="projectInfo"></small><a id="projectPull" target="_blank" rel="noopener noreferrer" data-t="pull_open" hidden></a>
         <div id="draft" hidden>
           <h3 id="draftTitle"></h3><small id="draftFor"></small><pre id="question"></pre>
           <textarea id="draftText" maxlength="12000"></textarea>
