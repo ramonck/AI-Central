@@ -12,14 +12,13 @@ import re
 import shutil
 import subprocess
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 from background import CONFIG, HERE, HOME, MAC, WINDOWS, remove_autostart, running, set_autostart, show_log, start, stop, wait_for
 from install_text import say
-from local import add_icon, open_page, prepare, remove_icon, remove_python
-from programs import NAMES, find, install as install_program, sign_in, signed_in
+from connect import hello, nearby, pair, problem
+from local import add_icon, computer_name, open_page, prepare, remove_icon, remove_python
+from programs import NAMES, TOOLS, find, install as install_program, only_app, sign_in, signed_in
 from project import git_program
 
 
@@ -69,23 +68,14 @@ def from_store():
     return ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(size), None) != 15700  # APPMODEL_ERROR_NO_PACKAGE
 
 
-def problem(server, token):
-    """Ask the server about a task that does not exist: this checks address and token without taking work."""
-    if not re.match(r"^https://|^http://127\.0\.0\.1(:|/|$)", server):
-        return say("https")
-    request = urllib.request.Request(server.rstrip("/") + "/worker/beat", b'{"id": 0}',
-                                     {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=20) as f:
-            json.load(f)
-    except urllib.error.HTTPError as e:
-        return say("rejected") if e.code == 401 else say("unreachable") + str(e)
-    except (OSError, ValueError) as e:
-        return say("certificates") if MAC and "CERTIFICATE_VERIFY_FAILED" in str(e) else say("unreachable") + str(e)
-    return None
-
-
 def ask_connection(c):
+    """Approved with one click on the page. With a token typed here only when that server is older, or the click never came."""
+    if c.get("server") and not c.get("token") and hello(c["server"]):
+        try:
+            c["token"], c["name"] = pair(c["server"], computer_name())
+            return
+        except OSError as e:
+            print(e)
     while True:
         keep = f" [{say('keep')}]" if c.get("token") else ""
         server = input(say("server") + keep + ": ").strip() or c.get("server", "")
@@ -132,6 +122,10 @@ def connect_ais():
         if program and signed_in(name, program):
             print(f"  {label}: {say('connected')}")
             continue
+        if program:
+            print(f"  {label}: {say('installed_out')}")
+        elif only_app(name):
+            print("  " + say("only_app", label.split()[0], TOOLS[name]))
         try:
             if not yes("have", label):
                 continue
@@ -167,9 +161,11 @@ def setup(address=None):
     if address and address.rstrip("/") != c.get("server", "").rstrip("/"):
         c = {k: v for k, v in c.items() if k not in ("local", "token", "port", "name")}
         c["server"] = address
-    if not c.get("server"):
-        c["local"] = True
+    if not c.get("server"):  # the first time: a Skynet that already exists comes before a new one
+        c.update(next(({"server": a} for a in nearby() if yes("found", a)), {"local": True}))
     if not c.get("local") and not (c.get("token") and not problem(c["server"], c["token"])):
+        if hello(c["server"]):  # it answers, so the token is what is wrong
+            c.pop("token", None)
         ask_connection(c)
     connect_ais()
     if not c.setdefault("projects", {}) and not c.get("local"):  # here, the page has a button for it

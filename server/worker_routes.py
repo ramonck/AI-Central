@@ -1,6 +1,7 @@
 """HTTP of the computers: `/worker/*`, always for the person who owns the token."""
 import creation
 import optimize
+import pairing
 from core import Gone, Refused, acting
 from costs import record_quota, record_quotas
 from workers import heartbeat, locate, next_task, picture, report
@@ -11,7 +12,21 @@ REPORT = ("result", "tokens", "resets", "problems", "diff", "tested", "untouched
 class Computers:
     """Part of routes.WebHandler."""
 
+    def newcomer(self):
+        """A computer without a token yet. Browsers have no business here."""
+        d = self.fail(403, "origin", "origin refused") if self.headers.get("Origin") else self.read_json(2_000)
+        if d is None:
+            return
+        try:
+            self.send(200, pairing.OUTSIDE[self.path](d))
+        except Gone:
+            self.fail(401, "token", "invalid token")
+        except Refused as e:
+            self.fail(400, e.code, str(e))
+
     def worker(self):
+        if self.path in pairing.OUTSIDE:
+            return self.newcomer()
         who = self.bearer("computer")
         if not who:
             return self.fail(401, "token", "invalid token")

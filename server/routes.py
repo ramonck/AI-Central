@@ -16,6 +16,7 @@ import media
 import moving
 import networks
 import optimize
+import pairing
 import people
 import projects
 import push
@@ -248,7 +249,7 @@ class WebHandler(Uploads, Computers, SignIn, Handler):
 
     def act(self, d):
         options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}
-        for actions in (people.ACTIONS, moving.ACTIONS, push.ACTIONS, sharing.ACTIONS, window.ACTIONS):
+        for actions in (people.ACTIONS, moving.ACTIONS, push.ACTIONS, sharing.ACTIONS, window.ACTIONS, pairing.ACTIONS):
             if self.path in actions:
                 return actions[self.path](d) or {"ok": True}
         if self.path == "/api/task":

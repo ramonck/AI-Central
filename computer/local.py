@@ -34,6 +34,10 @@ def central(c, *command):
     return r.stdout.strip().splitlines()[-1]
 
 
+def computer_name():
+    return re.sub(r"[^A-Za-z0-9._ -]+", "-", socket.gethostname().split(".")[0])[:60] or "computer"
+
+
 def free_port(wanted):
     for port in (wanted, *range(8788, 8888)):
         with socket.socket() as s:
@@ -61,7 +65,7 @@ def prepare(c):
                             "-r", str(HERE / "crypto.txt")], check=True, **QUIET)
     c["port"] = free_port(c.get("port", 8788))
     c["server"] = f"http://127.0.0.1:{c['port']}"
-    c["name"] = c.get("name") or re.sub(r"[^A-Za-z0-9._ -]+", "-", socket.gethostname().split(".")[0])[:60] or "computer"
+    c["name"] = c.get("name") or computer_name()
     c["token"] = central(c, "token", "computer", c["name"])
 
 

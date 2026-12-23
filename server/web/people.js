@@ -128,7 +128,6 @@ onSend('changePassword', 'myError', async () => {
 });
 onSend('newComputer', 'computerError', async () => {
   $('token').value = (await api('/api/computer', { name: $('computerName').value })).token;
-  drawCommands();
   $('tokenBox').hidden = false;
   $('computerName').value = '';
 });

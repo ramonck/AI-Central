@@ -261,8 +261,8 @@ Open the address shown by `sudo tailscale serve status`. Then turn Tailscale off
 
 **Subscriptions (Claude, ChatGPT or Muse Code), on your computer:**
 
-1. On the page, in Settings, under "Computers", type a name and create a token. It is shown once, with one line for Mac or Linux and another for Windows.
-2. On that computer, paste the line in Terminal or PowerShell. It installs what is missing, including Python and the AI programs, and asks for the token.
+1. On that computer, paste [the same line](#on-your-computer-with-one-line). It finds your Skynet on your Tailscale network. For another address, copy the line from the page, in Settings, "Connect a computer".
+2. Your Skynet page opens. If its code is the same as in the installer window, click "Yes, connect". There is no token to copy.
 3. Sign in to your subscriptions in the browser. Muse Code must use its subscription: with an API key it would charge per use, so Skynet does not use it.
 4. Choose the project folders. To add more later, open `install.py` in `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`) as in "Uninstall" above, with `folders` instead of `uninstall`.
 

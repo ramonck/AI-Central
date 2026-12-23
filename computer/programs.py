@@ -11,6 +11,7 @@ from quota import muse_plan
 
 WINDOWS, MAC = os.name == "nt", sys.platform == "darwin"
 NAMES = {"claude": "Claude", "codex": "ChatGPT", "muse": "Muse Code"}
+TOOLS = {"claude": "Claude Code", "codex": "Codex", "muse": "Muse Code"}
 OFFICIAL = {"claude": "https://claude.ai/install", "codex": "https://chatgpt.com/codex/install", "muse": "https://dev.meta.ai/install"}
 LOGIN = {"claude": ["auth", "login"], "codex": ["login"], "muse": ["login"]}
 
@@ -30,6 +31,16 @@ def places(name):
 
 def find(name):
     return shutil.which(name) or next((str(p) for p in places(name) if p.is_file()), None)
+
+
+def only_app(name):
+    """The maker's desktop app is here, which is easy to take for the program that Skynet runs."""
+    apps = {"claude": "Claude", "muse": "Muse"}
+    if name not in apps:
+        return False
+    if WINDOWS:
+        return name == "claude" and Path(os.environ.get("LOCALAPPDATA", "C:/"), "AnthropicClaude").exists()
+    return any((root / f"{apps[name]}.app").exists() for root in (Path("/Applications"), Path.home() / "Applications"))
 
 
 def plain():
@@ -73,7 +84,8 @@ def install(name):
     else:
         command = ["bash", "-o", "pipefail", "-c", f"curl -fsSL {OFFICIAL[name]}.sh | bash"]
     try:
-        subprocess.run(command, env=dict(plain(), CODEX_NON_INTERACTIVE="1"))
+        env = {k: v for k, v in plain().items() if k.upper() != "PSMODULEPATH"}  # from PowerShell 7, it hides commands from this older one
+        subprocess.run(command, env=dict(env, CODEX_NON_INTERACTIVE="1"))
     except OSError:
         pass
     return find(name)

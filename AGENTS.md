@@ -15,7 +15,7 @@ server/
 - `github.py`: access per person, repositories; the server as a computer, edits become a pull request
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
 - Channels: `channels.py`: create, change, state. `posts.py`: plan > write > make > publish. `script.py`: prompts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: social networks. `media.py`: public port. `fetch.py`: HTTP call to a service
-- `people.py`: accounts, invitations, tokens (`people.db`). `signin.py`: login, sessions. `sharing.py`: a project shared with a guest
+- `people.py`: accounts, invitations, tokens (`people.db`). `signin.py`: login, sessions. `pairing.py`: approves a computer. `sharing.py`: a project shared with a guest
 - `moving.py`: about the person, chats from other AIs, download. `push.py`: notifications
 - `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: `/api/*`. `worker_routes.py`: `/worker/*`. `state.py`: what the page shows
 - `central.py`: start, `LOOPS` (a pass per person, shared threads), commands. `install.sh`: systemd. `window.py`: opens the installer (`core.LOCAL`: no server apart, no password). `demo.py`: page with invented data (`demo_creation.py`)
@@ -25,7 +25,7 @@ server/web/ (new files are served automatically; link them in `index.html`, scri
 
 computer/ (runs on the user's computer)
 - `worker.py`: loop, config. `job.py`: a task: copy, work, checks, delivery. `run.py`: runs Claude, Codex, Muse. `quota.py`: plan use. `copies.py`: a copy per task, `undo`. `readiness.py`: is a repository ready for AI? `rules.py`: checks of an optimization. `commands.py`: their prompts and permissions. `browser.py`: page tests. `edits.py`: applies edits of AIs that cannot open files. `project.py`: map, excerpts, secret removal. `checks.py`: checks after an edit (syntax, project tests)
-- `install.py`: installer, menu (`setup`: what `docs/install.sh`, `install.ps1` run). `local.py`: server on this same computer, icon. `programs.py`: finds, installs, signs in the AIs. `background.py`: hidden processes, start at login. `install_text.py`: texts
+- `install.py`: installer, menu (`setup`: what `docs/install.sh`, `install.ps1` run). `local.py`: server on this same computer, icon. `programs.py`: finds, installs, signs in the AIs. `connect.py`: finds a server, pairs with it. `background.py`: hidden processes, start at login. `install_text.py`: texts
 
 docs/index.html, docs/site/: public page (`text.js`: Portuguese, Spanish)
 

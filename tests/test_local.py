@@ -5,17 +5,22 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
 import common
+import connect
 import core
+import pairing
 import people
 import push
+import routes
 import vault
 
 NAME = "SkynetLocalTest"
@@ -106,6 +111,63 @@ class Install(unittest.TestCase):
     def until(self, condition, seconds=40):
         import background
         return background.wait_for(condition, seconds)
+
+
+class Connecting(common.Base):
+    """A computer meets a server that already exists."""
+
+    def setUp(self):
+        super().setUp()
+        pairing.waiting.clear()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), routes.WebHandler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.address = f"http://127.0.0.1:{self.server.server_port}"
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        super().tearDown()
+
+    def approve(self, address):
+        code = address.split("#connect=")[1]
+        self.assertEqual(pairing.see({"code": code})["name"], "mac")
+        with core.acting(1):
+            pairing.approve({"code": code})
+        self.refused("expired", pairing.approve, {"code": code})  # once
+
+    def test_one_click_instead_of_a_token(self):
+        people.new_token("mac")
+        with mock.patch.object(connect.webbrowser, "open", self.approve), mock.patch("builtins.print"):
+            token, name = connect.pair(self.address, "mac")
+        self.assertEqual(name, "mac-2")  # the other computer of that name goes on working
+        self.assertEqual(people.token_owner(token, "computer"), (1, "mac-2"))
+        self.assertIsNone(connect.problem(self.address, token))
+        self.assertEqual(pairing.waiting, {})
+
+    def test_nothing_without_approval(self):
+        claim = "c" * 40
+        code = connect.post(self.address, "pair", {"name": "mac", "claim": claim})["code"]
+        self.assertEqual(connect.post(self.address, "paired", {"code": code, "claim": claim}), {"token": None})
+        self.refused("expired", pairing.collect, {"code": code, "claim": "d" * 40})  # another computer
+        with core.acting(1):
+            pairing.approve({"code": code})
+        self.refused("expired", pairing.collect, {"code": code, "claim": "d" * 40})
+        pairing.waiting[code]["ends"] = 0
+        self.refused("expired", pairing.collect, {"code": code, "claim": claim})
+        for _ in range(pairing.MOST):
+            pairing.ask({"name": "x", "claim": claim})
+        self.refused("too_many", pairing.ask, {"name": "x", "claim": claim})
+
+    def test_finds_the_server_in_the_network(self):
+        peers = {"a": {"DNSName": "printer.net.ts.net.", "Online": True}, "b": {"DNSName": "skynet.net.ts.net.", "Online": True},
+                 "c": {"DNSName": "phone.net.ts.net.", "Online": True, "OS": "iOS"}, "d": {"DNSName": "off.net.ts.net.", "Online": False}}
+        asked = []
+        said = mock.Mock(stdout=json.dumps({"Peer": peers}).encode())
+        with mock.patch.object(connect.shutil, "which", return_value="tailscale"), mock.patch.object(connect.subprocess, "run", return_value=said), \
+                mock.patch.object(connect, "hello", lambda a, t: asked.append(a) or "skynet" in a):
+            self.assertEqual(connect.nearby(), ["https://skynet.net.ts.net"])
+        self.assertEqual(sorted(asked), ["https://printer.net.ts.net", "https://skynet.net.ts.net"])
+        self.assertTrue(connect.hello(self.address))
 
 
 class Pieces(common.Base):
