@@ -12,7 +12,6 @@ import queue
 import re
 import sys
 import threading
-import time
 from http.server import ThreadingHTTPServer
 
 import github
@@ -69,26 +68,30 @@ def supervise(stop=None):
             else:
                 going.discard(job)
             with lock:
-                if len(threads) > READY and jobs.empty():
+                if len(threads) > READY and jobs.empty() and threading.current_thread() in threads:
                     return threads.remove(threading.current_thread())
 
     def hire():
         t = threading.Thread(target=work, daemon=True)
+        t.start()
         with lock:
             threads.append(t)
-        t.start()
 
     for _ in range(READY):
         hire()
     while not stop.is_set():
-        for job in [(loop, who) for who in people.everyone() for loop in LOOPS]:
-            if job not in going:  # the last pass may still be working
-                going.add(job)
-                jobs.put(job)
-        for _ in range(3):
-            stop.wait(1)
-            if not jobs.empty():  # everyone is busy
-                hire()
+        try:  # trouble here must never stop everyone's work
+            for job in [(loop, who) for who in people.everyone() for loop in LOOPS]:
+                if job not in going:  # the last pass may still be working
+                    going.add(job)
+                    jobs.put(job)
+            for _ in range(3):
+                stop.wait(1)
+                if not jobs.empty():  # everyone is busy
+                    hire()
+        except Exception as e:
+            print(f"supervise: {type(e).__name__}", file=sys.stderr, flush=True)
+            stop.wait(3)
     for _ in list(threads):
         jobs.put(None)
 
