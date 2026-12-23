@@ -10,7 +10,7 @@ Funciona com uma IA só ou com várias. Nenhuma é obrigatória.
 
 ```
 Página web > servidor (fila, agenda, orquestrador) > seu computador: Claude Code, Codex (ChatGPT)
-                                                   > APIs: OpenRouter, OpenAI, Gemini, Grok, outras
+                                                   > APIs: DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok, Ollama, outras
 ```
 
 - **Servidor leve:** só Python, sem dependências. Usou cerca de 60 MB de memória nos testes.
@@ -38,8 +38,8 @@ O que cada IA pode fazer:
 | | Texto e pesquisa | Ler projetos | Editar projetos |
 |---|---|---|---|
 | Claude Code | sim | sim | sim, em pastas com Git |
-| Codex (ChatGPT) | sim | trechos, se compartilhado | não |
-| API | sim, com o que o modelo já sabe | trechos, se compartilhado | não |
+| Codex (ChatGPT) | sim | trechos, se compartilhado | sim, se compartilhado, em pastas com Git |
+| API | sim, com o que o modelo já sabe | trechos, se compartilhado | sim, se compartilhado, em pastas com Git |
 
 ## Instalação
 
@@ -81,18 +81,12 @@ python3 worker.py     (Mac, Linux)
 python worker.py      (Windows)
 ```
 
-**APIs, sem precisar de computador.** No servidor:
+**APIs, sem precisar de computador.** Abra a página web: ela pede o serviço e a chave, confere a chave, mostra os modelos e testa o escolhido com uma pergunta mínima.
 
-```
-sudo skynet provider openrouter
-sudo skynet provider gemini
-sudo skynet provider my-ai https://example.com/v1/chat/completions
-sudo skynet cap 5
-```
+DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok e Ollama (modelos gratuitos na mesma máquina) já vêm prontos. Qwen, Kimi, GLM e MiniMax têm opções separadas para contas na China. Qualquer outro serviço com endpoint de chat completions no estilo da OpenAI funciona pelo endereço `https://`. Um endereço dentro da sua rede só pode ser adicionado no servidor: `sudo skynet provider minha-ia http://127.0.0.1:1234/v1`
 
-`openrouter`, `openai`, `gemini` e `grok` já vêm prontos. Outro serviço com endpoint de chat completions no estilo da OpenAI precisa do endereço. Depois, adicione os modelos na página web, com o nome exato do provedor.
+A página nunca mostra de novo uma chave salva. O teto do mês, `sudo skynet cap 5`, soma o custo que o provedor informa. O OpenRouter informa; o DeepSeek e outros podem não informar. Por isso, **defina sempre um limite de gasto também no provedor**.
 
-O teto soma o custo que o provedor informa. O OpenRouter informa, outros podem não informar. Por isso, **defina sempre um limite de gasto também no provedor**.
 
 ### 4. Opcional: pedir por um assistente
 
@@ -109,9 +103,9 @@ Informe ao assistente `https://SEU-SERVIDOR.SUA-REDE.ts.net:8443/mcp` com autent
 
 No `config.json`, para cada projeto:
 
-- `edit`: o Claude pode alterar arquivos. Só funciona em pastas com Git, para você poder desfazer. Faça um commit antes.
+- `edit`: as IAs podem alterar arquivos. Só funciona em pastas com Git, para você poder desfazer. Faça um commit antes. IAs que não são o Claude também precisam de `share`.
 - `web`: o Claude pode pesquisar na web.
-- `share`: outras IAs podem receber trechos dos arquivos. Esses trechos vão para a empresa dona da IA.
+- `share`: outras IAs podem receber trechos dos arquivos. Esses trechos vão para a empresa dona da IA. Com `edit` também ligado, elas podem propor alterações, que este computador confere e salva.
 
 O servidor não consegue mudar essas permissões.
 
@@ -133,6 +127,6 @@ O servidor não consegue mudar essas permissões.
 
 ## Situação atual
 
-Versão inicial. Foi testada em Linux com os programas reais do Claude Code e do Codex e respostas simuladas dos modelos. Falta testar Windows, Mac, Tailscale e contas reais. Imagens e vídeos ainda não são suportados.
+Versão inicial. Foi testada em Linux com os programas reais do Claude Code e do Codex e respostas simuladas dos modelos. Os provedores de API foram testados só com um serviço simulado. Falta testar Windows, Mac, Tailscale e contas reais. Imagens e vídeos ainda não são suportados.
 
 Testes: `python3 -m unittest discover tests`
