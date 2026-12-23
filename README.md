@@ -10,7 +10,7 @@ It works with a single AI or with many. None is mandatory.
 
 ```
 Web page > server (queue, schedule, orchestrator) > your computer: Claude Code, Codex (ChatGPT)
-                                                  > APIs: OpenRouter, OpenAI, Gemini, Grok, others
+                                                  > APIs: DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok, Ollama, others
 ```
 
 - **Small server:** Python only, no dependencies. It used about 60 MB of memory in tests.
@@ -38,8 +38,8 @@ What each AI can do:
 | | Text and research | Read projects | Edit projects |
 |---|---|---|---|
 | Claude Code | yes | yes | yes, in Git folders |
-| Codex (ChatGPT) | yes | excerpts, if shared | no |
-| API | yes, from what the model knows | excerpts, if shared | no |
+| Codex (ChatGPT) | yes | excerpts, if shared | yes, if shared, in Git folders |
+| API | yes, from what the model knows | excerpts, if shared | yes, if shared, in Git folders |
 
 ## Install
 
@@ -80,18 +80,11 @@ It then runs without a window and starts by itself when you log in. No administr
 
 If you used `worker.py` in an open window before, close that window.
 
-**APIs, with no computer needed.** On the server:
+**APIs, with no computer needed.** Open the web page: it asks for the service and its key, checks the key, shows the models and tests the one you choose with one tiny question.
 
-```
-sudo skynet provider openrouter
-sudo skynet provider gemini
-sudo skynet provider my-ai https://example.com/v1/chat/completions
-sudo skynet cap 5
-```
+DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok and Ollama (free models on the same machine) are built in. Qwen, Kimi, GLM and MiniMax have separate options for accounts in China. Any other service with an OpenAI-style chat completions endpoint works by its `https://` address. An address inside your own network can only be added on the server: `sudo skynet provider my-ai http://127.0.0.1:1234/v1`
 
-`openrouter`, `openai`, `gemini` and `grok` are built in. Any other service with an OpenAI-style chat completions endpoint needs its address. Then add its models on the web page, with the exact name from the provider.
-
-The cap counts the cost the provider reports. OpenRouter reports it, others may not, so **always set a spending limit at the provider too**.
+The page never shows a saved key again. The monthly cap, `sudo skynet cap 5`, adds up the cost the provider reports. OpenRouter reports it; DeepSeek and others may not. So **always set a spending limit at the provider too**.
 
 ### 4. Optional: talk through an assistant
 
@@ -108,9 +101,9 @@ Give the assistant `https://YOUR-SERVER.YOUR-TAILNET.ts.net:8443/mcp` with Beare
 
 In `config.json`, for each project:
 
-- `edit`: Claude may change files. Only works in Git folders, so you can undo. Commit first.
+- `edit`: AIs may change files. Only works in Git folders, so you can undo. Commit first. AIs other than Claude also need `share`.
 - `web`: Claude may search the web.
-- `share`: other AIs may receive excerpts of the files. Those excerpts go to the company behind the AI.
+- `share`: other AIs may receive excerpts of the files. Those excerpts go to the company behind the AI. With `edit` also on, they may propose changes, which this computer checks and saves.
 
 The server cannot change these permissions.
 
@@ -132,6 +125,6 @@ The server cannot change these permissions.
 
 ## Status
 
-Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code and Codex programs were tested only on Linux, with simulated model answers. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing. Images and video are not supported yet.
+Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code and Codex programs were tested only on Linux, with simulated model answers. The API providers were tested against a simulated service only. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing. Images and video are not supported yet.
 
 Tests: `python3 -m unittest discover tests`

@@ -110,7 +110,7 @@ class AnySingleAi(Base):
         core.sql("INSERT INTO providers VALUES('gemini','https://example.com/','k')")
 
     def test_only_api_without_any_computer(self):
-        self.with_api(lambda name, prompt: ("answer by " + name, 0.01, 9))
+        self.with_api(lambda name, *_: ("answer by " + name, 0.01, 9, False))
         team.save_ai("Gemini", "flash", ["text"], "simple", 1, "gemini")
         a, p = tasks.create_task("hard thing", level="hard")
         self.assertTrue(api.work_api())
@@ -118,7 +118,7 @@ class AnySingleAi(Base):
 
     def test_api_reads_shared_project(self):
         seen = []
-        self.with_api(lambda name, prompt: (seen.append(prompt) or "ok", 0, 1))
+        self.with_api(lambda name, prompt, *_: (seen.append(prompt) or "ok", 0, 1, False))
         team.save_ai("Gemini", "flash", ["text"], "simple", 1, "gemini")
         self.connect(())
         a, _ = tasks.create_task("look", project="shared")
@@ -130,10 +130,10 @@ class AnySingleAi(Base):
         self.assertEqual(self.task(a)["status"], "done")
 
     def test_next_ai_takes_over(self):
-        def answer(name, prompt):
+        def answer(name, *_):
             if name == "A":
                 raise api.Unavailable("api", "A: limit reached.")
-            return "by " + name, 0, 1
+            return "by " + name, 0, 1, False
         self.with_api(answer)
         team.save_ai("A", "a", ["text"], "simple", 1, "gemini")
         a, _ = tasks.create_task("x")

@@ -38,7 +38,9 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
     check(project, prompt, edit, computer)
     if parent is not None:  # follow-up: carry a short, capped context instead of the whole history
         before = find_task(parent)
-        context = f"Earlier request:\n{before['prompt'][:1500]}\n\nEarlier answer:\n{(before['result'] or '')[:5000]}\n\nNew request:\n"
+        answer = before["result"] or ""
+        answer = answer[-5000:] if before["cut"] else answer[:5000]  # to go on from a cut answer, its end is what matters
+        context = f"Earlier request:\n{before['prompt'][:1500]}\n\nEarlier answer:\n{answer}\n\nNew request:\n"
     p = plan(project, kind, prompt, ai, review, level, computer, urgent, edit)
     with lock:
         if one("SELECT COUNT(*) n FROM tasks WHERE status='queued'")["n"] >= MAX_QUEUE:

@@ -14,6 +14,7 @@ async function refresh() {
   try {
     data = await api('/api/state');
     show(true);
+    await loadPresets();
     $('notice').textContent = '';
     const { now, ...rest } = data,
       key = JSON.stringify(rest) + Math.floor(now / 60) + lang;
@@ -77,25 +78,6 @@ $('new').onsubmit = async (e) => {
   }
 };
 $('unfollow').onclick = unfollow;
-$('addAi').onsubmit = async (e) => {
-  e.preventDefault();
-  $('aiError').textContent = '';
-  try {
-    await api('/api/ai', {
-      name: $('aiName').value.trim(),
-      model: $('aiModel').value.trim(),
-      level: $('aiLevel').value,
-      priority: Number($('aiPriority').value),
-      provider: $('aiProvider').value,
-      paid: !$('aiFlat').checked,
-      kinds: [...document.querySelectorAll('.kinds:checked')].map((k) => k.value),
-    });
-    $('addAi').reset();
-    refresh();
-  } catch (x) {
-    $('aiError').textContent = why(x);
-  }
-};
 $('login').onsubmit = async (e) => {
   e.preventDefault();
   $('loginError').textContent = '';
@@ -117,6 +99,7 @@ $('lang').onchange = () => {
     localStorage.setItem('lang', lang);
   } catch {}
   translate();
+  drawConnect();
   if (data) draw();
   preview();
 };

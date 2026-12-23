@@ -10,7 +10,7 @@ Funciona con una sola IA o con varias. Ninguna es obligatoria.
 
 ```
 Página web > servidor (cola, agenda, orquestador) > tu computadora: Claude Code, Codex (ChatGPT)
-                                                  > API: OpenRouter, OpenAI, Gemini, Grok, otras
+                                                  > API: DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok, Ollama, otras
 ```
 
 - **Servidor ligero:** solo Python, sin dependencias. Usó unos 60 MB de memoria en las pruebas.
@@ -38,8 +38,8 @@ Qué puede hacer cada IA:
 | | Texto e investigación | Leer proyectos | Editar proyectos |
 |---|---|---|---|
 | Claude Code | sí | sí | sí, en carpetas con Git |
-| Codex (ChatGPT) | sí | fragmentos, si se comparte | no |
-| API | sí, con lo que el modelo ya sabe | fragmentos, si se comparte | no |
+| Codex (ChatGPT) | sí | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
+| API | sí, con lo que el modelo ya sabe | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 
 ## Instalación
 
@@ -80,18 +80,11 @@ Después funciona sin ventana y se inicia solo cuando entras a la computadora. N
 
 Si antes usabas `worker.py` en una ventana abierta, ciérrala.
 
-**API, sin necesidad de computadora.** En el servidor:
+**API, sin necesidad de computadora.** Abre la página web: pide el servicio y la clave, comprueba la clave, muestra los modelos y prueba el elegido con una pregunta mínima.
 
-```
-sudo skynet provider openrouter
-sudo skynet provider gemini
-sudo skynet provider my-ai https://example.com/v1/chat/completions
-sudo skynet cap 5
-```
+DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok y Ollama (modelos gratuitos en la misma máquina) ya vienen listos. Qwen, Kimi, GLM y MiniMax tienen opciones separadas para cuentas en China. Cualquier otro servicio con endpoint de chat completions al estilo de OpenAI funciona con su dirección `https://`. Una dirección dentro de tu red solo se puede añadir en el servidor: `sudo skynet provider mi-ia http://127.0.0.1:1234/v1`
 
-`openrouter`, `openai`, `gemini` y `grok` ya están incluidos. Otro servicio con un endpoint de chat completions al estilo de OpenAI necesita su dirección. Después añade los modelos en la página web, con el nombre exacto del proveedor.
-
-El límite suma el costo que informa el proveedor. OpenRouter lo informa, otros quizá no. Por eso, **define siempre un límite de gasto también en el proveedor**.
+La página nunca vuelve a mostrar una clave guardada. El límite del mes, `sudo skynet cap 5`, suma el costo que informa el proveedor. OpenRouter lo informa; DeepSeek y otros pueden no hacerlo. Por eso, **define siempre un límite de gasto también en el proveedor**.
 
 ### 4. Opcional: pedir por un asistente
 
@@ -108,9 +101,9 @@ Indica al asistente `https://TU-SERVIDOR.TU-RED.ts.net:8443/mcp` con autenticaci
 
 En `config.json`, para cada proyecto:
 
-- `edit`: Claude puede cambiar archivos. Solo funciona en carpetas con Git, para poder deshacer. Haz un commit antes.
+- `edit`: las IA pueden cambiar archivos. Solo funciona en carpetas con Git, para poder deshacer. Haz un commit antes. Las IA que no son Claude también necesitan `share`.
 - `web`: Claude puede buscar en la web.
-- `share`: otras IA pueden recibir fragmentos de los archivos. Esos fragmentos van a la empresa dueña de la IA.
+- `share`: otras IA pueden recibir fragmentos de los archivos. Esos fragmentos van a la empresa dueña de la IA. Con `edit` también activo, pueden proponer cambios, que esta computadora comprueba y guarda.
 
 El servidor no puede cambiar estos permisos.
 
@@ -132,6 +125,6 @@ El servidor no puede cambiar estos permisos.
 
 ## Estado
 
-Versión inicial. Las pruebas, incluido el instalador, corren en Windows, Mac y Linux con cada cambio, con una IA simulada. Los programas reales de Claude Code y Codex se probaron solo en Linux, con respuestas simuladas de los modelos. Falta probar Tailscale, cuentas reales y reiniciar de verdad una computadora Windows o Mac. Todavía no admite imágenes ni video.
+Versión inicial. Las pruebas, incluido el instalador, corren en Windows, Mac y Linux con cada cambio, con una IA simulada. Los programas reales de Claude Code y Codex se probaron solo en Linux, con respuestas simuladas de los modelos. Los proveedores de API se probaron solo con un servicio simulado. Falta probar Tailscale, cuentas reales y reiniciar de verdad una computadora Windows o Mac. Todavía no admite imágenes ni video.
 
 Pruebas: `python3 -m unittest discover tests`
