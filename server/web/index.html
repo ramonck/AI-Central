@@ -6,6 +6,7 @@
 <title>Skynet</title>
 <link rel="icon" href="skynet.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="live.css">
 </head>
 <body>
 <main>
@@ -19,6 +20,8 @@
     <header><img src="skynet.svg" alt="" width="48" height="48"><h1>Skynet</h1>
       <select id="lang" aria-label="Language"><option value="en">EN</option><option value="pt">PT</option><option value="es">ES</option></select>
       <button id="logout" data-t="logout"></button></header>
+    <p id="demo" data-t="demo" hidden></p>
+    <div id="columns"><div>
     <form id="new">
       <div id="follow" hidden><small id="followText"></small><button type="button" id="unfollow" data-t="new_topic"></button></div>
       <label><span data-t="ask"></span><textarea id="prompt" maxlength="20000" required></textarea></label>
@@ -69,6 +72,8 @@
             <label><span data-t="up_to"></span><select id="aiLevel" data-o="simple medium hard"></select></label>
             <label><span data-t="priority"></span><input id="aiPriority" type="number" min="1" max="99" value="5" required></label>
             <label class="check"><input type="checkbox" id="aiFlat"><span data-t="flat"></span></label>
+            <label><span data-t="price_in"></span><input id="aiPriceIn" type="number" min="0" max="10000" step="any"></label>
+            <label><span data-t="price_out"></span><input id="aiPriceOut" type="number" min="0" max="10000" step="any"></label>
           </div>
           <div class="checks"><label class="check"><input type="checkbox" class="kinds" value="text" checked><span data-t="text"></span></label><label class="check"><input type="checkbox" class="kinds" value="code" checked><span data-t="code"></span></label><label class="check"><input type="checkbox" class="kinds" value="research" checked><span data-t="research"></span></label></div>
         </details>
@@ -77,12 +82,17 @@
       </form>
     </section>
     <h2 data-t="computers"></h2><div class="list" id="computers"></div>
+    </div><div id="side">
+      <h2 data-t="costs"></h2><div class="panel"><div class="tiles" id="tiles"></div><div id="shares"></div></div>
+      <h2 data-t="talk"></h2><div class="panel" id="talk"></div>
+    </div></div>
   </div>
 </main>
 <script src="text.js"></script>
 <script src="ui.js"></script>
 <script src="lists.js"></script>
 <script src="connect.js"></script>
+<script src="live.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

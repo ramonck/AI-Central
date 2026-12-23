@@ -18,6 +18,14 @@ Página web > servidor (cola, agenda, orquestador) > tu computadora: Claude Code
 - **Revisión:** una segunda IA puede comprobar el resultado.
 - **Idiomas:** inglés, portugués y español.
 
+## Mira a las IA trabajando
+
+![Costos en vivo y la conversación entre las IA, con datos inventados](live.png)
+
+La página muestra, en vivo, qué dice cada IA a las demás, en qué etapa está cada tarea, por qué una tarea espera, y el costo y los tokens de cada IA. La imagen usa datos inventados. Para verlo en tu máquina, sin ninguna cuenta: `python3 server/demo.py`.
+
+Cuando un proveedor no informa el costo, completa los precios al añadir la IA y la página muestra una estimación, marcada con ≈, que también cuenta para el límite. Sin precios aparece "costo no informado".
+
 ## Cómo se elige la IA
 
 Deciden reglas fijas, así que elegir no gasta tokens.

@@ -18,6 +18,14 @@ Web page > server (queue, schedule, orchestrator) > your computer: Claude Code, 
 - **Reviews:** a second AI can check the result.
 - **Languages:** English, Portuguese and Spanish.
 
+## See the AIs working
+
+![Live costs and the conversation between the AIs, with invented data](docs/live.png)
+
+The page shows, live, what each AI says to the others, the step each task is in, why a task is waiting, and the cost and tokens of each AI. The image uses invented data. To see it on your machine without any account: `python3 server/demo.py`.
+
+When a provider does not report the cost, fill in its prices when adding the AI and the page shows an estimate, marked with ≈, that also counts towards the cap. Without prices it says "cost not reported".
+
 ## How the AI is chosen
 
 Fixed rules decide, so choosing costs no tokens.
