@@ -45,9 +45,11 @@ def open_db():
         id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, prompt TEXT, context TEXT, edit INTEGER, computer TEXT,
         origin TEXT, status TEXT, stage TEXT DEFAULT 'do', executor TEXT, action TEXT, result TEXT, cancel INTEGER DEFAULT 0,
         created REAL, started REAL, finished REAL, beat REAL, kind TEXT, level TEXT, ai TEXT, pinned INTEGER,
-        review INTEGER, reviewer TEXT, urgent INTEGER, schedule INTEGER, files TEXT, cost REAL DEFAULT 0, tokens INTEGER DEFAULT 0);
+        review INTEGER, reviewer TEXT, urgent INTEGER, schedule INTEGER, files TEXT, cost REAL DEFAULT 0, tokens INTEGER DEFAULT 0,
+        live INTEGER DEFAULT 0);
       CREATE TABLE IF NOT EXISTS ais(name TEXT PRIMARY KEY, via TEXT, model TEXT, kinds TEXT, priority INTEGER,
-        enabled INTEGER, level TEXT, provider TEXT, paid INTEGER, paused_until REAL DEFAULT 0);
+        enabled INTEGER, level TEXT, provider TEXT, paid INTEGER, paused_until REAL DEFAULT 0,
+        price_in REAL, price_out REAL);
       CREATE TABLE IF NOT EXISTS providers(name TEXT PRIMARY KEY, url TEXT, key TEXT);
       CREATE TABLE IF NOT EXISTS schedules(
         id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, prompt TEXT, kind TEXT, level TEXT, ai TEXT, review INTEGER,
@@ -56,17 +58,22 @@ def open_db():
       CREATE TABLE IF NOT EXISTS computers(name TEXT PRIMARY KEY, projects TEXT, vias TEXT, beat REAL);
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS spending(month TEXT PRIMARY KEY, dollars REAL);
+      CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, task INTEGER, at REAL, sender TEXT, receiver TEXT,
+        type TEXT, text TEXT, model TEXT, tokens INTEGER, cost REAL, seconds REAL);
+      CREATE INDEX IF NOT EXISTS messages_task ON messages(task);
+      CREATE TABLE IF NOT EXISTS usage(day TEXT, ai TEXT, calls INTEGER, tokens INTEGER, cost REAL, unpriced INTEGER, PRIMARY KEY(day, ai));
     """)
     for table, column in (  # columns added after the first version
-            ("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT"), ("tasks", "saved INTEGER DEFAULT 0"),
+            ("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT"), ("tasks", "live INTEGER DEFAULT 0"), ("tasks", "saved INTEGER DEFAULT 0"),
             # quality: verify is ok, fixed, auto (free checks only), doubt or NULL (not checked); rounds counts corrections
             ("tasks", "verify TEXT"), ("tasks", "notes TEXT"), ("tasks", "rounds INTEGER DEFAULT 0"), ("tasks", "recalled INTEGER DEFAULT 0"),
-            ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0")):  # both also inside cost and tokens
+            ("tasks", "criteria TEXT"), ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0"),  # both also inside cost and tokens
+            ("ais", "price_in REAL"), ("ais", "price_out REAL")):
         if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
             sql(f"ALTER TABLE {table} ADD COLUMN {column}")
     if not one("SELECT 1 FROM settings WHERE key='seeded'"):
-        sql("INSERT INTO ais VALUES('Claude','claude',NULL,'text,code,research',1,1,NULL,NULL,0,0)")
-        sql("INSERT INTO ais VALUES('ChatGPT','codex',NULL,'text,code,research',2,1,NULL,NULL,0,0)")
+        sql("INSERT INTO ais VALUES('Claude','claude',NULL,'text,code,research',1,1,NULL,NULL,0,0,NULL,NULL)")
+        sql("INSERT INTO ais VALUES('ChatGPT','codex',NULL,'text,code,research',2,1,NULL,NULL,0,0,NULL,NULL)")
         sql("INSERT INTO settings VALUES('seeded','1')")
 
 

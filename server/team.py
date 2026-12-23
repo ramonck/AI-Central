@@ -13,9 +13,9 @@ def has_key(ai):
     return bool(one("SELECT 1 FROM providers WHERE name=?", ai["provider"]))
 
 
-def save_ai(name, model, kinds, level="medium", priority=5, provider="openrouter", paid=True, test=None):
+def save_ai(name, model, kinds, level="medium", priority=5, provider="openrouter", paid=True, test=None, price_in=None, price_out=None):
     """Add or update an API AI. Claude and ChatGPT subscriptions are built in and used only when a computer offers them.
-    test(provider, model, paid) runs before saving and raises Refused when the AI does not answer."""
+    test(provider, model, paid, name, prices) runs before saving and raises Refused when the AI does not answer."""
     if not isinstance(name, str) or not VALID_NAME.match(name):
         raise Refused("bad_name", "Invalid name: use plain letters, numbers, spaces, dots or hyphens.")
     if not isinstance(model, str) or not VALID_MODEL.match(model):
@@ -26,14 +26,18 @@ def save_ai(name, model, kinds, level="medium", priority=5, provider="openrouter
         raise Refused("bad_level", "Invalid level or priority.")
     if not isinstance(paid, bool) or not one("SELECT 1 FROM providers WHERE name=?", provider):
         raise Refused("no_provider", "Connect this provider first.")
+    if any(p is not None and (type(p) not in (int, float) or not 0 <= p <= 10_000) for p in (price_in, price_out)) \
+            or (price_in is None) != (price_out is None):
+        raise Refused("bad_price", "Fill in both prices, in US$ per million tokens, or neither.")
     old = one("SELECT via FROM ais WHERE name=?", name)
     if old and old["via"] != "api":
         raise Refused("name_taken", "That name belongs to a subscription AI.")
     if test:
-        test(provider, model, paid)
-    sql("INSERT INTO ais VALUES(?,'api',?,?,?,1,?,?,?,0) ON CONFLICT(name) DO UPDATE SET model=excluded.model, "
+        test(provider, model, paid, name, price_in, price_out)
+    sql("INSERT INTO ais VALUES(?,'api',?,?,?,1,?,?,?,0,?,?) ON CONFLICT(name) DO UPDATE SET model=excluded.model, "
         "kinds=excluded.kinds, priority=excluded.priority, level=excluded.level, "
-        "provider=excluded.provider, paid=excluded.paid, paused_until=0", name, model, ",".join(kinds), priority, level, provider, int(paid))
+        "provider=excluded.provider, paid=excluded.paid, paused_until=0, price_in=excluded.price_in, price_out=excluded.price_out",
+        name, model, ",".join(kinds), priority, level, provider, int(paid), price_in, price_out)
 
 
 def known_ai(name):

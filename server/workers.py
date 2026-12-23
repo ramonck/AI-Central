@@ -2,9 +2,11 @@
 import json
 import time
 
-from core import Refused, VALID_NAME, lock, one, sql
 from api import ask_api
+from core import Refused, VALID_NAME, lock, one, sql
+from costs import record_usage
 from orchestrator import check_level, locator, model_for, reassess
+from talk import CENTRAL, say
 from tasks import finish, full_prompt, housekeeping
 
 def next_task(pc, projects, vias):
@@ -23,7 +25,7 @@ def next_task(pc, projects, vias):
         for t in sql("SELECT * FROM tasks WHERE status='queued' ORDER BY id"):
             if t["stage"] == "apply":  # an API AI wrote the edits; the computer that has the files checks and saves them
                 if t["project"] in patchable and t["computer"] in (None, pc):
-                    sql("UPDATE tasks SET status='running', executor=?, beat=?, action='' WHERE id=?", pc, time.time(), t["id"])
+                    sql("UPDATE tasks SET status='running', executor=?, started=?, beat=?, action='', live=0 WHERE id=?", pc, time.time(), time.time(), t["id"])
                     return {"id": t["id"], "via": "apply", "project": t["project"], "prompt": t["patch"], "edit": True, "level": t["level"]}
                 continue
             reviewing = t["stage"] == "review"
@@ -39,22 +41,23 @@ def next_task(pc, projects, vias):
             if project and (project not in allowed or (t["edit"] and not allowed[project]) or t["computer"] not in (None, pc)):
                 continue
             now, level = time.time(), check_level(t) if reviewing else t["level"]
-            sql("UPDATE tasks SET status='running', executor=?, started=?, beat=?, action='' WHERE id=?", pc, now, now, t["id"])
+            sql("UPDATE tasks SET status='running', executor=?, started=?, beat=?, action='', live=0 WHERE id=?", pc, now, now, t["id"])
             finder = locator(t) if project and t["files"] is None else None
             if finder and finder["via"] == "claude":
                 finder = {"via": "claude", "model": model_for(finder["name"], "simple")} if "claude" in vias else None
-            return {"id": t["id"], "locator": finder and {"via": finder["via"], "model": finder["model"]}, "via": ai["via"], "gather": gather, "project": project, "prompt": full_prompt(t), "edit": bool(t["edit"]) and not reviewing,
+            return {"id": t["id"], "via": ai["via"], "locator": finder and {"via": finder["via"], "model": finder["model"]}, "gather": gather,
+                    "project": project, "prompt": full_prompt(t), "edit": bool(t["edit"]) and not reviewing,
                     "level": level, "model": model_for(name, level), "web": not project and not reviewing and t["kind"] == "research"}
     return None
 
 
-def heartbeat(pc, task_id, action):
+def heartbeat(pc, task_id, action, tokens=0):
     with lock:
         sql("UPDATE computers SET beat=? WHERE name=?", time.time(), pc)
         t = one("SELECT * FROM tasks WHERE id=? AND executor=? AND status='running'", task_id, pc)
         if not t:
             return True
-        sql("UPDATE tasks SET beat=?, action=? WHERE id=?", time.time(), str(action or "")[:200], task_id)
+        sql("UPDATE tasks SET beat=?, action=?, live=? WHERE id=?", time.time(), str(action or "")[:200], whole(tokens), task_id)
         return bool(t["cancel"])
 
 
@@ -64,15 +67,20 @@ LOCATE = "You only locate files. Reply with at most 10 lines, most useful first:
 def locate(pc, task_id, files_map):
     """A cheap API AI reads the project map and names the files. Any trouble returns nothing: the task goes on without it."""
     t = one("SELECT * FROM tasks WHERE id=? AND executor=? AND status='running' AND stage='do'", task_id, pc)
-    finder = t and locator(t)
+    finder, began = t and locator(t), time.time()
     if not finder or finder["via"] != "api":
         return ""
     try:
         text, cost, tokens, _ = ask_api(finder["name"], f"Task:\n{t['prompt'][:4000]}\n\nProject map:\n{str(files_map)[:12_000]}", "simple", LOCATE)
     except Refused:
         return ""
-    sql("UPDATE tasks SET cost=cost+?, tokens=tokens+? WHERE id=?", cost, tokens, task_id)
+    sql("UPDATE tasks SET cost=cost+?, tokens=tokens+? WHERE id=?", cost or 0, tokens, task_id)
+    say(task_id, finder["name"], t["ai"], "locate", text, None, tokens, cost, time.time() - began)
     return text[:3000]
+
+
+def whole(n):
+    return n if type(n) is int and 0 <= n < 10**12 else 0
 
 
 def report(pc, task_id, status, result="", tokens=0, resets=None, problems="", diff=None, tested=False):
@@ -83,22 +91,29 @@ def report(pc, task_id, status, result="", tokens=0, resets=None, problems="", d
         t = one("SELECT * FROM tasks WHERE id=? AND executor=? AND status='running'", task_id, pc)
         if not t:
             return
-        tokens = tokens if type(tokens) is int and 0 <= tokens < 10**12 else 0
-        sql("UPDATE tasks SET tokens=tokens+?, check_tokens=check_tokens+? WHERE id=?", tokens, tokens * (t["stage"] == "review"), task_id)
+        reviewing, tokens = t["stage"] == "review", whole(tokens)
+        ai = t["reviewer"] if reviewing else t["ai"]
+        sql("UPDATE tasks SET tokens=tokens+?, check_tokens=check_tokens+?, live=0 WHERE id=?", tokens, tokens * reviewing, task_id)
+        if t["stage"] != "apply" and (status != "gathered" or tokens):
+            finder = locator(t) if status == "gathered" else None  # the computer used a cheap AI to choose the excerpts
+            record_usage(finder["name"] if finder else ai, tokens, 0)
         if status == "gathered":
             if t["cancel"]:
                 return finish(task_id, "cancelled", "")
             # edits must go back to the computer whose files the AI saw
             sql("UPDATE tasks SET status='queued', computer=CASE WHEN edit THEN executor ELSE computer END, executor=NULL, action=NULL, files=? "
                 "WHERE id=?", str(result)[:40_000], task_id)
+            say(task_id, CENTRAL, ai, "files", pc)
             return None
         if status != "no_quota":
             diff = None if diff is None else str(diff)[:40_000]  # None: an older worker that does not send it
-            return finish(task_id, status, str(result), problems=str(problems or "")[:4000], diff=diff, tested=tested is True)
+            return finish(task_id, status, str(result), *(() if t["stage"] == "apply" else (tokens, 0)),
+                          problems=str(problems or "")[:4000], diff=diff, tested=tested is True)
         now = time.time()
         resets = resets if isinstance(resets, (int, float)) and now < resets < now + 8 * 86400 else now + 3600
-        sql("UPDATE ais SET paused_until=? WHERE name=?", resets, t["reviewer"] if t["stage"] == "review" else t["ai"])
+        sql("UPDATE ais SET paused_until=? WHERE name=?", resets, ai)
         if t["cancel"]:
             return finish(task_id, "cancelled", "")
+        say(task_id, ai, CENTRAL, "quota", tokens=tokens, cost=0)
         sql("UPDATE tasks SET status='queued', executor=NULL, action=NULL WHERE id=?", task_id)
         reassess()

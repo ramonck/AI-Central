@@ -2,8 +2,9 @@
 import time
 
 from core import LEVELS, OFFLINE_AFTER, Refused, insert, lock, one, sql
-from orchestrator import ASK, computers, plan, reassess
+from orchestrator import ASK, check_level, computers, model_for, plan, reassess
 from quality import after_work, check_prompt, fix_prompt, judge, question, release_stuck
+from talk import CENTRAL, OWNER, say
 
 MAX_QUEUE = 20
 MAX_PROMPT = 20_000
@@ -34,7 +35,8 @@ def check(project, prompt, edit, computer):
 
 
 def create_task(prompt, project=None, kind="text", level=None, ai=None, review=False, edit=False, computer=None,
-                urgent=False, origin="web", schedule=None, parent=None):
+                urgent=False, origin="web", schedule=None, parent=None, criteria=None):
+    """criteria: what the check must verify besides the request; with it, the work is always checked by an AI."""
     project, computer, context = project or None, computer or None, None
     check(project, prompt, edit, computer)
     if parent is not None:  # follow-up: carry a short, capped context instead of the whole history
@@ -47,10 +49,12 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
         if one("SELECT COUNT(*) n FROM tasks WHERE status='queued'")["n"] >= MAX_QUEUE:
             raise Refused("queue_full", "The queue is full.")
         task_id = insert(
-            "INSERT INTO tasks(project,prompt,context,edit,computer,origin,status,created,kind,level,ai,pinned,review,reviewer,urgent,schedule) "
-            "VALUES(?,?,?,?,?,?,'queued',?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO tasks(project,prompt,context,edit,computer,origin,status,created,kind,level,ai,pinned,review,reviewer,urgent,schedule,criteria) "
+            "VALUES(?,?,?,?,?,?,'queued',?,?,?,?,?,?,?,?,?,?)",
             project, prompt.strip(), context, int(edit), computer, origin, time.time(), kind, p["level"], p["ai"], int(bool(ai)),
-            int(review), p["reviewer"], int(urgent), schedule)
+            int(review), p["reviewer"], int(urgent), schedule, criteria)
+        say(task_id, OWNER, CENTRAL, "ask", prompt.strip())
+        say(task_id, CENTRAL, p["ai"], "assign", p["level"], model_for(p["ai"], p["level"]))
         return task_id, p
 
 
@@ -75,26 +79,31 @@ def full_prompt(t):
         + t["prompt"] + (fix_prompt(t) if t["rounds"] else "")
 
 
-def finish(task_id, status, result, **checks):
+def finish(task_id, status, result, tokens=None, cost=None, **checks):
     """A stage ended. `checks` is what the computer found: problems, diff, tested (see quality.after_work)."""
     with lock:
         t = one("SELECT * FROM tasks WHERE id=? AND status='running'", task_id)
         if not t:
             return
-        result = result[:MAX_RESULT]
-        if t["stage"] == "review":  # the work exists already: a failed review must not lose it
-            return judge(t, status, result)
+        now, result, reviewing = time.time(), result[:MAX_RESULT], t["stage"] == "review"
+        ai, level = t["reviewer"] if reviewing else t["ai"], check_level(t) if reviewing else t["level"]
+        tell = lambda receiver, kind, text="": say(task_id, ai, receiver, kind, text, model_for(ai, level), tokens, cost, now - (t["started"] or now))
+        if reviewing:  # the work exists already: a failed review must not lose it
+            return judge(t, status, result, tell)
         if t["cancel"]:
             status = "cancelled"
         if status == "escalate":
             if t["level"] != "hard":
+                stronger = LEVELS[LEVELS.index(t["level"]) + 1]
                 sql("UPDATE tasks SET status='queued', level=?, executor=NULL, action=NULL WHERE id=?",
-                    LEVELS[LEVELS.index(t["level"]) + 1], task_id)
+                    stronger, task_id)
+                tell(CENTRAL, "escalate")
+                say(task_id, CENTRAL, ai, "assign", stronger, model_for(ai, stronger))
                 return reassess()
             status, result = "failed", "Even the highest level could not do this well. Try splitting the task."
         if status == "done" and t["stage"] == "do" and ASK in result[:40]:
-            return question(t, result)
-        after_work(t, status, result, **checks)
+            return question(t, result, tell)
+        after_work(t, status, result, tell, **checks)
 
 
 def housekeeping():
@@ -104,3 +113,4 @@ def housekeeping():
             finish(t["id"], "failed", "The computer stopped responding. Check the project before trying again.")
         release_stuck()
         sql("DELETE FROM tasks WHERE finished<?", now - KEEP_DAYS * 86400)
+        sql("DELETE FROM messages WHERE task NOT IN (SELECT id FROM tasks)")
