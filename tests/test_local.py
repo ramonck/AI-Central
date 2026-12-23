@@ -128,12 +128,18 @@ class Questions(unittest.TestCase):
         self.assertEqual(len(tried), 3)
 
     def test_an_account_without_a_plan_is_not_sent_to_the_browser_again(self):
-        for answers, plans, connected in ([True, False], [False] * 9, False), ([True, True], [False, True], True):
+        for answers, plans, connected in ([False], [False], False), ([True], [False, True], True):
             said, answers, plans = [], iter(answers), iter(plans)
             self.run_with("connect_ais", NAMES={"muse": "Muse Code"}, find=lambda name: "muse", no_plan=lambda *_: True, signed_in=lambda *_: next(plans),
                           yes=lambda *_: next(answers), say=lambda key, *_: said.append(key) or key, sign_in=lambda *_: self.fail("the browser") if connected else False)
             self.assertIn("no_plan", said)
             self.assertEqual(("browser" in said, "connected" in said), (False, connected))
+
+    def test_muse_asks_about_its_own_plan_before_the_browser(self):
+        asked = []
+        self.run_with("connect_ais", NAMES={"claude": "Claude", "muse": "Muse Code"}, find=lambda name: None, only_app=lambda _: False,
+                      yes=lambda key, *_: asked.append(key), install_program=lambda _: self.fail("installed"))
+        self.assertEqual(asked, ["have", "have_muse"])
 
     def test_online_before_the_last_question(self):
         saved, asked = [], []

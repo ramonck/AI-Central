@@ -125,14 +125,12 @@ def connect_ais():
             print(f"  {label}: {say('connected')}")
             continue
         planless = program and no_plan(name, program)
-        if planless:
-            pass  # said below, instead of sending the person to the browser again
-        elif program:
+        if program and not planless:
             print(f"  {label}: {say('installed_out')}")
-        elif only_app(name):
+        elif not program and only_app(name):
             print("  " + say("only_app", label.split()[0], TOOLS[name]))
         try:
-            if not yes("have", label):
+            if not planless and not yes("have_muse" if name == "muse" else "have", label):  # without a plan, the question comes below
                 continue
             program = program or print(say("getting", label)) or install_program(name)
             if not planless:
