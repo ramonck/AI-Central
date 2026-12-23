@@ -78,6 +78,18 @@ O Skynet verifica o trabalho antes de entregar. O esforço acompanha a tarefa:
 - A página mostra o custo das verificações em cada tarefa e no mês.
 - A verificação reduz erros. Ela não garante que não haja nenhum.
 
+## Várias pessoas
+
+Um servidor atende até 50 pessoas, e cada uma tem as próprias coisas.
+
+- **Entrar:** a página pergunta quem é você. Quem instalou o servidor escolhe um nome na primeira entrada, com a senha criada na instalação. Por padrão a sessão termina com o navegador; "Só eu uso este aparelho" mantém por 7 dias.
+- **Quem pode ter conta:** só quem for convidado por quem instalou o servidor. Clique no seu nome e em "Convidar alguém": o link vale uma vez, por 7 dias.
+- **O que é seu:** projetos, histórico, chaves de IA, acesso ao GitHub, computadores, assistentes, canais, idioma, gastos e teto. Cada pessoa tem um arquivo de banco de dados separado. Pela página, ninguém vê nem usa o que é seu, nem quem instalou o servidor.
+- **O limite disso:** quem controla a máquina como root consegue ler tudo nela. Só entre no servidor de alguém em quem você confia. Modelos gratuitos instalados no próprio servidor, como os do Ollama, podem ser usados por todos.
+- **Rede privada:** cada pessoa precisa de acesso ao servidor pelo Tailscale. Compartilhe com ela só esta máquina.
+- **Esqueceu a senha:** `sudo skynet as NOME password`. Os outros comandos também aceitam `as NOME`; sem isso, valem para quem instalou o servidor. `sudo skynet people` lista as contas.
+- **Atualizar de uma versão antiga:** tudo o que já existe fica com a primeira pessoa, com a mesma senha e os mesmos tokens.
+
 ## Instalação
 
 ### 1. Servidor
@@ -108,7 +120,7 @@ Abra o endereço mostrado por `sudo tailscale serve status`. Depois desligue o T
 **Assinaturas (Claude ou ChatGPT), no seu computador:**
 
 1. Instale o Python 3.9+ e o [Claude Code](https://claude.com/claude-code), o [Codex](https://developers.openai.com/codex) ou os dois. Entre na conta uma vez.
-2. No servidor, rode `sudo skynet token computer meu-pc`. O token aparece uma vez só.
+2. Na página, em "Computadores", digite um nome e crie o token. Ele aparece uma vez só.
 3. Copie a pasta `computer` para fora dos seus projetos e copie `config.example.json` como `config.json`.
 4. Preencha o endereço, o token e as pastas. No Windows, use `C:/Projetos/meu-site`.
 5. Rode e deixe a janela aberta:
@@ -187,7 +199,7 @@ Toda publicação leva o aviso de conteúdo feito com IA, nas redes cuja API tem
 - Segredos em formatos comuns são removidos dos resultados e trechos. O filtro não pega tudo, então não guarde segredos nos projetos.
 - Quem controlar o servidor pode ler as tarefas e criar outras, dentro dos limites de cada `config.json`.
 - Perdeu um token? Crie de novo com o mesmo nome ou rode `sudo skynet revoke NOME`.
-- **Criptografia:** pedidos, respostas, especificações, contexto e histórico ficam criptografados no banco de dados (AES-256-GCM). A chave fica em `/etc/skynet/history.key`, fora da pasta de dados. **Guarde uma cópia dela em um gerenciador de senhas: sem ela, ninguém recupera o histórico.**
+- **Criptografia:** pedidos, respostas, especificações, contexto e histórico ficam criptografados no banco de dados de cada pessoa (AES-256-GCM). A chave fica em `/etc/skynet/history.key`, fora da pasta de dados. **Guarde uma cópia dela em um gerenciador de senhas: sem ela, ninguém recupera o histórico.**
 - **O que a criptografia protege:** quem conseguir só o banco de dados, ou um backup dele, não lê os textos. Ela não protege contra quem controla o servidor ligado ou sabe a senha da página, e as IAs que você usa recebem o texto em que trabalham. A chave do GitHub também é criptografada. Nomes de projetos, datas, custos e as chaves dos provedores de IA não são.
 - **Atualizar de uma versão antiga:** os textos existentes são criptografados na primeira vez que o Skynet inicia. Backups feitos antes continuam legíveis, então apague-os. Para voltar atrás, `sudo skynet decrypt ARQUIVO` salva uma cópia legível do banco de dados.
 - As tarefas saem da lista depois de 30 dias. O histórico de um projeto fica até você apagar o projeto.
