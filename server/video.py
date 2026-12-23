@@ -2,12 +2,14 @@
 import json
 import shutil
 import subprocess
+import threading
 
 from core import Refused
 from script import captions
 
 WIDTH, HEIGHT, RATE = 720, 1280, 30
 PAUSE = 0.35  # silence after each narration
+turn = threading.Lock()  # one ffmpeg at a time on the whole server: each can use 170 MB
 LONGEST = 175  # seconds: YouTube treats up to 3 minutes as a Short
 
 
@@ -20,7 +22,8 @@ def run(program, *args, cwd):
     if not ready():
         raise Refused("no_ffmpeg", "Install ffmpeg on the server: sudo apt install ffmpeg")
     try:
-        p = subprocess.run([program, "-v", "error", *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=900)
+        with turn:
+            p = subprocess.run([program, "-v", "error", *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=900)
     except subprocess.TimeoutExpired:
         raise Refused("bad_video", "Making the video took too long.") from None
     if p.returncode:

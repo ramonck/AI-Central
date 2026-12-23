@@ -18,7 +18,7 @@ if [ -d /var/lib/ai-central ] && [ ! -e /var/lib/skynet ]; then
 fi
 rm -rf /opt/skynet
 install -d -m 755 /opt/skynet/web
-install -m 644 ./*.py ../computer/checks.py ../computer/edits.py ../computer/project.py /opt/skynet/
+install -m 644 ./*.py ../computer/checks.py ../computer/edits.py ../computer/project.py ../computer/readiness.py ../computer/rules.py /opt/skynet/
 install -m 644 web/* /opt/skynet/web/
 install -d -m 700 -o skynet -g skynet /var/lib/skynet
 # The key that encrypts the history stays outside the data folder, so a copy of the data alone cannot be read
@@ -46,6 +46,11 @@ After=network.target
 User=skynet
 Environment=SKYNET_DB=/var/lib/skynet/central.db
 Environment=SKYNET_TZ=$ZONE
+# Temporary files on disk, because /tmp is memory on many systems. PrivateTmp keeps this folder private and erases it
+Environment=TMPDIR=/var/tmp
+# Give memory back to the system after a big task instead of keeping it
+Environment=MALLOC_ARENA_MAX=2
+Environment=MALLOC_TRIM_THRESHOLD_=131072
 LoadCredential=history.key:/etc/skynet/history.key
 ExecStart=/usr/bin/python3 /opt/skynet/central.py
 Restart=on-failure

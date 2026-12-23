@@ -9,7 +9,7 @@ import common  # noqa: F401
 import checks
 import commands
 import project
-import worker
+import job
 from test_edits import block
 
 
@@ -43,7 +43,7 @@ class Checks(unittest.TestCase):
     def apply(self, new, **config):
         c = {"projects": {"p": {"folder": self.root, "edit": True, "share": True, **config}}}
         t = {"id": 1, "via": "apply", "project": "p", "edit": True, "prompt": block("a.py", "x = 1\n", new), "level": "simple"}
-        status, _, _, _, found = worker.execute(None, c, {}, t)
+        status, _, _, _, found = job.execute(None, c, {}, t)
         return status, found
 
     def test_project_tests_run(self):
@@ -58,7 +58,7 @@ class Checks(unittest.TestCase):
     def test_rejected_edits_say_why(self):
         t = {"id": 1, "via": "apply", "project": "p", "edit": True, "prompt": block("a.py", "gone\n", "y\n"), "level": "simple"}
         c = {"projects": {"p": {"folder": self.root, "edit": True, "share": True}}}
-        status, _, _, _, found = worker.execute(None, c, {}, t)
+        status, _, _, _, found = job.execute(None, c, {}, t)
         self.assertEqual(status, "failed")
         self.assertIn("not found", found["problems"])
 
@@ -79,7 +79,7 @@ class Checks(unittest.TestCase):
                 raise AssertionError("the map left the computer")
         (self.root / "big.txt").write_text("x" * 200_000)
         p = {"folder": self.root, "share": False}
-        self.assertEqual(worker.locate(Server(), {}, {}, {"id": 1, "prompt": "x", "locator": {"via": "api"}}, p), ([], 0))
+        self.assertEqual(job.locate(Server(), {}, {}, {"id": 1, "prompt": "x", "locator": {"via": "api"}}, p), ([], 0))
 
     def test_thinking_is_limited(self):
         a = commands.claude_command("claude", False, False, "haiku", False, "simple", commands.LOCATE)

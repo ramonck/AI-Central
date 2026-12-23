@@ -69,12 +69,17 @@ class Push(Base):
         self.finished(project="site", purpose="ask")
         self.finished("cancelled")
         self.finished(origin="channel")
+        self.finished(purpose="tidy")
+        part = self.finished()  # one of the AIs that divide a request: only the last part is news
+        core.sql("UPDATE tasks SET grp=?, part=1, parts=2 WHERE id=?", part, part)
+        guest = self.finished(origin="shared", seconds=30)
+        core.sql("UPDATE tasks SET shared=7 WHERE id=?", guest)
         self.finished(project="site", purpose="spec_ok")
         self.finished(seconds=0)  # too recent: may still become a question
         for status in ("running", "question", "doubt"):
             core.sql("INSERT INTO creations(project_id,title,request,status,updated) VALUES(?,'Game','x',?,?)", site, status, time.time() - 15)
         push.engine()
-        self.assertEqual([(n["kind"], n["place"]) for n in push.news()["news"]], [("failed", site), ("question", "chat"), ("question", site), ("question", site), ("ready", site)])
+        self.assertEqual([(n["kind"], n["place"]) for n in push.news()["news"]], [("ready", "s7"), ("failed", site), ("question", "chat"), ("question", site), ("question", site), ("ready", site)])
 
     def test_a_device_that_is_gone_is_forgotten(self):
         self.on()

@@ -10,7 +10,7 @@ It works with a single AI or with many. None is mandatory.
 
 **Set it up:** [what the server needs](#what-the-server-needs) · [how it fits together](#how-it-fits-together) · [the steps, with links](#the-steps)
 
-- **Small server:** Python only, no dependencies. It used 30 to 46 MB of memory in tests.
+- **Small server:** Python only, no dependencies. In tests it used 33 MB of memory for one person and 61 MB with 50 accounts.
 - **Schedules:** daily or weekly tasks, showing in advance which AIs will work.
 - **Reviews:** a second AI can check the result.
 - **Languages:** English, Portuguese and Spanish.
@@ -76,6 +76,23 @@ What each AI can do:
 | Codex (ChatGPT) | yes | excerpts, if shared | yes, if shared, in Git folders |
 | API | yes, from what the model knows | excerpts, if shared | yes, if shared, in Git folders |
 
+## Optimized for AI first
+
+An AI pays for everything it reads, so a messy repository makes every request expensive. When a project's repository comes in, Skynet measures it with plain rules, without using tokens: context file, index, size of the files and complexity.
+
+- **Not ready?** Optimizing is the project's first task, before any other request. An AI writes a short `AGENTS.md` with the index and, when it is safe, divides large files and complex functions.
+- **Safe means proved:** code is only moved in a connected folder whose tests (`check`) pass before and after, no function may disappear, and tests cannot be changed. Otherwise only the index is written, and the page says why. In projects that work straight on GitHub, the index arrives as a pull request.
+- **Before and after** are on the project's page, with what the optimization used. "Undo" takes everything back for 30 days, unless you changed the same lines later.
+- Projects you already had are measured for free, and optimized only when you send the next request.
+
+## Several AIs at once
+
+- A large request is divided into parts with separate files. The parts run together, and one last task checks the whole.
+- Your computer runs up to 3 tasks at the same time (`parallel` in `config.json`). API AIs also work side by side.
+- Each task that changes files works in its own copy of the project and brings back only what it changed. If someone changed the same lines meanwhile, it starts again from the current files instead of overwriting them.
+- The cost of each paid call is reserved before it starts, so simultaneous calls do not pass the monthly cap together. The reservation is an estimate.
+- Projects with submodules or Git LFS cannot be copied this way: one task at a time changes them, and their code is not reorganized.
+
 ## Quality check
 
 Skynet checks the work before delivering it. The effort follows the task:
@@ -115,6 +132,7 @@ One server serves up to 50 people, and each has their own things.
 - **Coming in:** the page asks who you are. Whoever installed the server chooses a name at the first sign-in, with the password created during installation. By default the session ends with the browser; "Only I use this device" keeps it for 7 days.
 - **Who can have an account:** only people invited by whoever installed the server. Click your name, then "Invite someone": the link works once, for 7 days.
 - **What is yours:** projects, history, AI keys, GitHub access, computers, assistants, channels, language, spending and cap. Each person has a separate database file. Nobody sees or uses what is yours on the page, not even whoever installed the server.
+- **Sharing a project:** off until you turn it on, in the project, one person at a time. "Only see" shows the context, spec and history. "See and send requests" also lets the person ask: the request runs on their AIs and their cap, and the answer goes into the history of the project. Guests do not change files or your spec.
 - **The limit of that:** whoever controls the machine as root can read everything on it. Only join a server of someone you trust. Free models installed on the server itself, such as Ollama, can be used by everyone.
 - **Private network:** each person needs Tailscale access to the server. Share only this machine with them.
 - **Forgotten password:** `sudo skynet as NAME password`. Other commands also accept `as NAME`; without it, they are for whoever installed the server. `sudo skynet people` lists the accounts.
@@ -130,7 +148,7 @@ A small cloud server (VPS), a mini PC or an old computer that stays on.
 |---|---|---|
 | System | Debian 11+ or Ubuntu 22.04+, with systemd | The installer uses `apt` and systemd |
 | Processor | 1 core | 2 cores make channel videos faster. No graphics card needed |
-| Memory | 1 GB | Skynet used 30 MB idle and 46 MB with API tasks running. Making a video added up to 170 MB. The service never passes 800 MB |
+| Memory | 1 GB | Idle, Skynet used 33 MB with one person and 61 MB with 50 accounts. Large texts, files and videos are read from disk in pieces. Making a video added up to 170 MB, one at a time. The service never passes 800 MB |
 | Disk | 10 GB | Skynet itself takes under 1 MB. The rest is for the system, ffmpeg, history, videos and temporary copies of repositories (up to 400 MB each) |
 | Software | Python 3.9+ | Already in these systems. The installer adds ffmpeg, used only by channels |
 | Network | Internet access, going out | No port to open on the router or firewall: Tailscale makes the private connection |

@@ -72,7 +72,7 @@ phoneTask('tryNotify', () => api('/api/push/test', {}));
 
 // A tap on a notification opens the place it is about.
 function openPlace(id) {
-  if (typeof id === 'number' ? data.projects.some((p) => p.id === id) : ['chat', 'channels', 'account'].includes(id)) go(id);
+  if (typeof id === 'number' ? data.projects.some((p) => p.id === id) : ['chat', 'channels', 'account', ...data.shared.map((s) => 's' + s.id)].includes(id)) go(id);
 }
 let wanted = new URLSearchParams(location.hash.slice(1)).get('go');
 if (wanted) history.replaceState(null, '', '/');

@@ -119,11 +119,12 @@ def mark(when):
 def happened(since, until):
     """What the owner wants to know, oldest first: kind is ready, failed or question; place is where the page shows it."""
     out = []
-    for t in sql("SELECT prompt, status, purpose, project_id, finished FROM tasks WHERE finished>? AND finished<=? AND chat<2 AND "
+    for t in sql("SELECT prompt, status, purpose, project_id, shared, finished FROM tasks WHERE finished>? AND finished<=? AND chat<2 AND (grp IS NULL OR part=parts) AND "
                  "((status IN ('done','failed','question') AND COALESCE(purpose,'build')='build') OR purpose IN ('ask','held')) AND "
                  "origin IN ('web','connector','schedule','shared')", since, until):
         kind = "question" if t["purpose"] in ("ask", "held") or t["status"] == "question" else "ready" if t["status"] == "done" else "failed"
-        out.append((t["finished"], kind, t["prompt"], t["project_id"] or "chat"))
+        place = f"s{t['shared']}" if t["shared"] else t["project_id"] or "chat"
+        out.append((t["finished"], kind, t["prompt"], place))
     for e in sql("SELECT c.name, e.stage, e.finished FROM episodes e JOIN channels c ON c.id=e.channel WHERE e.finished>? AND e.finished<=? AND e.trial=0 "
                  "AND e.stage IN ('done','failed')", since, until):
         out.append((e["finished"], "posted" if e["stage"] == "done" else "failed", e["name"], "channels"))

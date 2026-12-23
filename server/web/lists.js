@@ -23,6 +23,7 @@ function draw() {
             k.level && t(k.level),
             k.reviewer && t('reviews', k.reviewer),
             k.purpose?.startsWith('spec') && t('spec'),
+            ...pieceText(k),
             k.cut && t('cut'),
             k.tokens > 0 && k.tokens.toLocaleString(lang) + ' tokens',
             (k.cost > 0 || k.unpriced) && (k.unpriced ? t('no_price') : costText(k.ai, k.cost)),
@@ -76,7 +77,7 @@ function draw() {
   );
   if (focus) document.querySelector(`[data-id="${focus}"]`)?.focus();
   const timed = d.schedules.filter(scheduledHere);
-  $('schedulesBox').hidden = place === 'chat' && !timed.length;
+  $('schedulesBox').hidden = (place === 'chat' || !!inShared()) && !timed.length;
   fillList(
     'schedules',
     timed.map((s) =>

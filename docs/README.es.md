@@ -10,7 +10,7 @@ Funciona con una sola IA o con varias. Ninguna es obligatoria.
 
 **Cómo montarlo:** [qué necesita el servidor](#qué-necesita-el-servidor) · [cómo encajan las partes](#cómo-encajan-las-partes) · [los pasos, con enlaces](#los-pasos)
 
-- **Servidor ligero:** solo Python, sin dependencias. Usó de 30 a 46 MB de memoria en las pruebas.
+- **Servidor ligero:** solo Python, sin dependencias. En las pruebas usó 33 MB de memoria con una persona y 61 MB con 50 cuentas.
 - **Agenda:** tareas diarias o semanales, mostrando antes qué IA trabajarán.
 - **Revisión:** una segunda IA puede comprobar el resultado.
 - **Idiomas:** inglés, portugués y español.
@@ -76,6 +76,23 @@ Qué puede hacer cada IA:
 | Codex (ChatGPT) | sí | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 | API | sí, con lo que el modelo ya sabe | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 
+## Optimizado para IA antes de todo
+
+Una IA paga por todo lo que lee, así que un repositorio desordenado encarece todos los pedidos. Cuando entra el repositorio de un proyecto, Skynet lo mide con reglas simples, sin gastar tokens: archivo de contexto, índice, tamaño de los archivos y complejidad.
+
+- **¿No está listo?** Optimizar es la primera tarea del proyecto, antes de cualquier pedido. Una IA escribe un `AGENTS.md` corto con el índice y, cuando es seguro, divide archivos grandes y funciones complejas.
+- **Seguro quiere decir probado:** el código solo cambia de lugar en una carpeta conectada cuyas pruebas (`check`) pasan antes y después, ninguna función puede desaparecer y las pruebas no se pueden cambiar. Si no, solo se escribe el índice, y la página dice por qué. En los proyectos que trabajan directo en GitHub, el índice llega en un pull request.
+- **El antes y el después** están en la página del proyecto, con lo que usó la optimización. "Deshacer" lo revierte todo durante 30 días, salvo que hayas cambiado las mismas líneas después.
+- Los proyectos que ya tenías se miden gratis y solo se optimizan cuando envías el próximo pedido.
+
+## Varias IA al mismo tiempo
+
+- Un pedido grande se divide en partes con archivos separados. Las partes se ejecutan juntas, y una última tarea revisa el conjunto.
+- Tu computadora hace hasta 3 tareas a la vez (`parallel` en `config.json`). Las IA por API también trabajan en paralelo.
+- Cada tarea que cambia archivos trabaja en su propia copia del proyecto y trae de vuelta solo lo que cambió. Si alguien cambió las mismas líneas mientras tanto, empieza de nuevo desde los archivos actuales, en vez de sobrescribirlos.
+- El costo de cada llamada de pago se reserva antes de empezar, para que las llamadas simultáneas no pasen juntas el límite del mes. La reserva es una estimación.
+- Los proyectos con submódulos o Git LFS no se pueden copiar así: solo una tarea a la vez cambia los archivos, y su código no se reorganiza.
+
 ## Verificación de calidad
 
 Skynet verifica el trabajo antes de entregarlo. El esfuerzo acompaña a la tarea:
@@ -115,6 +132,7 @@ Un servidor atiende hasta 50 personas, y cada una tiene sus propias cosas.
 - **Entrar:** la página pregunta quién eres. Quien instaló el servidor elige un nombre la primera vez, con la contraseña creada en la instalación. Por defecto la sesión termina con el navegador; "Solo yo uso este dispositivo" la mantiene 7 días.
 - **Quién puede tener cuenta:** solo quien reciba una invitación de quien instaló el servidor. Haz clic en tu nombre y en "Invitar a alguien": el enlace sirve una vez, durante 7 días.
 - **Lo que es tuyo:** proyectos, historial, claves de IA, acceso a GitHub, computadoras, asistentes, canales, idioma, gastos y tope. Cada persona tiene un archivo de base de datos separado. En la página, nadie ve ni usa lo tuyo, ni siquiera quien instaló el servidor.
+- **Compartir un proyecto:** desactivado hasta que lo actives, en el propio proyecto, una persona a la vez. "Solo ver" muestra el contexto, la especificación y el historial. "Ver y hacer pedidos" también deja pedir: el pedido usa las IA y el tope de esa persona, y la respuesta entra en el historial del proyecto. Las personas invitadas no cambian archivos ni tu especificación.
 - **El límite de eso:** quien controla la máquina como root puede leer todo en ella. Entra solo en el servidor de alguien de confianza. Los modelos gratuitos instalados en el propio servidor, como los de Ollama, los pueden usar todos.
 - **Red privada:** cada persona necesita acceso al servidor por Tailscale. Comparte con ella solo esta máquina.
 - **Contraseña olvidada:** `sudo skynet as NOMBRE password`. Los demás comandos también aceptan `as NOMBRE`; sin eso, son para quien instaló el servidor. `sudo skynet people` lista las cuentas.
@@ -130,7 +148,7 @@ Un servidor pequeño en la nube (VPS), un mini PC o una computadora vieja que qu
 |---|---|---|
 | Sistema | Debian 11+ o Ubuntu 22.04+, con systemd | El instalador usa `apt` y systemd |
 | Procesador | 1 núcleo | Con 2 núcleos, los videos de los canales se hacen más rápido. No necesita tarjeta gráfica |
-| Memoria | 1 GB | Skynet usó 30 MB en reposo y 46 MB con tareas por API en curso. Hacer un video sumó hasta 170 MB. El servicio nunca pasa de 800 MB |
+| Memoria | 1 GB | En reposo, Skynet usó 33 MB con una persona y 61 MB con 50 cuentas. Los textos, archivos y videos grandes se leen del disco por partes. Hacer un video sumó hasta 170 MB, uno a la vez. El servicio nunca pasa de 800 MB |
 | Disco | 10 GB | Skynet ocupa menos de 1 MB. El resto es para el sistema, ffmpeg, el historial, los videos y las copias temporales de repositorios (hasta 400 MB cada una) |
 | Programas | Python 3.9+ | Ya viene en estos sistemas. El instalador añade ffmpeg, que solo usan los canales |
 | Red | Acceso a internet, de salida | Ningún puerto que abrir en el router o el firewall: Tailscale hace la conexión privada |

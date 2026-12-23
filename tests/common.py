@@ -27,7 +27,7 @@ PROJECTS = [{"name": "site", "edit": True}, {"name": "notes", "edit": False},
 class Base(unittest.TestCase):
     def setUp(self):
         core.open_db()
-        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "messages", "usage", "quotas", "channels", "episodes", "accounts", "projects", "history", "github", "creations", "about", "devices"):
+        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "messages", "usage", "quotas", "channels", "episodes", "accounts", "projects", "history", "chores", "holds", "github", "creations", "about", "devices"):
             core.sql("DELETE FROM " + table)
         core.db.close()
         core.open_db()
@@ -37,7 +37,7 @@ class Base(unittest.TestCase):
         for table in ("people", "invites", "tokens"):
             people.rows("DELETE FROM " + table)
         people.start()  # one person, who has no name and no password yet
-        signin.sessions.clear()
+        people.rows("DELETE FROM sessions")
         signin.bad_logins.clear()
 
     def tearDown(self):

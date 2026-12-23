@@ -3,14 +3,16 @@ import json
 import time
 
 import github
+import optimize
 from api import ask_api
 from core import Refused, VALID_NAME, lock, one, sql
 from costs import record_usage
 from orchestrator import check_level, locator, model_for, reassess
+from parallel import held
 from talk import CENTRAL, say
 from tasks import finish, full_prompt, housekeeping
 
-def next_task(pc, projects, vias):
+def next_task(pc, projects, vias, slots=1, can=()):
     """Record that a computer is alive and hand it the next task it can do.
     A folder that comes from GitHub also answers for its repository, whatever the folder is called there."""
     known, folders = [], {}
@@ -21,12 +23,13 @@ def next_task(pc, projects, vias):
             if repo and pc != github.HERE:
                 folders[repo.lower()] = p.get("name")
                 known.append(dict(p, name=repo.lower()))
-    t = pick_task(pc, known, vias)
+    t = pick_task(pc, known, vias, slots, can)
     return t and dict(t, project=folders.get(t["project"], t["project"]))
 
 
-def pick_task(pc, projects, vias):
+def pick_task(pc, projects, vias, slots, can):
     housekeeping()
+    slots, can = slots if type(slots) is int and 1 <= slots <= 8 else 1, [w for w in ("measure", "undo", "rules") if isinstance(can, (list, tuple)) and w in can]
     vias = [v for v in ("claude", "codex") if isinstance(vias, list) and v in vias]
     clean = [{"name": p["name"], "edit": p.get("edit") is True, "share": p.get("share") is True,
               "patch": p.get("patch") is True} for p in projects
@@ -34,14 +37,20 @@ def pick_task(pc, projects, vias):
     allowed, shared = {p["name"]: p["edit"] for p in clean}, {p["name"] for p in clean if p["share"]}
     patchable = {p["name"] for p in clean if p["edit"] and p["share"] and p["patch"]}  # may receive edits written by other AIs
     with lock:
-        sql("INSERT INTO computers VALUES(?,?,?,?) ON CONFLICT(name) DO UPDATE SET projects=excluded.projects, vias=excluded.vias, "
-            "beat=excluded.beat", pc, json.dumps(clean), json.dumps(vias), time.time())
+        sql("INSERT INTO computers(name,projects,vias,beat,slots,can) VALUES(?,?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET projects=excluded.projects, vias=excluded.vias, "
+            "beat=excluded.beat, slots=excluded.slots, can=excluded.can", pc, json.dumps(clean), json.dumps(vias), time.time(), slots, " ".join(can))
+        free = optimize.next_chore(pc, can, allowed)
+        if free:
+            return free
         reassess()
         for t in sql("SELECT * FROM tasks WHERE status='queued' ORDER BY id"):
+            if held(t) or (t["rules"] and "rules" not in can and t["stage"] != "review"):
+                continue
+            rules = json.loads(t["rules"]) if t["rules"] else None
             if t["stage"] == "apply":  # an API AI wrote the edits; the computer that has the files checks and saves them
                 if t["project"] in patchable and t["computer"] in (None, pc):
                     sql("UPDATE tasks SET status='running', executor=?, started=?, beat=?, action='', live=0 WHERE id=?", pc, time.time(), time.time(), t["id"])
-                    return {"id": t["id"], "via": "apply", "project": t["project"], "prompt": t["patch"], "edit": True, "level": t["level"]}
+                    return {"id": t["id"], "via": "apply", "project": t["project"], "prompt": t["patch"], "edit": True, "level": t["level"], "rules": rules}
                 continue
             reviewing = t["stage"] == "review"
             name = t["reviewer"] if reviewing else t["ai"]
@@ -61,7 +70,7 @@ def pick_task(pc, projects, vias):
             if finder and finder["via"] == "claude":
                 finder = {"via": "claude", "model": model_for(finder["name"], "simple")} if "claude" in vias else None
             return {"id": t["id"], "via": ai["via"], "locator": finder and {"via": finder["via"], "model": finder["model"]}, "gather": gather,
-                    "project": project, "prompt": full_prompt(t), "words": t["prompt"], "edit": bool(t["edit"]) and not reviewing,
+                    "project": project, "prompt": full_prompt(t), "words": t["prompt"], "rules": rules, "edit": bool(t["edit"]) and not reviewing,
                     "level": level, "model": model_for(name, level), "web": not project and not reviewing and t["kind"] == "research"}
     return None
 
