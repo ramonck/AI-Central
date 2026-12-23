@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -74,6 +75,26 @@ class Worker(unittest.TestCase):
         self.assertIn("stream-json", seen[0][0][seen[0][0].index("--input-format") + 1])
         self.assertEqual(seen[0][0][seen[0][0].index("--tools") + 1], "")
         self.assertEqual((seen[1][1], seen[1][2]), ("x", [b"\0\1\2"] * 2))
+
+    def test_codex_versions(self):
+        """The Codex inside the ChatGPT app is often older than the newest one: only what both take may be used."""
+        with tempfile.TemporaryDirectory() as d:
+            command = commands.codex_command("codex", ["shell_tool"], Path(d, "i.md"), False, "medium")
+            for new in ("--no-subagents", "--web-search", "--effort"):
+                self.assertNotIn(new, command)
+            for needed in ("--strict-config", "agents.enabled=false", 'web_search="disabled"', 'model_reasoning_effort="medium"'):
+                self.assertIn(needed, command)
+            self.assertIn('web_search="live"', commands.codex_command("codex", [], "i.md", True, "hard"))
+            real, program = commands.subprocess.run, Path(d, "codex.py")
+
+            def refuses(text):
+                program.write_text(f"import sys; assert not sys.stdin.read(); sys.stderr.write({text!r}); sys.exit(1)", "utf-8")
+                with mock.patch.object(commands.subprocess, "run", lambda cmd, **k: real([sys.executable, str(program)], **k)):
+                    return commands.codex_refuses("codex", [])
+            self.assertEqual(refuses("Warning: -c/--config is deprecated.\nNo prompt provided via stdin.\n"), "")
+            self.assertIn("--new", refuses("error: unexpected argument '--new' found\n\nUsage: codex exec\n"))
+            self.assertIn("agents", refuses("Error: unknown configuration field `agents.enabled` for -c/--config.\n"))
+        self.assertEqual(commands.codex_refuses(str(Path(d, "gone")), []), "FileNotFoundError")
 
     def test_no_terminal(self):
         a = commands.claude_command("claude", True, False)

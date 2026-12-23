@@ -26,6 +26,9 @@ function drawCreations() {
 }
 const waits = (c) => c.status === 'running' && ['trial', 'check'].includes(c.stage);
 
+/** The work ended, but no AI could judge it: different from problems that were found. */
+const unproved = (c) => c.status === 'doubt' && !c.verify && c.rounds <= 3;
+
 function card(c, isOpen) {
   const old = cards.get(c.id),
     { cost, tokens, updated, ...same } = c,
@@ -44,7 +47,7 @@ function card(c, isOpen) {
   head.type = 'button';
   head.setAttribute('aria-expanded', isOpen);
   left.append(el('span', 'title', c.title || c.request), line);
-  head.append(left, el('span', 'state ' + c.status, t('cs_' + c.status)));
+  head.append(left, el('span', 'state ' + c.status, t(unproved(c) ? 'cs_unchecked' : 'cs_' + c.status)));
   head.onclick = () => {
     openCreation = isOpen ? 0 : c.id;
     drawCreations();
@@ -60,7 +63,7 @@ function stages(c) {
     steps = el('ol', 'steps');
   names.forEach((n, i) =>
     steps.append(
-      el('li', ['failed', 'cancelled'].includes(c.status) && i === now ? 'at bad' : i < now || c.stage === 'end' ? 'ok' : i === now ? 'at' : '', stageName(n, c)),
+      el('li', ['failed', 'cancelled'].includes(c.status) && i === now ? 'at bad' : n === 'end' && c.status === 'doubt' ? 'at warn' : i < now || c.stage === 'end' ? 'ok' : i === now ? 'at' : '', stageName(n, c)),
     ),
   );
   return steps;
@@ -76,7 +79,7 @@ function inside(c) {
     if (waits(c)) box.append(el('small', '', t('testing_now')), testFrame(c));
   }
   if (c.status === 'question') box.append(el('h3', '', c.question), words(c, 'reply', 'reply'));
-  if (c.notes && ['failed', 'doubt'].includes(c.status)) box.append(el('p', 'warning', c.notes));
+  if (c.notes && ['failed', 'doubt'].includes(c.status)) box.append(el('p', 'warning', unproved(c) ? t('check_failed', c.notes) : c.notes));
   const rest = el('div');
   box.append(rest);
   api('/api/creation/' + c.id).then((d) => rest.replaceChildren(...details(c, d)), fail);

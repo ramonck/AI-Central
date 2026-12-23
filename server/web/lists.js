@@ -36,7 +36,7 @@ function draw() {
             .join(', '),
         ),
       );
-      if (checkText(k)) s.append(el('small', k.verify === 'doubt' ? 'wait' : 'good', checkText(k)));
+      if (checkText(k)) s.append(el('small', k.verify === 'doubt' || unchecked(k) ? 'wait' : 'good', checkText(k)));
       if (k.status === 'running' && k.action) s.append(el('small', 'running', k.action));
       if (k.status === 'queued') s.append(el('small', k.waiting ? 'wait' : '', waitText(k)));
       b.append(s, el('span', 'state ' + k.status, k.cancel && k.status === 'running' ? t('cancelling') : t(k.status)));

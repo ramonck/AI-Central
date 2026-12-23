@@ -19,7 +19,7 @@ One request, no questions, a finished and tested result. Code: `server/creation.
 For `folder`, the spec may end with `PARTS:`: up to 6 parts, the files each one owns and what must come before. Parts with separate files run at the same time (`server/parallel.py`), each in its own copy of the project. Then one last task looks at the whole, and only it is checked against the evals. If a part fails, one AI goes on from the files as they are. If nothing could run at the same time, it stays a single task, which is cheaper. A repository that is not ready for AI is optimized before the first stage (`server/optimize.py`).
 
 ## Rules
-- `done` means every eval passed. Anything failed or not checked ends as `doubt`, showing which.
+- `done` means every eval passed. Anything failed or not checked ends as `doubt`, showing which. The page says apart when no AI managed to check the work: if one fails at it, another tries before that.
 - Only the analysis may ask the owner, at most twice. Later doubts are decided by the AI and written down as assumptions.
 - A stage is tried 3 times. The spending cap, the queue limit and the permissions of each folder always apply; when they block, the creation waits and says why.
 - Every creation belongs to a project. Without one, a project is created, kept on the server. A GitHub address in the request opens that repository instead. A project that has files is never worked on without them: the creation waits and says why.
