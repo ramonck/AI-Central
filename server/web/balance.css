@@ -1,0 +1,4 @@
+#balance .panel{padding:14px 16px}#balance .panel>small{margin-bottom:6px}
+.plan-use{border-top:1px solid var(--line);padding:12px 0 10px}.plan-use:last-child{padding-bottom:0}.plan-use small{margin-top:4px;font-size:13px}
+.head-use{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.head-use .state{white-space:normal}
+.meter.paced{position:relative;overflow:visible}.meter.paced::after{content:"";position:absolute;left:calc(var(--even) - 1px);top:-3px;width:2px;height:12px;background:var(--text)}

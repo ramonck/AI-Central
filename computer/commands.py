@@ -67,3 +67,8 @@ def codex_command(program, off, instructions, web, level):
                     "include_apps_instructions=false"):
         a += ["-c", setting]
     return a + ["-"]
+
+
+def codex_limits_command(program, off):
+    """Only answers how much of the plan is used. No task runs here, and its terminal stays off all the same."""
+    return [program, "app-server", *(x for feature in off for x in ("--disable", feature))]

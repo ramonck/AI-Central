@@ -52,6 +52,7 @@ def enable_ai(name, enabled):
     if not isinstance(enabled, bool):
         raise Refused("bad_request", "enabled must be true or false.")
     sql("UPDATE ais SET enabled=?, paused_until=0 WHERE name=?", int(enabled), name)
+    sql("DELETE FROM quotas WHERE ai=? AND used>=1", name)  # the owner may have a new plan: try it again
 
 
 def remove_ai(name):

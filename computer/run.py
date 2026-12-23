@@ -9,6 +9,7 @@ import time
 from checks import AI_KEYS, RUNNING, WINDOWS, kill
 from commands import ESCALATE
 from project import describe, redact
+from quota import seconds
 
 MAX_RESULT = 200_000
 QUOTA = re.compile(r"(hit|reached) your (?:\w+ ){0,3}limit|usage limit|out of (?:extra )?(?:usage|credits)", re.I)
@@ -61,10 +62,11 @@ def run(server, c, t, cmd, folder, prompt):
                         state["action"] = describe(block)
             elif kind == "rate_limit_event":
                 info = e.get("rate_limit_info") or {}
-                if type(info.get("utilization")) in (int, float) and info.get("resetsAt"):  # share of the plan already used
-                    c.setdefault("quota", {})[info.get("rateLimitType") or "plan"] = [info["utilization"], info["resetsAt"]]
-                if info.get("status") == "rejected":
-                    resets = info.get("resetsAt")
+                span = info.get("rateLimitType") or "plan"
+                if type(info.get("utilization")) in (int, float) and info.get("resetsAt") and "overage" not in span:  # share of the plan already used
+                    c.setdefault("quota", {})[span] = [info["utilization"], seconds(info["resetsAt"])]
+                if info.get("status") == "rejected" and info.get("resetsAt"):
+                    resets, c.setdefault("limit", {})[t["id"]] = seconds(info["resetsAt"]), span
             elif kind == "result":
                 final, failed, u = e.get("result"), bool(e.get("is_error")), e.get("usage") or {}
                 tokens = sum(int(u.get(k) or 0) for k in USAGE)

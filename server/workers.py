@@ -2,14 +2,17 @@
 import json
 import time
 
+import creation
 import github
 import optimize
 from api import ask_api
+from balance import full_until
 from core import Refused, VALID_NAME, lock, one, sql
-from costs import record_usage
+from costs import record_quota, record_quotas, record_usage
 from orchestrator import check_level, locator, model_for, reassess
 from parallel import held
 from talk import CENTRAL, say
+from team import known_ai
 from tasks import finish, full_prompt, housekeeping
 
 def next_task(pc, projects, vias, slots=1, can=()):
@@ -58,13 +61,14 @@ def pick_task(pc, projects, vias, slots, can):
             project = None if reviewing else t["project"]
             # an API AI works on the server, but a computer must first pick the project excerpts
             gather = bool(ai and ai["via"] == "api" and project and t["files"] is None)
-            if not ai or (ai["via"] not in vias and not gather):
+            level = check_level(t) if reviewing else t["level"]
+            if not ai or (ai["via"] not in vias and not gather) or full_until(ai, level) > time.time():
                 continue
             if project and ai["via"] != "claude" and project not in (patchable if t["edit"] else shared):
                 continue
             if project and (project not in allowed or (t["edit"] and not allowed[project]) or t["computer"] not in (None, pc)):
                 continue
-            now, level = time.time(), check_level(t) if reviewing else t["level"]
+            now = time.time()
             sql("UPDATE tasks SET status='running', executor=?, started=?, beat=?, action='', live=0 WHERE id=?", pc, now, now, t["id"])
             finder = locator(t) if project and t["files"] is None else None
             if finder and finder["via"] == "claude":
@@ -107,8 +111,10 @@ def whole(n):
     return n if type(n) is int and 0 <= n < 10**12 else 0
 
 
-def report(pc, task_id, status, result="", tokens=0, resets=None, problems="", diff=None, tested=False):
-    """Besides the normal endings: 'escalate' (needs a stronger model), 'gathered' (project excerpts) and 'no_quota' (subscription limit reached)."""
+def report(pc, task_id, status, result="", tokens=0, resets=None, problems="", diff=None, tested=False,
+           untouched=False, limit=None):
+    """Besides the normal endings: 'escalate' (needs a stronger model), 'gathered' (project excerpts) and 'no_quota' (subscription limit reached).
+    `limit`: which one was reached. `untouched`: failed before changing any file."""
     if status not in ("done", "failed", "cancelled", "escalate", "gathered", "no_quota"):
         raise Refused("bad_request", "Invalid status.")
     with lock:
@@ -132,12 +138,42 @@ def report(pc, task_id, status, result="", tokens=0, resets=None, problems="", d
         if status != "no_quota":
             diff = None if diff is None else str(diff)[:40_000]  # None: an older worker that does not send it
             return finish(task_id, status, str(result), *(() if t["stage"] == "apply" else (tokens, 0)),
-                          problems=str(problems or "")[:4000], diff=diff, tested=tested is True)
+                          problems=str(problems or "")[:4000], diff=diff, tested=tested is True, untouched=untouched is True)
         now = time.time()
         resets = resets if isinstance(resets, (int, float)) and now < resets < now + 8 * 86400 else now + 3600
-        sql("UPDATE ais SET paused_until=? WHERE name=?", resets, ai)
+        # a weekly limit of one Claude model leaves the other models free
+        one_model = str(limit) in ("seven_day_opus", "seven_day_sonnet")
+        if one_model:
+            record_quota("claude", {limit: [1, resets]})
+        else:
+            sql("UPDATE ais SET paused_until=? WHERE name=?", resets, ai)
         if t["cancel"]:
             return finish(task_id, "cancelled", "")
         say(task_id, ai, CENTRAL, "quota", tokens=tokens, cost=0)
         sql("UPDATE tasks SET status='queued', executor=NULL, action=NULL WHERE id=?", task_id)
         reassess()
+        if one_model and not full_until(known_ai(ai), check_level(t) if reviewing else t["level"]):
+            sql("UPDATE ais SET paused_until=? WHERE name=?", resets, ai)  # it was another model than expected: do not run in circles
+
+
+REPORT = ("result", "tokens", "resets", "problems", "diff", "tested", "untouched", "limit")
+
+
+def serve(path, pc, d):
+    """The /worker/ addresses. None: there is no such address."""
+    if path == "/worker/next":
+        record_quotas(d.get("quotas"))
+        task = next_task(pc, d.get("projects"), d.get("vias"), d.get("slots"), d.get("can"))
+        return {"task": task, "page": creation.next_page() if d.get("browser") is True and not task else None}
+    if path == "/worker/ran":
+        return creation.act("/ran", d)
+    if path == "/worker/beat":
+        return {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))}
+    if path == "/worker/locate":
+        return {"places": locate(pc, d.get("id"), d.get("map"))}
+    if path == "/worker/chore":
+        return optimize.received(d.get("id"), d.get("found"))
+    if path == "/worker/report":
+        record_quota("claude", d.get("quota"))
+        report(pc, d.get("id"), d.get("status"), **{k: d[k] for k in REPORT if k in d})
+        return {"ok": True}

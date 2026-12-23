@@ -20,6 +20,7 @@ from checks import RUNNING, kill
 from commands import codex_features
 from job import chore, execute
 from project import github_name, redact
+from quota import Reader
 
 HERE = Path(__file__).resolve().parent
 CAN = ["measure", "undo", "rules"]  # what this version does besides running AIs
@@ -76,7 +77,7 @@ def main():
     browser = find_browser(c.get("browser"))
     if not programs and not browser and not any(p["share"] for p in c["projects"].values()):
         sys.exit("Nothing to do here: install Claude Code or Codex and log in, or mark a project as shared for API AIs.")
-    server, warned = Server(c), False
+    server, warned, c["reader"] = Server(c), False, Reader(programs, c.get("codex_off"))
     hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": list(programs),
              "browser": bool(browser), "slots": c["parallel"], "can": CAN}
     places = threading.Semaphore(c["parallel"])
@@ -84,7 +85,7 @@ def main():
     while True:
         places.acquire()  # with every place taken, each task tells the server that this computer is alive
         try:
-            answer, warned = server.call("next", hello), False
+            answer, warned = server.call("next", dict(hello, quotas=c["reader"].take())), False
             t, page = answer["task"], answer.get("page")
             if page:
                 places.release()
@@ -119,7 +120,9 @@ def attend(server, c, programs, t, places):
             status, text, tokens, resets, checks = execute(server, c, programs, t)
         except Exception as e:
             status, text, tokens, resets, checks = "failed", f"Worker error: {type(e).__name__}: {redact(str(e))}", 0, None, {}
-        tell(server, "report", {"id": t["id"], "status": status, "result": text, "tokens": tokens, "resets": resets, "quota": c.get("quota"), **checks})
+        tell(server, "report", {"id": t["id"], "status": status, "result": text, "tokens": tokens, "resets": resets, "quota": c.pop("quota", None),
+                               "limit": c.get("limit", {}).pop(t["id"], None), **checks})
+        c["reader"].soon()
         print(f"Task #{t['id']}: {status}", flush=True)
     finally:
         places.release()

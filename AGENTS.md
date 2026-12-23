@@ -1,9 +1,9 @@
 # Skynet: index for any AI agent
-Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here, open only that one; use `grep -n "def name"` for the rest. READMEs are for people: skip them unless you change them.
+Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here, open only that one; use `grep -n "def name"` for the rest.
 
 server/
 - `core.py`: settings, limits, `Refused`, one database per person: `sql`, `one`, `insert` act on whoever `acting(id)` set for this thread (tables in `prepare`; `home()` for files; `SECRET` lists the encrypted columns). `vault.py`: AES-256-GCM and the key
-- `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending, cap, `reserve`, use and quota per AI. `rates.py`: dollar rate, to show costs in reais
+- `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending, cap, `reserve`, use and quota per AI. `balance.py`: spares the plans used most. `rates.py`: dollar rate
 - `orchestrator.py`: `choose` picks the AI, `guess_level`, `checker`, `locator`, `plan`, `reassess`
 - `tasks.py`: create, cancel, `full_prompt`, `finish`. `schedules.py`: daily and weekly
 - `quality.py`: after an answer: check (`judge`), correction (`again`), `question`: history first, then the owner
@@ -16,13 +16,13 @@ server/
 - Channels that post by themselves: `channels.py`: create, change, state. `posts.py`: each post, plan > write > make > publish. `script.py`: prompts and rules of the scripts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: YouTube, Instagram, TikTok. `media.py`: public port of the files being posted. `fetch.py`: HTTP call to a service
 - `people.py`: accounts, invitations, tokens (`people.db`). `signin.py`: login, sessions
 - `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`
-- `central.py`: start, `LOOPS` (one thread per person each), commands. `install.sh`: systemd. `demo.py`: the page with invented data (`demo_creation.py`)
+- `central.py`: start, `LOOPS` (one thread per person each), commands. `install.sh`: systemd. `demo.py`: page with invented data (`demo_creation.py`)
 
 server/web/ (new files are served automatically; link them in `index.html`, scripts in `scripts.html`)
-- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `check.js`: texts and outcome of the quality check. `connect.js`: connects an AI. `projects.js`, `projects.css`: folders, spec, history, chat (texts in `text_projects.js`), `ready.js`: is the repository ready for AI. `channels.js`, `channels.css`: channels (texts in `text-channels.js`). `create.html`, `create.js`, `create.css`: creations (texts in `text_create.js`). `app.js`: refresh, forms. `people.js`, `people.css`, `account.html`: sign-in, account, invitations (texts in `text_people.js`). `style.css`
+- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: costs, AI conversation. `check.js`: quality check. `balance.html`, `balance.js`, `balance.css`: use of the plans. `connect.js`: connects an AI. `projects.js`, `projects.css`: folders, spec, history, chat (texts in `text_projects.js`), `ready.js`: is the repository ready for AI. `channels.js`, `channels.css`: channels (texts in `text-channels.js`). `create.html`, `create.js`, `create.css`: creations (texts in `text_create.js`). `app.js`: refresh, forms. `people.js`, `people.css`, `account.html`: accounts (texts in `text_people.js`). `style.css`
 
 computer/ (runs on the user's computer)
-- `worker.py`: loop, config. `job.py`: one task: copy, work, checks, delivery. `run.py`: runs Claude Code or Codex. `copies.py`: a copy of the project per task, `undo`. `readiness.py`: is a repository ready for AI? `rules.py`: free checks of an optimization. `commands.py`: prompts and permissions of Claude Code and Codex. `browser.py`: page tests in the browser. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit (what changed, syntax, project tests)
+- `worker.py`: loop, config. `job.py`: one task: copy, work, checks, delivery. `run.py`: runs Claude Code or Codex. `quota.py`: how much of a plan is used. `copies.py`: a copy of the project per task, `undo`. `readiness.py`: is a repository ready for AI? `rules.py`: free checks of an optimization. `commands.py`: prompts and permissions of Claude Code and Codex. `browser.py`: page tests in the browser. `edits.py`: applies edits of AIs that cannot open files. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit
 - `install.py`: installer, menu. `background.py`: hidden process, start at login. `install_text.py`: its texts
 
 tests/: one file per area, `common.py` is the base. Run: `python3 -m unittest discover tests` (one: add `-p test_tasks.py`)

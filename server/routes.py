@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler
 
 import created
 import creation
+import balance
 import channels
 import github
 import history
@@ -19,7 +20,7 @@ import spec
 import studio
 from api import test_api
 from core import Gone, HERE, Refused, TZ, acting, one, setting, sql
-from costs import cap, costs, record_quota, spent
+from costs import cap, costs, spent
 from mcp import answer_mcp
 from orchestrator import computers, explain, plan
 from providers import PRESETS
@@ -30,7 +31,7 @@ from tasks import cancel_task, delete_project, find_task, housekeeping, new_chat
 from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
 from pages import SANDBOX
 from waiting import waiting
-from workers import heartbeat, locate, next_task, report
+from workers import serve
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -146,7 +147,7 @@ class WebHandler(SignIn, Handler):
                 t["waiting"] = waiting(find_task(t["id"])) if t["status"] == "queued" else None
             return self.send(200, {
                 "now": time.time(), "computers": [c for c in computers() if c["name"] != github.HERE], "ais": ais(), "schedules": schedules,
-                "tasks": tasks, "costs": costs(), "me": people.me(), "projects": projects.overview(), "creations": created.overview(),
+                "tasks": tasks, "costs": costs(), "balance": balance.view(), "me": people.me(), "projects": projects.overview(), "creations": created.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
                 "demo": setting("demo") == "1", "spent": spent(), "cap": cap(), "dollar": rate(),
                 "channels": channels.state(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
@@ -229,6 +230,8 @@ class WebHandler(SignIn, Handler):
             enable_ai(d.get("name"), d.get("enabled"))
         elif self.path == "/api/ai/model":
             pin_model(d.get("name"), d.get("model"))
+        elif self.path == "/api/balance":
+            balance.switch(d.get("on"))
         elif self.path == "/api/ai/remove":
             remove_ai(d.get("name"))
         elif self.path.startswith("/api/creation"):
@@ -286,27 +289,9 @@ class WebHandler(SignIn, Handler):
             return
         try:
             with acting(who[0]):  # a computer serves one person
-                reply = self.serve(who[1], d)
+                reply = serve(self.path, who[1], d)
         except Refused as e:
             return self.fail(400, e.code, str(e))
         except Gone:
             return self.fail(401, "token", "invalid token")
         self.send(200, reply) if reply else self.fail(404, "not_found", "not found")
-
-    def serve(self, pc, d):
-        if self.path == "/worker/next":
-            task = next_task(pc, d.get("projects"), d.get("vias"), d.get("slots"), d.get("can"))
-            return {"task": task, "page": creation.next_page() if d.get("browser") is True and not task else None}
-        if self.path == "/worker/ran":
-            return creation.act("/ran", d)
-        if self.path == "/worker/beat":
-            return {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))}
-        if self.path == "/worker/locate":
-            return {"places": locate(pc, d.get("id"), d.get("map"))}
-        if self.path == "/worker/chore":
-            return optimize.received(d.get("id"), d.get("found"))
-        if self.path == "/worker/report":
-            record_quota("claude", d.get("quota"))
-            report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),
-                   d.get("problems"), d.get("diff"), d.get("tested"))
-            return {"ok": True}

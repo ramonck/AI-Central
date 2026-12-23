@@ -52,6 +52,14 @@ function waitText(k) {
     return t('w_offline', w.computers.join(', ')) + (w.then && w.until > data.now ? t('w_then', clockTime(w.until), w.then) : '');
   return t('w_' + w.code, w.ai, w.until && clockTime(w.until));
 }
+const meter = (part, color) => {
+  const m = el('div', 'meter'),
+    i = el('i');
+  i.style.width = Math.min(100, part * 100) + '%';
+  if (color) i.style.background = color;
+  m.append(i);
+  return m;
+};
 function drawCosts() {
   $('demo').hidden = !data.demo;
   const { paid, included } = data.costs,
@@ -62,14 +70,6 @@ function drawCosts() {
     x.append(el('small', '', label), el('b', '', value));
     if (note) x.append(note instanceof Node ? note : el('small', '', note));
     return x;
-  };
-  const meter = (part, color) => {
-    const m = el('div', 'meter'),
-      i = el('i');
-    i.style.width = Math.min(100, part * 100) + '%';
-    if (color) i.style.background = color;
-    m.append(i);
-    return m;
   };
   const month = tile(
       t('this_month'),

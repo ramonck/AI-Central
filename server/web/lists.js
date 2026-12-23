@@ -3,6 +3,7 @@ function draw() {
   const d = data,
     focus = document.activeElement?.dataset?.id;
   drawCosts();
+  drawBalance();
   drawChannels();
   drawProjects();
   fillList(

@@ -34,8 +34,8 @@ def execute(server, c, programs, t):
         status, text, tokens, resets = work(server, c, programs, dict(t, copied=True), dict(p, folder=copy.place))
         if status == "rejected":  # the AI can write the edits again
             return "failed", text, tokens, resets, {"problems": text}
-        if status != "done":
-            return status, text, tokens, resets, {}
+        if status != "done":  # it happened in the copy, so another AI can start again
+            return status, text, tokens, resets, {"untouched": status == "failed"}
         names, diff = copy.finish()
         problems, tested, strict = broken_files(copy, names), None, t.get("rules")
         if strict:

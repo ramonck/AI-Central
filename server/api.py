@@ -6,7 +6,7 @@ import time
 
 from core import LEVELS, Refused, acting, lock, one, person, sql
 from costs import cap, month, price, record_usage, release, reserve, spent
-from orchestrator import ASK, ESCALATE, check_level, choose, reassess
+from orchestrator import ASK, ESCALATE, check_level, choose, gave_up, reassess
 from parallel import held
 from providers import MAX_SECONDS, ApiError, chat
 from talk import CENTRAL, say
@@ -73,7 +73,7 @@ def can_escalate(t, name):
         return False
     try:
         return choose(t["kind"], LEVELS[LEVELS.index(t["level"]) + 1], t["project"], t["computer"], urgent=bool(t["urgent"]),
-                      created=t["created"], edit=bool(t["edit"])) != name
+                      created=t["created"], edit=bool(t["edit"]), skip=gave_up(t)) != name
     except Refused:
         return False
 
@@ -84,11 +84,11 @@ def settle(t, name, text, cut, editing, tokens=None, cost=None):
         finish(t["id"], "escalate", text, tokens, cost)
     elif not text.strip():
         why = "used its whole output limit before answering. Try splitting the task." if cut else "sent an empty answer."
-        finish(t["id"], "failed", f"{name} {why}", tokens, cost)
+        finish(t["id"], "failed", f"{name} {why}", tokens, cost, untouched=True)
     elif not editing or "\n=======" not in text:
         finish(t["id"], "done", text, tokens, cost)
     elif cut:  # half of an edit could break the project
-        finish(t["id"], "failed", f"The answer of {name} was cut off, so no file was changed. Try splitting the task.", tokens, cost)
+        finish(t["id"], "failed", f"The answer of {name} was cut off, so no file was changed. Try splitting the task.", tokens, cost, untouched=True)
     else:
         finish(t["id"], "done", "", tokens, cost, diff=text, unsaved=True)  # checked first, then sent to the computer
 
@@ -126,7 +126,7 @@ def attend(t, hold):
         do_stage(t)
     except Exception as e:
         print(f"api: {type(e).__name__}", file=sys.stderr, flush=True)
-        finish(t["id"], "failed", "Something went wrong on the server. Try again.")
+        finish(t["id"], "failed", "Something went wrong on the server. Try again.", untouched=True)
     finally:
         release(hold)
 
@@ -165,6 +165,6 @@ def do_stage(t):
             if after["status"] == "queued" and (after["reviewer"] if reviewing else after["ai"]) == name:  # nobody else can take it
                 sql("UPDATE tasks SET status='running' WHERE id=?", t["id"])
                 sql("UPDATE ais SET paused_until=0 WHERE name=?", name)  # so the next task is tried at once
-            finish(t["id"], "failed", str(e))
+            finish(t["id"], "failed", str(e), untouched=True)
     except Refused as e:
-        finish(t["id"], "failed", str(e))
+        finish(t["id"], "failed", str(e), untouched=True)
