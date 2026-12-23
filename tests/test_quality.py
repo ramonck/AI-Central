@@ -67,6 +67,38 @@ class Quality(Base):
         workers.report("pc", a, "failed", "crash")
         self.assertEqual(self.outcome(a), ("done", "doubt", "one"))
 
+    def test_when_the_checker_fails_another_one_checks(self):
+        both = ("claude", "codex")
+        self.next(*both)
+        a, _ = create_task("x")
+        first = self.step(a, "work", *both)["via"]
+        self.assertNotEqual(self.next(*both)["via"], first)
+        workers.report("pc", a, "failed", "error: unexpected argument")
+        self.assertEqual(self.next(*both)["via"], first)  # nobody else is left, so the author's AI, in a new conversation
+        workers.report("pc", a, "done", "OK")
+        self.assertEqual(self.outcome(a), ("done", "ok", "work"))
+
+    def test_when_no_checker_works_it_says_so(self):
+        both = ("claude", "codex")
+        self.next(*both)
+        a, _ = create_task("x")
+        self.step(a, "work", *both)
+        for _ in range(2):
+            self.assertEqual(self.next(*both)["id"], a)
+            workers.report("pc", a, "failed", "boom")
+        self.assertIsNone(self.next(*both))
+        self.assertEqual(self.outcome(a), ("done", None, "work"))
+        self.assertEqual(self.task(a)["notes"], "boom")
+
+    def test_a_review_asked_by_the_owner_goes_to_no_one_else(self):
+        both = ("claude", "codex")
+        self.next(*both)
+        a, _ = create_task("x", review=True)
+        self.step(a, "work", *both)
+        self.next(*both)
+        workers.report("pc", a, "failed", "boom")  # the author may not review itself
+        self.assertIn("Review not available", self.outcome(a)[2])
+
     def test_project_tests(self):
         self.next()
         a, _ = create_task("x", project="site", edit=True)
