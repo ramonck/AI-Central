@@ -3,13 +3,16 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, closed]
 permissions:
   contents: read
+# Only the newest commit is tested: Mac machines are few. Closing a pull request starts an empty run that ends its older ones.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   tests:
+    if: github.event.action != 'closed'
     strategy:
       fail-fast: false
       matrix:
