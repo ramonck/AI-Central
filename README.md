@@ -170,7 +170,7 @@ flowchart TB
     page["Web page"]
   end
   subgraph pc["Your computer (optional)"]
-    worker["Skynet worker"] --> clis["Claude Code, Codex"] --> folders["Your project folders"]
+    worker["Skynet worker"] --> clis["Claude Code, Codex,<br/>Muse Code"] --> folders["Your project folders"]
   end
   subgraph server["Your server"]
     web["Page and computers<br/>port 8788, private"] --> core["Queue, schedule,<br/>orchestrator"] --> db[("Encrypted<br/>history")]
@@ -195,18 +195,19 @@ Thick lines are private, inside your Tailscale network. Your computer always cal
 | 1. [Install the server](#1-server) and copy the history key | Server | [install.sh](server/install.sh) |
 | 2. [Open the page in private](#2-private-access) | Server, phone, computer | [Download Tailscale](https://tailscale.com/download) · [tailscale serve](https://tailscale.com/docs/reference/tailscale-cli/serve) |
 | 3. [Connect at least one AI](#3-connect-at-least-one-ai): a key by API... | Web page | Keys: [DeepSeek](https://platform.deepseek.com/api_keys) · [Gemini](https://aistudio.google.com/apikey) · [OpenRouter](https://openrouter.ai/keys) |
-| ...or a subscription you already pay for | Your computer | [Claude Code](https://code.claude.com/docs/en/quickstart) · [Codex](https://developers.openai.com/codex/quickstart?setup=cli) · [Python](https://www.python.org/downloads/) |
+| ...or a subscription you already pay for | Your computer | [Claude Code](https://code.claude.com/docs/en/quickstart) · [Codex](https://developers.openai.com/codex/quickstart?setup=cli) · [Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions) · [Python](https://www.python.org/downloads/) · [install.py](computer/install.py) |
 | 4. [Start a project](#projects) from a GitHub repository | Web page | [Your repositories](https://github.com/settings/repositories) |
 | 5. Optional: [channels that post by themselves](#channels-that-post-by-themselves) | Web page | [Gemini key](https://aistudio.google.com/apikey) |
 | 6. Optional: [talk through an assistant](#4-optional-talk-through-an-assistant) | Server | [tailscale funnel](https://tailscale.com/docs/reference/tailscale-cli/funnel) |
 | 7. Optional: [invite other people](#several-people) | Web page | [Share the machine in Tailscale](https://login.tailscale.com/admin/machines) |
+| 8. Optional: [use it on the phone, with notifications](#on-your-phone) | Phone | [Tailscale for the phone](https://tailscale.com/download) |
 
 ### 1. Server
 
 On a machine that meets the [requirements](#what-the-server-needs):
 
 ```
-git clone https://github.com/ramonck/AI-Central.git skynet
+git clone https://github.com/ramonck/Skynet.git skynet
 cd skynet/server
 sudo bash install.sh
 ```
@@ -232,7 +233,7 @@ Open the address shown by `sudo tailscale serve status`. Then turn Tailscale off
 
 1. Install [Python 3.9+](https://www.python.org/downloads/) (on Windows, not the Microsoft Store one) and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), [Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions), or more than one. Log in once. Muse Code must be signed in with its subscription (`muse login`): with an API key it would charge per use, so Skynet does not use it.
 2. On the page, under "Computers", type a name and create a token. It is shown once.
-3. [Download this repository](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), unzip it and open the `computer` folder.
+3. [Download this repository](https://github.com/ramonck/Skynet/archive/refs/heads/main.zip), unzip it and open the `computer` folder.
 4. Windows: double-click `install.py`. Mac or Linux: run `python3 install.py` in that folder.
 5. Answer the questions: address, token and project folders.
 
@@ -316,6 +317,6 @@ Every post carries the network's label for content made with AI where the networ
 
 ## Status
 
-Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code, Codex and Muse Code programs were tested only on Linux, with simulated model answers. The API providers were tested against a simulated service only. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing. Images and video are not supported yet.
+Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code, Codex and Muse Code programs were tested only on Linux, with simulated model answers. The API providers were tested against a simulated service only. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing.
 
 Tests: `python3 -m unittest discover tests`
