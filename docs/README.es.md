@@ -70,16 +70,15 @@ Abre la dirección que muestra `sudo tailscale serve status`. Después apaga Tai
 
 **Suscripciones (Claude o ChatGPT), en tu computadora:**
 
-1. Instala Python 3.9+ y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) o ambos. Inicia sesión una vez.
+1. Instala [Python 3.9+](https://www.python.org/downloads/) (en Windows, no uses el de Microsoft Store) y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) o ambos. Inicia sesión una vez.
 2. En el servidor, ejecuta `sudo skynet token computer mi-pc`. El token aparece una sola vez.
-3. Copia la carpeta `computer` fuera de tus proyectos y copia `config.example.json` como `config.json`.
-4. Completa la dirección, el token y las carpetas. En Windows usa `C:/Proyectos/mi-sitio`.
-5. Ejecútalo y deja la ventana abierta:
+3. [Descarga este repositorio](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), descomprímelo y abre la carpeta `computer`.
+4. Windows: haz doble clic en `install.py`. Mac o Linux: ejecuta `python3 install.py` en esa carpeta.
+5. Responde las preguntas: dirección, token y carpetas de los proyectos.
 
-```
-python3 worker.py     (Mac, Linux)
-python worker.py      (Windows)
-```
+Después funciona sin ventana y se inicia solo cuando entras a la computadora. No necesita administrador. Abre `install.py` otra vez para detenerlo, cambiar ajustes, ver el registro o desinstalarlo. También funcionan `python3 install.py stop`, `start`, `status`, `log` y `uninstall`.
+
+Si antes usabas `worker.py` en una ventana abierta, ciérrala.
 
 **API, sin necesidad de computadora.** En el servidor:
 
@@ -133,6 +132,6 @@ El servidor no puede cambiar estos permisos.
 
 ## Estado
 
-Versión inicial. Se probó en Linux con los programas reales de Claude Code y Codex y respuestas simuladas de los modelos. Falta probar Windows, Mac, Tailscale y cuentas reales. Todavía no admite imágenes ni video.
+Versión inicial. Las pruebas, incluido el instalador, corren en Windows, Mac y Linux con cada cambio, con una IA simulada. Los programas reales de Claude Code y Codex se probaron solo en Linux, con respuestas simuladas de los modelos. Falta probar Tailscale, cuentas reales y reiniciar de verdad una computadora Windows o Mac. Todavía no admite imágenes ni video.
 
 Pruebas: `python3 -m unittest discover tests`

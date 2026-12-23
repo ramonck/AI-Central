@@ -70,16 +70,15 @@ Open the address shown by `sudo tailscale serve status`. Then turn Tailscale off
 
 **Subscriptions (Claude or ChatGPT), on your computer:**
 
-1. Install Python 3.9+ and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), or both. Log in once.
+1. Install [Python 3.9+](https://www.python.org/downloads/) (on Windows, not the Microsoft Store one) and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), or both. Log in once.
 2. On the server, run `sudo skynet token computer my-pc`. The token appears once.
-3. Copy the `computer` folder to a place outside your projects, and copy `config.example.json` to `config.json`.
-4. Fill in the address, the token and your folders. On Windows use `C:/Projects/my-site`.
-5. Run it and keep the window open:
+3. [Download this repository](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), unzip it and open the `computer` folder.
+4. Windows: double-click `install.py`. Mac or Linux: run `python3 install.py` in that folder.
+5. Answer the questions: address, token and project folders.
 
-```
-python3 worker.py     (Mac, Linux)
-python worker.py      (Windows)
-```
+It then runs without a window and starts by itself when you log in. No administrator needed. Open `install.py` again to stop it, change settings, see the log or uninstall it. `python3 install.py stop`, `start`, `status`, `log` and `uninstall` also work.
+
+If you used `worker.py` in an open window before, close that window.
 
 **APIs, with no computer needed.** On the server:
 
@@ -133,6 +132,6 @@ The server cannot change these permissions.
 
 ## Status
 
-Early version. It was tested on Linux with the real Claude Code and Codex programs and simulated model answers. Windows, Mac, Tailscale and real accounts still need testing. Images and video are not supported yet.
+Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code and Codex programs were tested only on Linux, with simulated model answers. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing. Images and video are not supported yet.
 
 Tests: `python3 -m unittest discover tests`
