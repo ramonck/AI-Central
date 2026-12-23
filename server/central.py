@@ -12,7 +12,6 @@ import re
 import sqlite3
 import sys
 import threading
-import time
 from http.server import ThreadingHTTPServer
 
 import creation
@@ -54,8 +53,8 @@ def engine():
 LOOPS = (engine, github.work, posts.engine)  # each runs in its own thread for each person, who is already set; so nobody waits for another's work, nor a task for files or a video
 
 
-def run(loop, who):
-    while is_open(who):
+def run(loop, who, stop):
+    while not stop.is_set() and is_open(who):
         try:
             with acting(who):
                 again = loop()
@@ -65,18 +64,18 @@ def run(loop, who):
             print(f"{loop.__name__}: {type(e).__name__}", file=sys.stderr, flush=True)
             again = False
         if not again:
-            time.sleep(3)
+            stop.wait(3)
 
 
-def supervise():
-    """Starts the loops of everyone, including who joins later."""
-    started = set()
-    while True:
+def supervise(stop=None):
+    """Starts the loops of everyone, including who joins later. `stop` is an event that ends them, for the tests."""
+    started, stop = set(), stop or threading.Event()
+    while not stop.is_set():
         now = {(loop, who) for who in people.everyone() for loop in LOOPS}
         for loop, who in now - started:
-            threading.Thread(target=run, args=(loop, who), daemon=True).start()
+            threading.Thread(target=run, args=(loop, who, stop), daemon=True).start()
         started = now
-        time.sleep(3)
+        stop.wait(3)
 
 
 def decrypted_copy(path):
