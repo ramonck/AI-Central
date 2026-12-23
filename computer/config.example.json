@@ -2,6 +2,7 @@
   "server": "https://YOUR-SERVER.YOUR-TAILNET.ts.net",
   "token": "PASTE-THIS-COMPUTERS-TOKEN",
   "max_minutes": 30,
+  "parallel": 3,
   "map_characters": 4000,
   "excerpt_characters": 24000,
   "projects": {

@@ -5,11 +5,14 @@ import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler
 
+import created
+import creation
 import channels
 import github
 import history
 import media
 import networks
+import optimize
 import people
 import projects
 import spec
@@ -25,6 +28,7 @@ from schedules import change_schedule, list_schedules
 from signin import SignIn
 from tasks import cancel_task, delete_project, find_task, housekeeping, new_chat
 from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
+from pages import SANDBOX
 from waiting import waiting
 from workers import heartbeat, locate, next_task, report
 
@@ -96,10 +100,10 @@ class ConnectorHandler(Handler):
         self.fail(405 if self.path == "/mcp" else 404, "not_found", "not found")
 
 
-# Every file in web/ is public and served as is: add a page file there and link it in index.html.
+# Every file in web/ is public and served as is: add a page file there and link it in index.html or scripts.html.
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
 PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; "
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 OPTIONS = ("project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
 
@@ -110,7 +114,7 @@ class WebHandler(SignIn, Handler):
         if file:
             body = re.sub(rb"<!-- include (\w+\.html) -->\n", lambda m: PAGES[m[1].decode()].read_bytes(), file.read_bytes())
             return self.send(200, body, TYPES[file.suffix], [("Content-Security-Policy", CSP)])
-        if not self.path.startswith("/api/"):
+        if not self.path.startswith(("/api/", "/made/")):
             return self.fail(404, "not_found", "not found")
         if self.path == "/api/hello":  # the only thing said before signing in
             return self.send(200, {"first": bool(people.unnamed()), "demo": people.demo()})
@@ -124,10 +128,13 @@ class WebHandler(SignIn, Handler):
             self.fail(401, "login", "log in first")
 
     def read(self):
+        if self.path.startswith("/made/"):  # by an AI: the sandbox gives it another origin and no network, so it cannot reach this page or the session
+            made = created.page_at(self.path)
+            return self.send(200, made.encode(), "text/html", [("Content-Security-Policy", SANDBOX)]) if made else self.fail(404, "not_found", "not found")
         if self.path == "/api/state":
             housekeeping()
             columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut,"\
-                      "project_id,purpose,chat,started,live,review,verify,notes,rounds,saved,check_cost,check_tokens,"\
+                      "project_id,purpose,grp,part,parts,chat,creation,step,started,live,review,verify,notes,rounds,saved,check_cost,check_tokens,"\
                       "(SELECT MAX(id) FROM messages WHERE task=tasks.id) said,"\
                       "EXISTS(SELECT 1 FROM messages WHERE task=tasks.id AND cost IS NULL AND tokens>0) unpriced"
             start = datetime.now(TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
@@ -139,7 +146,7 @@ class WebHandler(SignIn, Handler):
                 t["waiting"] = waiting(find_task(t["id"])) if t["status"] == "queued" else None
             return self.send(200, {
                 "now": time.time(), "computers": [c for c in computers() if c["name"] != github.HERE], "ais": ais(), "schedules": schedules,
-                "tasks": tasks, "costs": costs(), "me": people.me(), "projects": projects.overview(),
+                "tasks": tasks, "costs": costs(), "me": people.me(), "projects": projects.overview(), "creations": created.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
                 "demo": setting("demo") == "1", "spent": spent(), "cap": cap(), "dollar": rate(),
                 "channels": channels.state(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
@@ -158,10 +165,10 @@ class WebHandler(SignIn, Handler):
         if m:
             file = channels.file_of(int(m[1]))
             return media.send_file(self, file, "image/jpeg" if file.suffix == ".jpg" else "video/mp4") if file else self.fail(404, "not_found", "not found")
-        m = re.fullmatch(r"/api/(project|history)/(\d{1,12})(?:\?before=(\d{1,12}))?", self.path)
+        m = re.fullmatch(r"/api/(project|history|creation)/(\d{1,12})(?:\?before=(\d{1,12}))?", self.path)
         if m:
             try:
-                return self.send(200, history.entry(int(m[2])) if m[1] == "history" else self.project(int(m[2]), int(m[3] or 0)))
+                return self.send(200, created.detail(int(m[2])) if m[1] == "creation" else history.entry(int(m[2])) if m[1] == "history" else self.project(int(m[2]), int(m[3] or 0)))
             except Refused as e:
                 return self.fail(404, e.code, str(e))
         m = re.fullmatch(r"/api/task/(\d{1,12})", self.path)
@@ -170,7 +177,7 @@ class WebHandler(SignIn, Handler):
 
     def project(self, project_id, before):
         entries = history.timeline(project_id, before)
-        return {"history": entries} if before else dict(projects.by_id(project_id), history=entries, draft=spec.pending(project_id))
+        return {"history": entries} if before else dict(optimize.view(project_id), history=entries, draft=spec.pending(project_id))
 
     def do_POST(self):
         if self.path.startswith("/worker/"):
@@ -224,10 +231,14 @@ class WebHandler(SignIn, Handler):
             pin_model(d.get("name"), d.get("model"))
         elif self.path == "/api/ai/remove":
             remove_ai(d.get("name"))
+        elif self.path.startswith("/api/creation"):
+            return creation.act(self.path[13:], d)
         elif self.path == "/api/project":
             return {"id": projects.create(d.get("name"), d.get("repo"), d.get("context", ""))}
         elif self.path == "/api/project/save":
             projects.save(d.get("id"), d.get("repo"), d.get("context", ""))
+        elif self.path == "/api/project/prepare":
+            optimize.act(d.get("what"), d.get("id"))
         elif self.path == "/api/project/delete":
             delete_project(d.get("id"))
         elif self.path == "/api/spec":
@@ -284,11 +295,16 @@ class WebHandler(SignIn, Handler):
 
     def serve(self, pc, d):
         if self.path == "/worker/next":
-            return {"task": next_task(pc, d.get("projects"), d.get("vias"))}
+            task = next_task(pc, d.get("projects"), d.get("vias"), d.get("slots"), d.get("can"))
+            return {"task": task, "page": creation.next_page() if d.get("browser") is True and not task else None}
+        if self.path == "/worker/ran":
+            return creation.act("/ran", d)
         if self.path == "/worker/beat":
             return {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))}
         if self.path == "/worker/locate":
             return {"places": locate(pc, d.get("id"), d.get("map"))}
+        if self.path == "/worker/chore":
+            return optimize.received(d.get("id"), d.get("found"))
         if self.path == "/worker/report":
             record_quota("claude", d.get("quota"))
             report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),

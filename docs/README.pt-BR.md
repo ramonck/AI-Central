@@ -15,6 +15,21 @@ Funciona com uma IA só ou com várias. Nenhuma é obrigatória.
 - **Revisão:** uma segunda IA pode conferir o resultado.
 - **Idiomas:** inglês, português e espanhol.
 
+## Criar do início ao fim
+
+![Uma criação, da análise à prova de cada critério, com respostas inventadas](creation.png)
+
+Diga o que você quer: um app, uma animação, um desenho, um documento ou uma mudança em um projeto. A Skynet faz o resto sem perguntar:
+
+1. **Análise:** compara abordagens, escolhe uma e olha o histórico do projeto para completar o que você não disse.
+2. **Protótipo:** quando ajuda, um rascunho ou um gêmeo digital que simula a situação real. O que ele mostra entra na especificação.
+3. **Especificação e testes:** o escopo completo e os critérios que decidem se o resultado está certo. Os testes são escritos antes do resultado.
+4. **Criação e prova:** as páginas abrem em um navegador isolado e os testes rodam de verdade. Falhas voltam para correção. O que código não consegue provar é conferido por IA.
+
+Ela só pergunta quando qualquer suposição deixaria o resultado inútil. "Pronto e comprovado" significa que todos os critérios passaram; se não, ela diz quais faltam. O teto de gasto e as permissões das pastas sempre valem.
+
+Os testes rodam no navegador de um computador conectado (Chrome, Edge ou Chromium; `"browser": false` no `config.json` desliga). Sem um, rodam na página da Skynet enquanto a criação estiver visível. Uma criação faz cerca de 4 a 12 chamadas de IA.
+
 ## Veja as IAs trabalhando
 
 ![Custos ao vivo e a conversa entre as IAs, com dados inventados](live.png)
@@ -58,6 +73,23 @@ O que cada IA pode fazer:
 | Claude Code | sim | sim | sim, em pastas com Git |
 | Codex (ChatGPT) | sim | trechos, se compartilhado | sim, se compartilhado, em pastas com Git |
 | API | sim, com o que o modelo já sabe | trechos, se compartilhado | sim, se compartilhado, em pastas com Git |
+
+## Otimizado para IA antes de tudo
+
+Uma IA paga por tudo o que lê, então um repositório bagunçado encarece todos os pedidos. Quando o repositório de um projeto entra, o Skynet mede com regras simples, sem gastar tokens: arquivo de contexto, índice, tamanho dos arquivos e complexidade.
+
+- **Não está pronto?** Otimizar é a primeira tarefa do projeto, antes de qualquer pedido. Uma IA escreve um `AGENTS.md` curto com o índice e, quando é seguro, divide arquivos grandes e funções complexas.
+- **Seguro quer dizer provado:** o código só muda de lugar em uma pasta conectada cujos testes (`check`) passam antes e depois, nenhuma função pode sumir e os testes não podem ser alterados. Fora disso, só o índice é escrito, e a página diz por quê. Nos projetos que trabalham direto no GitHub, o índice chega em um pull request.
+- **O antes e o depois** ficam na página do projeto, com o que a otimização usou. "Desfazer" volta tudo por 30 dias, a não ser que você tenha mudado as mesmas linhas depois.
+- Os projetos que você já tinha são medidos de graça e só são otimizados quando você envia o próximo pedido.
+
+## Várias IAs ao mesmo tempo
+
+- Um pedido grande é dividido em partes com arquivos separados. As partes rodam juntas, e uma última tarefa confere o conjunto.
+- Seu computador faz até 3 tarefas ao mesmo tempo (`parallel` no `config.json`). As IAs por API também trabalham lado a lado.
+- Cada tarefa que altera arquivos trabalha em uma cópia própria do projeto e traz de volta só o que mudou. Se alguém mudou as mesmas linhas nesse tempo, ela recomeça a partir dos arquivos atuais, em vez de apagar o trabalho do outro.
+- O custo de cada chamada paga é reservado antes de começar, para que chamadas simultâneas não passem juntas do teto do mês. A reserva é uma estimativa.
+- Projetos com submódulos ou Git LFS não podem ser copiados assim: só uma tarefa por vez altera os arquivos, e o código deles não é reorganizado.
 
 ## Verificação de qualidade
 
