@@ -94,7 +94,10 @@ def install(name):
 def sign_in(name, program):
     """Opens the browser at the maker's page. Whatever is typed goes to the program, never to Skynet."""
     try:
-        subprocess.run([program, *LOGIN[name]], env=plain())
-    except (OSError, KeyboardInterrupt):
-        pass
-    return signed_in(name, program)
+        code = subprocess.run([program, *LOGIN[name]], env=plain()).returncode
+    except (OSError, KeyboardInterrupt) as e:
+        code = type(e).__name__
+    ok = signed_in(name, program)
+    if not ok:
+        print(f"  {NAMES[name]}: {' '.join(LOGIN[name])} > {code}")  # how it ended, for whoever helps this person
+    return ok

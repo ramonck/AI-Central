@@ -17,7 +17,7 @@ if [ -d /var/lib/ai-central ] && [ ! -e /var/lib/skynet ]; then
   rm -rf /opt/ai-central /usr/local/bin/ai-central /etc/systemd/system/ai-central.service
 fi
 rm -rf /opt/skynet
-install -d -m 755 /opt/skynet/web
+install -d -m 755 /opt/skynet /opt/skynet/web
 install -m 644 ./*.py ../computer/checks.py ../computer/edits.py ../computer/project.py ../computer/readiness.py ../computer/rules.py /opt/skynet/
 install -m 644 web/* /opt/skynet/web/
 install -d -m 700 -o skynet -g skynet /var/lib/skynet

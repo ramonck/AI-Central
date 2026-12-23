@@ -5,7 +5,9 @@ python3 install.py                  asks what to do (a double click works on Win
 python3 install.py setup [ADDRESS]  what docs/install.sh and install.ps1 run: everything on this computer, or for the server at ADDRESS
 python3 install.py open | ais | folders | start | stop | status | log | uninstall
 """
+import contextlib
 import getpass
+import io
 import json
 import os
 import re
@@ -132,6 +134,8 @@ def connect_ais():
             program = program or print(say("getting", label)) or install_program(name)
             print(say("browser", label))
             ok = program and sign_in(name, program)
+            while program and not ok and yes("retry", label):
+                ok = sign_in(name, program)
         except EOFError:
             return
         except KeyboardInterrupt:
@@ -167,6 +171,9 @@ def setup(address=None):
         if hello(c["server"]):  # it answers, so the token is what is wrong
             c.pop("token", None)
         ask_connection(c)
+        c.setdefault("projects", {})
+        with contextlib.redirect_stdout(io.StringIO()):
+            save(c)  # connected from now on, even if the person closes the window before the last question
     connect_ais()
     if not c.setdefault("projects", {}) and not c.get("local"):  # here, the page has a button for it
         ask_projects(c["projects"])

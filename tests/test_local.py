@@ -1,4 +1,6 @@
 """Skynet whole on one computer: the installer without a server, the door without a password, and what stays closed."""
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -111,6 +113,26 @@ class Install(unittest.TestCase):
     def until(self, condition, seconds=40):
         import background
         return background.wait_for(condition, seconds)
+
+
+class Questions(unittest.TestCase):
+    def run_with(self, call, **fakes):
+        import install
+        with mock.patch.multiple(install, **fakes), contextlib.redirect_stdout(io.StringIO()):
+            return getattr(install, call)()
+
+    def test_a_failed_sign_in_can_be_repeated(self):
+        results, tried = iter([False, False, True]), []
+        self.run_with("connect_ais", NAMES={"claude": "Claude"}, find=lambda name: "claude", signed_in=lambda *_: False, yes=lambda *_: True,
+                      sign_in=lambda *a: tried.append(a) or next(results))
+        self.assertEqual(len(tried), 3)
+
+    def test_online_before_the_last_question(self):
+        saved, asked = [], []
+        self.run_with("setup", settings=lambda: {"server": "https://example.test"}, hello=lambda _: True, ask_connection=lambda c: c.update(token="t"),
+                      save=lambda c: saved.append(dict(c)), connect_ais=lambda: asked.append(len(saved)), ask_projects=lambda p: None,
+                      add_icon=lambda: None, open_page=lambda: None)
+        self.assertEqual((asked, saved[0]["token"], len(saved)), ([1], "t", 2))
 
 
 class Connecting(common.Base):
