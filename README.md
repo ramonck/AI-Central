@@ -10,7 +10,47 @@ One private web page for all your AIs. You describe a task, and the orchestrator
 
 It works with a single AI or with many. None is mandatory.
 
-**Set it up:** [what the server needs](#what-the-server-needs) · [how it fits together](#how-it-fits-together) · [the steps, with links](#the-steps)
+## Install
+
+**Paste one line. Skynet does the rest.** No server, API key or administrator, and nothing to install before.
+
+**Mac:** press ⌘ and Space, type `Terminal` and press Enter. **Linux:** open the terminal. Paste this and press Enter:
+
+```
+curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh
+```
+
+**Windows:** open the Start menu, type `PowerShell` and press Enter. Paste this and press Enter:
+
+```
+irm https://ramonck.github.io/Skynet/install.ps1 | iex
+```
+
+Then answer the questions and sign in to the AIs you already use: Claude, ChatGPT or Muse Code. One is enough. The Skynet page opens by itself, with no password. **Next time, just open the Skynet icon.**
+
+<details>
+<summary><b>Prefer a file to double-click?</b></summary>
+
+[Download for Mac](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Mac.zip) (unzip it and open `Skynet.command`) · [Download for Windows](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Windows.cmd)
+
+They do the same as the line. They are not signed, which is a paid registration with Apple and Microsoft, so the system warns you the first time:
+
+- **Mac:** it says Apple could not verify the file. Close the warning, open System Settings > Privacy & Security, and click Open Anyway. The line above gives no such warning.
+- **Windows:** if "Windows protected your PC" appears, click More info and then Run anyway. The browser may also ask whether to keep the file.
+</details>
+
+<details>
+<summary><b>Folders, updates, uninstalling</b></summary>
+
+- **Your folders:** on the page, in Settings, "Add a project folder" opens a window to choose one and what the AIs may do in it.
+- **Only on this computer:** the page answers only at `127.0.0.1`, to the browser opened by the icon. Projects, history and keys stay in `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`). Copy that folder to have a backup.
+- **While the computer is on:** Skynet starts when you log in and works while the computer is awake. For tasks at any hour, or the phone, use [a server](#what-the-server-needs). For now, projects do not move from one to the other.
+- **Update:** paste the same line again. Everything stays.
+- **Uninstall:** Mac and Linux: `~/.skynet-python/*/bin/python3 ~/.skynet/install.py uninstall`. Windows: `& (gi "$env:LOCALAPPDATA\SkynetPython\*\python.exe") "$env:LOCALAPPDATA\Skynet\install.py" uninstall`. It asks before erasing your projects.
+- Videos in channels also need [ffmpeg](https://ffmpeg.org/download.html).
+</details>
+
+## At a glance
 
 - **Small server:** Python only, no dependencies. In tests it used 34 MB of memory for one person and 66 MB with 50 accounts.
 - **Files in a request:** photos, PDF, Word, Excel, PowerPoint and text, up to 25 MB each, by button, drag or paste, also on the phone. The AI receives only the text that matters to the request, and pictures go only to an AI that proved it can see them. Files are encrypted, belong only to who attached them, and are erased with their task (30 days) or with the schedule that uses them.
@@ -147,40 +187,11 @@ One server serves up to 50 people, and each has their own things.
 - **Forgotten password:** `sudo skynet as NAME password`. Other commands also accept `as NAME`; without it, they are for whoever installed the server. `sudo skynet people` lists the accounts.
 - **Updating from an older version:** everything that exists goes to the first person, with the same password and tokens.
 
-## Install
+## A server that stays on (optional)
 
-### On your computer, with one line
+You do not need it to start. A server is for tasks at any hour, for the phone and for more than one computer.
 
-No server, API key, Tailscale or administrator, and nothing to install before.
-
-**Mac or Linux:** open Terminal, paste and press Enter:
-
-```
-curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh
-```
-
-**Windows:** open PowerShell, paste and press Enter:
-
-```
-irm https://ramonck.github.io/Skynet/install.ps1 | iex
-```
-
-**Prefer to download and double-click?** [Skynet for Mac](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Mac.zip) (unzip it and open `Skynet.command`) or [Skynet for Windows](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Windows.cmd). They do the same as the line. They are not signed, which is a paid registration with Apple and Microsoft, so the first time the system warns you:
-
-- **Mac:** it says Apple could not verify the file. Close the warning, open System Settings > Privacy & Security, and click Open Anyway. The line above gives no such warning.
-- **Windows:** if "Windows protected your PC" appears, click More info and then Run anyway. The browser may also ask whether to keep the file.
-
-It downloads its own Python, asks which subscriptions you have (Claude, ChatGPT, Muse Code), installs the official program of each one if it is missing and opens the browser for you to sign in. Then the Skynet page opens, with no password. Next time, use the Skynet icon.
-
-- **Your folders:** on the page, in Settings, "Add a project folder" opens a window to choose one and what the AIs may do in it.
-- **Only on this computer:** the page answers only at `127.0.0.1`, to the browser opened by the icon. Projects, history and keys stay in `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`). Copy that folder to have a backup.
-- **While the computer is on:** Skynet starts when you log in and works while the computer is awake. For tasks at any hour, or the phone, use [a server](#what-the-server-needs). For now, projects do not move from one to the other.
-- **Update:** paste the same line again. Everything stays.
-- **Uninstall:** Mac and Linux: `~/.skynet-python/*/bin/python3 ~/.skynet/install.py uninstall`. Windows: `& (gi "$env:LOCALAPPDATA\SkynetPython\*\python.exe") "$env:LOCALAPPDATA\Skynet\install.py" uninstall`. It asks before erasing your projects.
-- Videos in channels also need [ffmpeg](https://ffmpeg.org/download.html).
-
-The rest of this page is optional: a server that stays on.
-
+[What it needs](#what-the-server-needs) · [how it fits together](#how-it-fits-together) · [the steps, with links](#the-steps)
 
 ### What the server needs
 
@@ -269,7 +280,7 @@ Open the address shown by `sudo tailscale serve status`. Then turn Tailscale off
 
 **Subscriptions (Claude, ChatGPT or Muse Code), on your computer:**
 
-1. On that computer, paste [the same line](#on-your-computer-with-one-line). It finds your Skynet on your Tailscale network. For another address, copy the line from the page, in Settings, "Connect a computer".
+1. On that computer, paste [the same line](#install). It finds your Skynet on your Tailscale network. For another address, copy the line from the page, in Settings, "Connect a computer".
 2. Your Skynet page opens. If its code is the same as in the installer window, click "Yes, connect". There is no token to copy.
 3. Sign in to your subscriptions in the browser. Muse Code must use its own subscription, which is not the paid plan of the Muse app: with an API key it would charge per use, so Skynet does not use it.
 4. Choose a project folder. To add others later, open `install.py` in `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`) as in "Uninstall" above, with `folders` instead of `uninstall`.
