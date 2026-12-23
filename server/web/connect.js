@@ -32,7 +32,7 @@ function drawConnect() {
 function placeConnect() {
   const first = !isReady(),
     box = $('connect');
-  $('new').hidden = first || place === 'new';
+  $('new').hidden = first || place === 'new' || inShared()?.role === 'see';
   $('connectIntro').hidden = !first;
   $('connectTitle').textContent = t(first ? 'connect_first' : 'add_ai');
   if (first && box.nextElementSibling !== $('new')) $('new').before(box);

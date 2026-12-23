@@ -4,10 +4,10 @@ let place = null, // an open project's id, 'chat', 'new', or null
   loadingPanel = false;
 try {
   const v = localStorage.getItem('place');
-  place = v === 'chat' ? v : Number(v) || null;
+  place = v === 'chat' || /^s\d+$/.test(v) ? v : Number(v) || null;
 } catch {}
 const here = () => data.projects.find((p) => p.id === place);
-const isHere = (k) => (place === 'chat' ? !k.project_id : k.project_id === place);
+const isHere = (k) => (place === 'chat' ? !k.project_id && !k.shared : inShared() ? k.shared === inShared().id : k.project_id === place);
 const isAddress = (repo) => /^(https:|git@)/.test(repo);
 let githubLogin; // undefined until the page asks
 async function loadGithub() {
@@ -64,9 +64,11 @@ function folderCard(id, name, note, mark) {
 function drawProjects() {
   const list = data.projects;
   if (typeof place === 'number' && !here()) place = null;
+  if (String(place).startsWith('s') && !inShared()) place = null; // no longer shared
   if (place === null) place = list.length ? list[0].id : 'new';
   $('folders').replaceChildren(
     ...list.map((p) => folderCard(p.id, p.name, p.draft ? t('draft_ready') : `${t('records', p.entries)}, ${ago(p.last)}`, p.draft)),
+    ...sharedCards(),
     folderCard('new', '+ ' + t('new_project'), ''),
     folderCard('chat', t('chat'), ''),
   );
@@ -86,6 +88,7 @@ function drawProjects() {
     $('editBox').hidden = true;
   }
   if (place === 'new') githubLogin === undefined ? loadGithub() : drawGithub();
+  drawShared();
   if (!p) return;
   $('projectInfo').textContent =
     p.repo + (p.github ? (p.push || offered(p) ? '' : ` (${t('read_only_tag')})`) : isAddress(p.repo) ? ` (${t('only_address')})` : p.connected ? '' : ` (${t('not_connected')})`);
@@ -125,6 +128,7 @@ async function loadPanel(p, now) {
     }
     shown = { id: p.id, now, draft: d.draft?.task, ask: d.draft?.question, history: d.history };
     drawHistory(d.history.length === 30);
+    drawGuests(p.id, d.guests);
   } catch (e) {
     $('panelError').textContent = why(e);
   } finally {
@@ -133,39 +137,33 @@ async function loadPanel(p, now) {
 }
 function drawHistory(more) {
   $('older').hidden = !more;
-  $('history').replaceChildren(
-    ...(shown.history.length
-      ? shown.history.map((h) => {
-          const x = el('div', 'entry ' + h.kind),
-            text = el('pre', '', h.text + (h.more ? '...' : ''));
-          x.append(
-            el(
-              'small',
-              '',
-              [t('h_' + h.kind), h.kind === 'request' || h.kind === 'spec' ? '' : h.author, new Date(h.created * 1000).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' })]
-                .filter(Boolean)
-                .join(', '),
-            ),
-            text,
-          );
-          if (h.more) {
-            const b = el('button', '', t('whole'));
-            b.type = 'button';
-            b.onclick = async () => {
-              try {
-                Object.assign(h, { text: (await api('/api/history/' + h.id)).text, more: false });
-                text.textContent = h.text;
-                b.remove();
-              } catch (e) {
-                $('panelError').textContent = why(e);
-              }
-            };
-            x.append(b);
-          }
-          return x;
-        })
-      : [el('div', 'empty', t('no_history'))]),
-  );
+  $('history').replaceChildren(...historyRows(shown.history, '/api/history/', 'panelError'));
+}
+/** `address` + the id of an entry brings its whole text. */
+function historyRows(list, address, error) {
+  if (!list.length) return [el('div', 'empty', t('no_history'))];
+  return list.map((h) => {
+    const x = el('div', 'entry ' + h.kind),
+      text = el('pre', '', h.text + (h.more ? '...' : '')),
+      mine = ['web', 'connector', 'schedule', 'channel'].includes(h.author) || h.kind === 'spec', // a request shows its author only when it is another person
+      when = new Date(h.created * 1000).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' });
+    x.append(el('small', '', [t('h_' + h.kind), mine ? '' : h.author, when].filter(Boolean).join(', ')), text);
+    if (h.more) {
+      const b = el('button', '', t('whole'));
+      b.type = 'button';
+      b.onclick = async () => {
+        try {
+          Object.assign(h, { text: (await api(address + h.id)).text, more: false });
+          text.textContent = h.text;
+          b.remove();
+        } catch (e) {
+          $(error).textContent = why(e);
+        }
+      };
+      x.append(b);
+    }
+    return x;
+  });
 }
 /** Runs an action of the panel, showing its error in the panel. */
 function act(id, work) {

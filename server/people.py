@@ -39,6 +39,8 @@ def start(unlock=True):
           CREATE TABLE IF NOT EXISTS people(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, key TEXT UNIQUE, password TEXT, created REAL, seen REAL, lang TEXT, theme TEXT);
           CREATE TABLE IF NOT EXISTS invites(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE, created REAL);
           CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY, person INTEGER, name TEXT, type TEXT, UNIQUE(person, name));
+          CREATE TABLE IF NOT EXISTS shares(id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER, project INTEGER, guest INTEGER, role TEXT,
+            UNIQUE(owner, project, guest));
         """)
         with acting(1):
             _db.execute("BEGIN IMMEDIATE")
@@ -184,6 +186,7 @@ def erase(who):
         raise Refused("first_person", "The person who installed the server cannot be removed.")
     with lock:
         rows("DELETE FROM tokens WHERE person=?", who)
+        rows("DELETE FROM shares WHERE owner=? OR guest=?", who, who)
         rows("DELETE FROM people WHERE id=?", who)
         core.erase_person(who)
 

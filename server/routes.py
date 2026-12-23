@@ -12,6 +12,7 @@ import media
 import networks
 import people
 import projects
+import sharing
 import spec
 import studio
 from api import test_api
@@ -107,7 +108,7 @@ class WebHandler(SignIn, Handler):
     def do_GET(self):
         file = PAGES.get("index.html" if self.path == "/" else self.path[1:])
         if file:
-            body = re.sub(rb"<!-- include (\w+\.html) -->\n", lambda m: PAGES[m[1].decode()].read_bytes(), file.read_bytes())
+            body = re.sub(rb" *<!-- include (\w+\.html) -->\n", lambda m: PAGES[m[1].decode()].read_bytes(), file.read_bytes())
             return self.send(200, body, TYPES[file.suffix], [("Content-Security-Policy", CSP)])
         if not self.path.startswith("/api/"):
             return self.fail(404, "not_found", "not found")
@@ -126,7 +127,7 @@ class WebHandler(SignIn, Handler):
         if self.path == "/api/state":
             housekeeping()
             columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut,"\
-                      "project_id,purpose,chat,started,live,review,verify,notes,rounds,saved,check_cost,check_tokens,"\
+                      "project_id,shared,purpose,chat,started,live,review,verify,notes,rounds,saved,check_cost,check_tokens,"\
                       "(SELECT MAX(id) FROM messages WHERE task=tasks.id) said,"\
                       "EXISTS(SELECT 1 FROM messages WHERE task=tasks.id AND cost IS NULL AND tokens>0) unpriced"
             start = datetime.now(TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
@@ -138,7 +139,7 @@ class WebHandler(SignIn, Handler):
                 t["waiting"] = waiting(find_task(t["id"])) if t["status"] == "queued" else None
             return self.send(200, {
                 "now": time.time(), "computers": [c for c in computers() if c["name"] != github.HERE], "ais": ais(), "schedules": schedules,
-                "tasks": tasks, "costs": costs(), "me": people.me(), "projects": projects.overview(),
+                "tasks": tasks, "costs": costs(), "me": people.me(), "shared": sharing.mine(), "projects": projects.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
                 "demo": setting("demo") == "1", "spent": spent(), "cap": cap(),
                 "channels": channels.state(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
@@ -157,6 +158,12 @@ class WebHandler(SignIn, Handler):
         if m:
             file = channels.file_of(int(m[1]))
             return media.send_file(self, file, "image/jpeg" if file.suffix == ".jpg" else "video/mp4") if file else self.fail(404, "not_found", "not found")
+        m = re.fullmatch(r"/api/shared/(\d{1,12})(?:/(\d{1,12})|\?before=(\d{1,12}))?", self.path)
+        if m:
+            try:
+                return self.send(200, sharing.entry(int(m[1]), int(m[2])) if m[2] else sharing.view(int(m[1]), int(m[3] or 0)))
+            except Refused as e:
+                return self.fail(404, e.code, str(e))
         m = re.fullmatch(r"/api/(project|history)/(\d{1,12})(?:\?before=(\d{1,12}))?", self.path)
         if m:
             try:
@@ -169,7 +176,7 @@ class WebHandler(SignIn, Handler):
 
     def project(self, project_id, before):
         entries = history.timeline(project_id, before)
-        return {"history": entries} if before else dict(projects.by_id(project_id), history=entries, draft=spec.pending(project_id))
+        return {"history": entries} if before else dict(projects.by_id(project_id), history=entries, draft=spec.pending(project_id), guests=sharing.guests(project_id))
 
     def do_POST(self):
         if self.path.startswith("/worker/"):
@@ -197,8 +204,12 @@ class WebHandler(SignIn, Handler):
 
     def act(self, d):
         options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}
-        if self.path in people.ACTIONS:
-            return people.ACTIONS[self.path](d) or {"ok": True}
+        action = people.ACTIONS.get(self.path) or sharing.ACTIONS.get(self.path)
+        if action:
+            return action(d) or {"ok": True}
+        if self.path == "/api/shared/ask":
+            options = {k: v for k, v in options.items() if k not in ("project", "edit", "computer")}  # nothing of the owner's to pick
+            return dict(explain(sharing.ask(d.get("id"), d.get("prompt"), parent=d.get("parent"), **options)), made="task")
         if self.path == "/api/task":
             if d.get("frequency"):
                 options.update(frequency=d["frequency"], hour=d.get("hour"), day=d.get("day"))

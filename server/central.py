@@ -17,6 +17,7 @@ from http.server import ThreadingHTTPServer
 import github
 import people
 import posts
+import sharing
 from api import work_api
 from core import Gone, Refused, VALID_NAME, acting, decrypted_copy, is_open, sql
 from media import MediaHandler
@@ -38,6 +39,7 @@ def engine():
     housekeeping()
     run_schedules(request)
     advance()
+    sharing.deliver()
     reassess()
     return work_api()
 

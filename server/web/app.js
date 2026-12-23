@@ -69,7 +69,8 @@ $('new').onsubmit = async (e) => {
   e.preventDefault();
   $('newError').textContent = '';
   try {
-    await api('/api/task', { ...request(), frequency: $('frequency').value, day: $('day').value, hour: $('hour').value, parent });
+    const shared = inShared();
+    await api(shared ? '/api/shared/ask' : '/api/task', { ...(shared && { id: shared.id }), ...request(), frequency: $('frequency').value, day: $('day').value, hour: $('hour').value, parent });
     $('prompt').value = '';
     $('edit').checked = $('urgent').checked = $('respec').checked = false;
     $('frequency').value = '';
