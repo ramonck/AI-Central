@@ -21,7 +21,7 @@ from browser import find_browser, test_page
 from checks import AI_KEYS, changes, kill, run_tests, snapshot, syntax
 from commands import ESCALATE, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, codex_features
 from edits import FORMAT, Rejected, apply_edits
-from project import excerpts, github_name, is_big, project_map, real_places, redact
+from project import describe, excerpts, github_name, is_big, project_map, real_places, redact
 
 HERE = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
@@ -67,12 +67,6 @@ class Server:
 
 
 USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
-
-
-def describe(block):
-    i = block.get("input") or {}
-    target = os.path.basename(str(i.get("file_path") or i.get("pattern") or i.get("query") or ""))[:80]
-    return redact(f"{block.get('name')} {target}".strip())
 
 
 def execute(server, c, programs, t):
@@ -220,6 +214,8 @@ def run(server, c, t, cmd, folder, prompt):
                         state["action"] = describe(block)
             elif kind == "rate_limit_event":
                 info = e.get("rate_limit_info") or {}
+                if type(info.get("utilization")) in (int, float) and info.get("resetsAt"):  # share of the plan already used
+                    c.setdefault("quota", {})[info.get("rateLimitType") or "plan"] = [info["utilization"], info["resetsAt"]]
                 if info.get("status") == "rejected":
                     resets = info.get("resetsAt")
             elif kind == "result":
@@ -307,7 +303,7 @@ def main():
         for pause in (0, 5, 15, 30, 40):
             time.sleep(pause)
             try:
-                server.call("report", {"id": t["id"], "status": status, "result": text, "tokens": tokens, "resets": resets, **checks})
+                server.call("report", {"id": t["id"], "status": status, "result": text, "tokens": tokens, "resets": resets, "quota": c.get("quota"), **checks})
                 break
             except (OSError, ValueError):
                 pass

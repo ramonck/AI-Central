@@ -170,6 +170,7 @@ def prepare(unlock):
         type TEXT, level TEXT, stage TEXT, status TEXT, task INTEGER, wait TEXT, tries INTEGER DEFAULT 0, rounds INTEGER DEFAULT 0, runs INTEGER DEFAULT 0,
         analysis TEXT, research_ask TEXT, research TEXT, prototype_ask TEXT, prototype TEXT, findings TEXT, spec TEXT, evals TEXT, tests TEXT, result TEXT,
         report TEXT, notes TEXT, verify TEXT, check_notes TEXT, author TEXT, cost REAL DEFAULT 0, tokens INTEGER DEFAULT 0, created REAL, updated REAL, finished REAL);
+      CREATE TABLE IF NOT EXISTS quotas(ai TEXT, span TEXT, used REAL, resets REAL, PRIMARY KEY(ai, span));
       CREATE TABLE IF NOT EXISTS usage(day TEXT, ai TEXT, calls INTEGER, tokens INTEGER, cost REAL, unpriced INTEGER, PRIMARY KEY(day, ai));
       CREATE TABLE IF NOT EXISTS channels(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, idea TEXT, story TEXT, style TEXT, characters TEXT,
         format TEXT, language TEXT, serial INTEGER, scenes INTEGER, kids INTEGER, frequency TEXT, day TEXT, hour TEXT, accounts TEXT,
