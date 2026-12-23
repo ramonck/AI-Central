@@ -101,7 +101,7 @@ def answer_mcp(m):
     if method == "initialize":
         v = params.get("protocolVersion")
         return ok({"protocolVersion": v if v in ("2025-03-26", "2025-06-18") else "2025-06-18",
-                   "capabilities": {"tools": {}}, "serverInfo": {"name": "ai-central", "version": "1.0.0"}})
+                   "capabilities": {"tools": {}}, "serverInfo": {"name": "skynet", "version": "1.0.0"}})
     if method == "ping":
         return ok({})
     if method == "tools/list":

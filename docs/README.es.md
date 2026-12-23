@@ -1,6 +1,8 @@
 [English](../README.md) | [Português](README.pt-BR.md) | Español
 
-# AI Central
+# Skynet
+
+![Skynet](banner.png)
 
 Una página web privada para todas tus IA. Describes la tarea y el orquestador la envía a la IA más económica que puede hacerla bien.
 
@@ -46,12 +48,12 @@ Qué puede hacer cada IA:
 Usa Debian 11+ o Ubuntu 22.04+ con 1 GB de memoria, o cualquier máquina que quede encendida.
 
 ```
-git clone https://github.com/ramonck/AI-Central.git
-cd AI-Central/server
+git clone https://github.com/ramonck/AI-Central.git skynet
+cd skynet/server
 sudo bash install.sh
 ```
 
-Pide la contraseña de la página web. Para elegir la zona horaria: `sudo CENTRAL_TZ=America/Mexico_City bash install.sh`
+Pide la contraseña de la página web. Para elegir la zona horaria: `sudo SKYNET_TZ=America/Mexico_City bash install.sh`
 
 ### 2. Acceso privado
 
@@ -69,7 +71,7 @@ Abre la dirección que muestra `sudo tailscale serve status`. Después apaga Tai
 **Suscripciones (Claude o ChatGPT), en tu computadora:**
 
 1. Instala Python 3.9+ y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) o ambos. Inicia sesión una vez.
-2. En el servidor, ejecuta `sudo ai-central token computer mi-pc`. El token aparece una sola vez.
+2. En el servidor, ejecuta `sudo skynet token computer mi-pc`. El token aparece una sola vez.
 3. Copia la carpeta `computer` fuera de tus proyectos y copia `config.example.json` como `config.json`.
 4. Completa la dirección, el token y las carpetas. En Windows usa `C:/Proyectos/mi-sitio`.
 5. Ejecútalo y deja la ventana abierta:
@@ -82,10 +84,10 @@ python worker.py      (Windows)
 **API, sin necesidad de computadora.** En el servidor:
 
 ```
-sudo ai-central provider openrouter
-sudo ai-central provider gemini
-sudo ai-central provider my-ai https://example.com/v1/chat/completions
-sudo ai-central cap 5
+sudo skynet provider openrouter
+sudo skynet provider gemini
+sudo skynet provider my-ai https://example.com/v1/chat/completions
+sudo skynet cap 5
 ```
 
 `openrouter`, `openai`, `gemini` y `grok` ya están incluidos. Otro servicio con un endpoint de chat completions al estilo de OpenAI necesita su dirección. Después añade los modelos en la página web, con el nombre exacto del proveedor.
@@ -97,7 +99,7 @@ El límite suma el costo que informa el proveedor. OpenRouter lo informa, otros 
 Un asistente compatible con MCP, como Muse, puede enviar tareas por ti. La página web funciona sin él. Esto publica solo el puerto 8787, protegido por un token:
 
 ```
-sudo ai-central token connector muse
+sudo skynet token connector muse
 sudo tailscale funnel --bg --https=8443 http://127.0.0.1:8787
 ```
 
@@ -126,7 +128,7 @@ El servidor no puede cambiar estos permisos.
 - Los inicios de sesión de Claude y ChatGPT quedan en tus computadoras. Las claves de API quedan en el servidor, legibles solo por el servicio y root.
 - Los secretos en formatos comunes se eliminan de los resultados y fragmentos. El filtro no detecta todo, así que no guardes secretos en los proyectos.
 - Quien controle el servidor puede leer las tareas y crear otras, dentro de los límites de cada `config.json`.
-- ¿Perdiste un token? Créalo de nuevo con el mismo nombre o ejecuta `sudo ai-central revoke NOMBRE`.
+- ¿Perdiste un token? Créalo de nuevo con el mismo nombre o ejecuta `sudo skynet revoke NOMBRE`.
 - Las tareas se borran después de 30 días.
 
 ## Estado

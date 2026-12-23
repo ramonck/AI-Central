@@ -24,7 +24,7 @@ def save_ai(name, model, kinds, level="medium", priority=5, provider="openrouter
     if level not in LEVELS or type(priority) is not int or not 1 <= priority <= 99:
         raise Refused("bad_level", "Invalid level or priority.")
     if not isinstance(paid, bool) or not one("SELECT 1 FROM providers WHERE name=?", provider):
-        raise Refused("no_provider", "Set up this provider on the server first: ai-central provider NAME")
+        raise Refused("no_provider", "Set up this provider on the server first: skynet provider NAME")
     old = one("SELECT via FROM ais WHERE name=?", name)
     if old and old["via"] != "api":
         raise Refused("name_taken", "That name belongs to a subscription AI.")

@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMP = tempfile.TemporaryDirectory()
-os.environ["CENTRAL_DB"] = str(Path(TEMP.name) / "test.db")
+os.environ["SKYNET_DB"] = str(Path(TEMP.name) / "test.db")
 sys.path[:0] = [str(ROOT / "server"), str(ROOT / "computer")]
 import core  # noqa: E402
 import routes  # noqa: E402

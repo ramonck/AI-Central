@@ -9,8 +9,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 HERE = Path(__file__).resolve().parent
-DB_PATH = Path(os.environ.get("CENTRAL_DB", HERE / "data" / "central.db"))
-TZ = ZoneInfo(os.environ.get("CENTRAL_TZ", "UTC"))
+DB_PATH = Path(os.environ.get("SKYNET_DB", HERE / "data" / "central.db"))
+TZ = ZoneInfo(os.environ.get("SKYNET_TZ", "UTC"))
 
 KINDS = ("text", "code", "research")
 LEVELS = ("simple", "medium", "hard")

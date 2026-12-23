@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Central</title>
+<title>Skynet</title>
+<link rel="icon" href="skynet.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <form id="login" hidden>
-    <h1>AI Central</h1>
+    <img src="skynet.svg" alt="" width="132" height="132">
+    <h1>Skynet</h1>
     <label><span data-t="password"></span><input id="password" type="password" autocomplete="current-password" required></label>
     <button class="main" data-t="enter"></button><p class="error" id="loginError" role="alert"></p>
   </form>
   <div id="app" hidden>
-    <header><h1>AI Central</h1>
+    <header><img src="skynet.svg" alt="" width="48" height="48"><h1>Skynet</h1>
       <select id="lang" aria-label="Language"><option value="en">EN</option><option value="pt">PT</option><option value="es">ES</option></select>
       <button id="logout" data-t="logout"></button></header>
     <form id="new">

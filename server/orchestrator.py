@@ -8,7 +8,7 @@ from core import KINDS, LEVELS, OFFLINE_AFTER, Refused, one, sql
 from costs import cap, spent
 from team import CLAUDE_MODELS, ais, has_key, known_ai
 
-WAIT = 60 * int(os.environ.get("CENTRAL_WAIT_MINUTES", 60))  # wait for a computer before paying per use
+WAIT = 60 * int(os.environ.get("SKYNET_WAIT_MINUTES", 60))  # wait for a computer before paying per use
 # Plain rules, no model call: deciding costs zero tokens.
 
 HARD = re.compile(r"arquitet|architect|refactor|refator|refactoriz|migra|securit|seguran|segurid|strateg|estrat[eé]g|"

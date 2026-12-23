@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AI Central worker: runs on your Windows, Mac or Linux computer, fetches tasks and calls Claude Code or Codex (ChatGPT).
+"""Skynet worker: runs on your Windows, Mac or Linux computer, fetches tasks and calls Claude Code or Codex (ChatGPT).
 
 It only makes outgoing connections. Folders and permissions come from this computer's
 config.json: nothing the server sends can widen them.
@@ -96,7 +96,7 @@ def execute(server, c, programs, t):
         return "failed", "This project is not set up on this computer.", 0, None
     if t["edit"] and not (p and p["edit"]):
         return "failed", "This project is read-only on this computer.", 0, None
-    with tempfile.TemporaryDirectory(prefix="ai-central-") as temp:  # without a project, work in an empty folder
+    with tempfile.TemporaryDirectory(prefix="skynet-") as temp:  # without a project, work in an empty folder
         folder = Path(temp) / "work"
         folder.mkdir()
         if codex:
