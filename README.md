@@ -32,7 +32,9 @@ When a provider does not report the cost, fill in its prices when adding the AI 
 
 Each project is a folder on the page with its own repository, context, spec and history.
 
-- **Repository:** a folder connected from your computer, or just an address. With only the address, the AIs do not open the files.
+- **Starts from GitHub:** paste the address of a private or public repository, or choose it from the list after connecting GitHub on the page. Public ones can be read without connecting.
+- **No computer needed:** AIs by API read the repository straight from GitHub. Their changes go to a separate branch and arrive as a pull request, never on the main branch. Claude Code and Codex still work on your computer: when a connected folder comes from the same repository, Skynet recognizes it, and changes are saved in that folder.
+- **GitHub key:** the page opens GitHub with the permissions already filled in (contents and pull requests). Choose only the repositories you want. The key is encrypted on the server and never goes to an AI or a computer.
 - **Spec first:** before the first change to files, an AI writes the project's spec, records its assumptions and goes on by itself. It asks you only when the context and the history are not enough. You can read and change the spec at any time.
 - **History:** requests, answers, questions and every version of the spec stay until you delete the project. Each new request takes along only the parts that matter, chosen without using tokens.
 - **Chat without history:** for quick things outside a project. "New chat" erases it, and so do 24 hours. For something simple, your usual AI is faster.
@@ -188,7 +190,7 @@ Every post carries the network's label for content made with AI where the networ
 - Whoever controls the server can read tasks and create new ones, within the limits of each `config.json`.
 - Lost a token? Create it again with the same name, or run `sudo skynet revoke NAME`.
 - **Encryption:** requests, answers, specs, context and history are encrypted in the database (AES-256-GCM). The key is in `/etc/skynet/history.key`, outside the data folder. **Keep a copy of it in a password manager: without it, nobody can recover the history.**
-- **What encryption covers:** someone who gets only the database, or a backup of it, cannot read the texts. It does not protect against someone who controls the running server or knows the page password, and the AIs you use receive the text they work on. Project names, dates, costs and API keys are not encrypted.
+- **What encryption covers:** someone who gets only the database, or a backup of it, cannot read the texts. It does not protect against someone who controls the running server or knows the page password, and the AIs you use receive the text they work on. The GitHub key is encrypted too. Project names, dates, costs and the keys of AI providers are not.
 - **Updating from an older version:** existing texts are encrypted at the first start. Backups made before that stay readable, so delete them. To go back, `sudo skynet decrypt FILE` saves a readable copy of the database.
 - Tasks leave the list after 30 days. The history of a project stays until you delete the project.
 

@@ -273,7 +273,7 @@ function drawTalk() {
         el(
           'div',
           'event' + (['quota', 'unavailable'].includes(m.type) ? ' warn' : ''),
-          t('m_' + m.type, called(m.sender), called(m.receiver) + (m.model && m.receiver !== '*' ? ` (${m.model})` : ''), extra),
+          t('m_' + m.type + (m.type === 'files' && m.text === 'GitHub (server)' ? '_github' : ''), called(m.sender), called(m.receiver) + (m.model && m.receiver !== '*' ? ` (${m.model})` : ''), extra),
         ),
       );
     }

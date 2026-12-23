@@ -25,7 +25,7 @@ PROJECTS = [{"name": "site", "edit": True}, {"name": "notes", "edit": False},
 class Base(unittest.TestCase):
     def setUp(self):
         core.open_db()
-        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "messages", "usage", "channels", "episodes", "accounts", "projects", "history"):
+        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "messages", "usage", "channels", "episodes", "accounts", "projects", "history", "github"):
             core.sql("DELETE FROM " + table)
         core.db.close()
         core.open_db()

@@ -1,6 +1,5 @@
 """Dollar rate, so that the page can show pay-per-use costs in reais. The providers charge in dollars."""
 import json
-import threading
 import time
 
 from fetch import fetch
@@ -32,7 +31,3 @@ def keep_updated():
         except (ApiError, ValueError, KeyError, IndexError, TypeError):
             pause = 900  # the last rate stays
         time.sleep(pause)
-
-
-def start():
-    threading.Thread(target=keep_updated, daemon=True).start()
