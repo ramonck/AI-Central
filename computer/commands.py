@@ -3,6 +3,7 @@ import base64
 import json
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 ANSWERS = ("codex", "muse")  # they open no files: they get excerpts and answer with the edits
@@ -92,13 +93,29 @@ def codex_features(program):
     return [f for f in CODEX_OFF if f in known] if CODEX_REQUIRED <= known else None
 
 
+def codex_refuses(program, off):
+    """Why this Codex version does not take our command line, or "". Without a question it stops before calling any model, so this is free."""
+    with tempfile.TemporaryDirectory(prefix="skynet-") as temp:
+        instructions = Path(temp) / "i.md"
+        instructions.write_text("-", "utf-8")
+        try:
+            r = subprocess.run(codex_command(program, off, instructions, False, "simple"), cwd=temp, input="", capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=60)
+        except (OSError, subprocess.SubprocessError) as e:
+            return type(e).__name__
+    return next((line.strip() for line in r.stderr.splitlines() if re.match(r"\s*error\b", line, re.I)), "")
+
+
 def codex_command(program, off, instructions, web, level, pictures=()):
     a = [program, "exec"]
     for feature in off:
         a += ["--disable", feature]
-    a += ["--ignore-user-config", "--ignore-rules", "--no-subagents", "--ephemeral", "--skip-git-repo-check", "--json", "-s", "read-only",
-          "--web-search", "live" if web else "disabled", "--effort", EFFORT.get(level, "high")]
-    for setting in ('approval_policy="never"', "model_instructions_file=" + json.dumps(str(instructions)), "skills.bundled.enabled=false",
+    a += ["--ignore-user-config", "--ignore-rules", "--strict-config", "--ephemeral", "--skip-git-repo-check", "--json", "-s", "read-only"]
+    # Settings, not --no-subagents, --web-search and --effort: those flags are newer than the Codex inside many ChatGPT apps.
+    # With --strict-config, a setting that a version does not know is an error, instead of quietly leaving something on.
+    for setting in ("agents.enabled=false", "web_search=" + json.dumps("live" if web else "disabled"),
+                    "model_reasoning_effort=" + json.dumps(EFFORT.get(level, "high")),
+                    'approval_policy="never"', "model_instructions_file=" + json.dumps(str(instructions)), "skills.bundled.enabled=false",
                     "skills.include_instructions=false", "include_permissions_instructions=false", "include_environment_context=false",
                     "include_apps_instructions=false"):
         a += ["-c", setting]

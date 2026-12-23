@@ -5,8 +5,8 @@ import time
 
 import history
 from attachments import text_for
-from core import lock, one, sql
-from orchestrator import ASK, WAIT, checker, is_shared, reassess
+from core import Refused, lock, one, sql
+from orchestrator import ASK, WAIT, check_level, checker, choose, gave_up, is_shared, model_for, reassess
 from talk import CENTRAL, OWNER, say
 
 NEED_CONTEXT = "NEED_CONTEXT"  # how a spec draft says it needs the owner
@@ -127,6 +127,23 @@ def uncheckable(t, reason="No AI was available to check it."):
     close(t, "done", work, None, reason)
 
 
+def other_checker(t):
+    """The checker failed, which says nothing about the work. Another AI checks it, unless too many failed already. True when one will."""
+    failed = gave_up(t) + [t["reviewer"]]
+    t = dict(t, gave_up="\n".join(failed))
+    try:
+        who = len(failed) < 3 and (choose(t["kind"], "medium", exclude=t["ai"], urgent=bool(t["urgent"]), created=t["created"], skip=failed)
+                                   if t["review"] else checker(t))
+    except Refused:
+        return False
+    if not who:
+        return False
+    sql("UPDATE tasks SET status='queued', reviewer=?, gave_up=?, executor=NULL, action=NULL WHERE id=?", who, t["gave_up"], t["id"])
+    say(t["id"], CENTRAL, who, "switch", t["reviewer"], model_for(who, check_level(t)))
+    reassess()
+    return True
+
+
 def judge(t, status, answer, tell):
     """The checker answered."""
     if status != "done" or t["cancel"]:
@@ -134,7 +151,7 @@ def judge(t, status, answer, tell):
     if t["cancel"]:
         return close(t, "cancelled" if pending(t) else "done", t["result"])
     if status != "done":
-        return uncheckable(t, answer)
+        return other_checker(t) or uncheckable(t, answer)
     first, _, rest = answer.strip().partition("\n")
     found = VERDICT.search(first)
     verdict = found and found[1]

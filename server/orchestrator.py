@@ -138,14 +138,14 @@ def check_level(t):
 
 def checker(t):
     """Who checks the work: free before paid, then the cheapest that is enough, then someone other than the author.
-    With a single AI, it checks its own work in a new conversation."""
+    With a single AI, it checks its own work in a new conversation. Whoever failed at this task already is left out."""
     wanted, strain = LEVELS.index(check_level(t)), strains(check_level(t))
 
     def key(a):
         distance = LEVELS.index(a["level"] or LEVELS[wanted]) - wanted
         return bool(a["paid"]), distance < 0, abs(distance), a["name"] == t["ai"], \
             round(10 * strain.get(a["name"], 0)) - (a["name"] == t["reviewer"])
-    able = sorted(ready_ais(t["project"], check_level(t)), key=key)
+    able = sorted((a for a in ready_ais(t["project"], check_level(t)) if a["name"] not in gave_up(t)), key=key)
     return able[0]["name"] if able else None
 
 
@@ -201,7 +201,7 @@ def reassess():
             if reviewing and not t["review"]:
                 new = checker(t) or t["reviewer"]
             elif reviewing:
-                new = choose(t["kind"], "medium", exclude=t["ai"], urgent=bool(t["urgent"]), created=t["created"], keep=t["reviewer"])
+                new = choose(t["kind"], "medium", exclude=t["ai"], urgent=bool(t["urgent"]), created=t["created"], skip=gave_up(t), keep=t["reviewer"])
             else:
                 new = choose(t["kind"], t["level"], t["project"], t["computer"], urgent=bool(t["urgent"]), created=t["created"],
                              edit=bool(t["edit"]), skip=gave_up(t), keep=t["ai"], see=bool(t["pictures"]))

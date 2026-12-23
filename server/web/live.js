@@ -195,15 +195,15 @@ function drawTalk() {
   }
   const ended = !!k.finished,
     bad = ended && !['done', 'question'].includes(k.status),
-    names = ['ask', 'pick', 'work', ...(k.review || k.reviewer || (k.level && k.level !== 'simple') ? ['review'] : []), 'end'];
+    names = ['ask', 'pick', 'work', ...(k.review || k.reviewer || (!ended && k.level && k.level !== 'simple') ? ['review'] : []), 'end'];
   const here = ended ? names.length : reviewing ? 3 : running || k.stage === 'apply' ? 2 : 1,
     steps = el('ol', 'steps');
   names.forEach((n, i) =>
     steps.append(
       el(
         'li',
-        bad && i === names.length - 1 ? 'at bad' : i < here || (ended && !bad) ? 'ok' : i === here ? 'at' : '',
-        bad && i === names.length - 1 ? t(k.status) : t('s_' + n),
+        (bad && i === names.length - 1) || (n === 'review' && unchecked(k)) ? 'at bad' : i < here || (ended && !bad) ? 'ok' : i === here ? 'at' : '',
+        bad && i === names.length - 1 ? t(k.status) : t(n === 'review' && unchecked(k) ? 's_unreviewed' : 's_' + n),
       ),
     ),
   );
