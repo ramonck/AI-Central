@@ -9,7 +9,7 @@ import spec
 import tasks
 import workers
 
-REPO = "https://github.com/someone/shop"
+REPO = "https://gitlab.com/someone/shop"
 
 
 class Projects(Base):
@@ -17,6 +17,9 @@ class Projects(Base):
         """The computer takes the next task and answers. Returns what the AI received."""
         t = self.connect()
         workers.report("pc", t["id"], status, answer)
+        if self.task(t["id"])["stage"] == "review" and self.task(t["id"])["status"] == "queued":
+            core.sql("UPDATE tasks SET status='running', executor='pc' WHERE id=?", t["id"])  # the quality check, wherever it is in the queue
+            workers.report("pc", t["id"], "done", "OK")
         return t
 
     def test_create_and_limits(self):
@@ -38,8 +41,10 @@ class Projects(Base):
         self.assertEqual(projects.by_id(a)["context"], "Other")
 
     def test_only_an_address(self):
+        """Projects from before GitHub: an address elsewhere still works, without files."""
         self.connect()
-        projects.create("Shop", REPO)
+        self.refused("needs_repo", projects.create, "Shop", REPO)
+        core.sql("INSERT INTO projects(name,repo,created) VALUES('Shop',?,1)", REPO)
         self.refused("needs_folder", spec.request, "x", project="Shop", edit=True)
         spec.request("Ideas?", project="Shop")
         self.assertIsNone(self.do("ok")["project"])

@@ -10,6 +10,7 @@ from talk import CENTRAL, say
 from team import CLAUDE_MODELS, ais, has_key, known_ai
 
 WAIT = 60 * int(os.environ.get("SKYNET_WAIT_MINUTES", 60))  # wait for a computer before paying per use
+ESCALATE, ASK = "NEED_STRONGER_MODEL", "NEED_ANSWER"  # what an AI replies instead of guessing (also in computer/commands.py)
 # Plain rules, no model call: deciding costs zero tokens.
 
 HARD = re.compile(r"arquitet|architect|refactor|refator|refactoriz|migra|securit|seguran|segurid|strateg|estrat[eé]g|"
@@ -92,6 +93,43 @@ def choose(kind, level, project=None, computer=None, ai=None, exclude=None, urge
     raise Refused("no_ai_ready", f"No AI is available for '{kind}'. Connect a computer, add an AI or check the monthly cap.")
 
 
+def is_shared(project):
+    return any(p["name"] == project and p["share"] for c in computers() for p in c["projects"])
+
+
+def ready_ais(project):
+    """AIs that can answer right now and may see content of this project."""
+    now, online, paid = time.time(), {v for c in computers() if c["online"] for v in c["vias"]}, spent() < cap()
+    return [a for a in ais() if a["enabled"] and a["paused_until"] < now and (paid or not a["paid"])
+            and (a["via"] == "claude" or not project or is_shared(project)) and (has_key(a) if a["via"] == "api" else a["via"] in online)]
+
+
+def check_level(t):
+    return "medium" if t["review"] or t["edit"] or t["level"] == "hard" else "simple"
+
+
+def checker(t):
+    """Who checks the work: free before paid, then the cheapest that is enough, then someone other than the author.
+    With a single AI, it checks its own work in a new conversation."""
+    wanted = LEVELS.index(check_level(t))
+
+    def key(a):
+        distance = LEVELS.index(a["level"] or LEVELS[wanted]) - wanted
+        return bool(a["paid"]), distance < 0, abs(distance), a["name"] == t["ai"]
+    able = sorted(ready_ais(t["project"]), key=key)
+    return able[0]["name"] if able else None
+
+
+def locator(t):
+    """A cheaper AI that only points to the files, so the main one reads less. None when nobody is cheaper."""
+    if t["level"] == "simple" or t["rounds"]:
+        return None
+    main = one("SELECT * FROM ais WHERE name=?", t["ai"])
+    able = [a for a in ready_ais(t["project"]) if a["paid"] <= main["paid"] and (
+        not a["model"] if a["via"] == "claude" else a["via"] == "api" and a["level"] == "simple" and a["name"] != t["ai"])]
+    return min(able, key=lambda a: (a["paid"], a["priority"])) if able else None
+
+
 def plan(project, kind, prompt="", ai=None, review=False, level=None, computer=None, urgent=False, edit=False):
     if kind not in KINDS or (level and level not in LEVELS) or not isinstance(review, bool) or not isinstance(urgent, bool):
         raise Refused("bad_request", "Invalid kind, level, review or urgent.")
@@ -110,13 +148,13 @@ def explain(p):
     def info(name, level):
         row = known_ai(name)
         return {"name": name, "paid": bool(row["paid"]), "model": model_for(name, level) if row["via"] == "claude" else None}
-    return {"level": p["level"], "ai": info(p["ai"], p["level"]), "reviewer": info(p["reviewer"], "medium") if p["reviewer"] else None}
+    return {"level": p["level"], "check": p["level"] != "simple" and not p["reviewer"], "ai": info(p["ai"], p["level"]), "reviewer": info(p["reviewer"], "medium") if p["reviewer"] else None}
 
 
 def plan_text(p):
     x = explain(p)
     label = lambda a: f"{a['name']} ({a['model'] + ', ' if a['model'] else ''}{'pay per use' if a['paid'] else 'included'})"
-    return f"Level {x['level']}: {label(x['ai'])} does it" + (f", {label(x['reviewer'])} reviews" if x["reviewer"] else "")
+    return f"Level {x['level']}: {label(x['ai'])} does it" + (f", {label(x['reviewer'])} reviews" if x["reviewer"] else ", then a quick check" if x["check"] else "")
 
 
 def reassess():
@@ -126,7 +164,9 @@ def reassess():
         if t["stage"] == "apply" or (t["pinned"] and not reviewing):
             continue
         try:
-            if reviewing:
+            if reviewing and not t["review"]:
+                new = checker(t) or t["reviewer"]
+            elif reviewing:
                 new = choose(t["kind"], "medium", exclude=t["ai"], urgent=bool(t["urgent"]), created=t["created"])
             else:
                 new = choose(t["kind"], t["level"], t["project"], t["computer"], urgent=bool(t["urgent"]), created=t["created"],
@@ -137,4 +177,4 @@ def reassess():
         if new != t[column]:
             sql(f"UPDATE tasks SET {column}=? WHERE id=? AND status='queued'", new, t["id"])
             if not reviewing or one("SELECT 1 FROM messages WHERE task=? AND type='review'", t["id"]):  # else finish() tells who reviews
-                say(t["id"], CENTRAL, new, "switch", t[column], model_for(new, "medium" if reviewing else t["level"]))
+                say(t["id"], CENTRAL, new, "switch", t[column], model_for(new, check_level(t) if reviewing else t["level"]))

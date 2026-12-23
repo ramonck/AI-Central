@@ -30,7 +30,7 @@ def waiting(t):
         busy = {r["executor"] for r in sql("SELECT executor FROM tasks WHERE status='running'")}
         return {"code": "turn", "ai": name} if busy.issuperset(awake) else None
     out = {"code": "offline", "ai": name, "computers": [c["name"] for c in able]}
-    if not applying and not ai["paid"] and (reviewing or not t["pinned"]):  # after WAIT, choose() may hand it to a pay-per-use AI
+    if not applying and not ai["paid"] and (t["review"] if reviewing else not t["pinned"]):  # after WAIT, choose() may hand it to a pay-per-use AI
         try:
             other = choose(t["kind"], "medium" if reviewing else t["level"], project, None if reviewing else t["computer"],
                            exclude=t["ai"] if reviewing else None, urgent=True, edit=bool(t["edit"]) and not reviewing)

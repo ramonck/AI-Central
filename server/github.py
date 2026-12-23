@@ -15,9 +15,10 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-from core import Refused, lock, one, sql
+from core import Refused, lock, one, sql  # first: it finds the files shared with computer/
+from checks import broken
 from edits import Rejected, read_edits
-from project import excerpts, redact
+from project import excerpts, is_big, project_map, real_places, redact
 from providers import NoRedirect
 
 HERE = "GitHub (server)"  # the parentheses keep any real computer from having this name
@@ -53,8 +54,11 @@ def call(token, path, body=None, method=None):
         with urllib.request.build_opener(NoRedirect).open(r, timeout=30) as answer:
             return json.loads(answer.read(20_000_000) or b"null")
     except urllib.error.HTTPError as e:
-        if e.code == 302:
-            return e.headers.get("Location", "")
+        e.close()
+        goes_to = e.headers.get("Location", "")
+        if e.code in (301, 302, 307, 308) and not body:
+            # a renamed repository moves inside the API; anything else, such as the files, is up to the caller
+            return call(token, goes_to[len(API):]) if goes_to.startswith(API + "/") else goes_to
         if e.code == 401:
             raise Refused("github_key", "GitHub refused the access key: it is wrong or expired. Connect GitHub again.")
         if e.code == 429 or (e.code == 403 and e.headers.get("x-ratelimit-remaining") == "0"):
@@ -99,8 +103,7 @@ def look(address):
     name = name_of(address)
     if not name:
         raise Refused("needs_repo", "Give a GitHub repository, such as https://github.com/owner/name.")
-    r = call(access(), "/repos/" + name)
-    return about(call(access(), urlsplit(r).path) if isinstance(r, str) else r)  # a renamed repository answers with its new address
+    return about(call(access(), "/repos/" + name))
 
 
 def repositories():
@@ -132,26 +135,30 @@ def announce():
 
 def work():
     """One step on a repository: choose excerpts or deliver edits. True when there was something to do."""
-    from workers import next_task, report  # they import this file's neighbours
+    from workers import next_task, report  # workers imports this file
     projects = offered()
     if not projects and not one("SELECT 1 FROM computers WHERE name=?", HERE):
         return False
     t = next_task(HERE, projects, [])
     if not t:
         return False
+    problems = ""
     try:
         status, text = do(t)
-    except (Refused, Rejected) as e:
-        status, text = "failed", ("No file was changed: " if t["via"] == "apply" else "") + str(e)
+    except Rejected as e:  # the AI can write these edits again
+        status, text = "failed", f"No file was changed: {e}."
+        problems = text
+    except Refused as e:
+        status, text = "failed", str(e)
     except Exception as e:
         print(f"github: {type(e).__name__}", file=sys.stderr, flush=True)
         status, text = "failed", "The repository could not be read or changed. Try again."
-    report(HERE, t["id"], status, text)
+    report(HERE, t["id"], status, text, problems=problems)
     return True
 
 
 def do(t):
-    from workers import heartbeat
+    from workers import heartbeat, locate
     task = one("SELECT * FROM tasks WHERE id=?", t["id"])
     project = one("SELECT * FROM projects WHERE id=?", task["project_id"]) if task["project_id"] else None
     if not project or (name_of(project["repo"]) or "").lower() != t["project"]:
@@ -162,12 +169,20 @@ def do(t):
         start = beginning(token, name, project)
         modes, left_out = download(token, name, start["sha"], folder, lambda: heartbeat(HERE, t["id"], "GitHub"))
         if t.get("gather"):
-            return "gathered", excerpts(folder, EXCERPTS, t["words"], t["edit"])
+            places = []
+            if (t["locator"] or {}).get("via") == "api" and is_big(folder):
+                places = real_places(folder, locate(HERE, t["id"], project_map(folder, 12_000, t["words"])))
+            return "gathered", excerpts(folder, EXCERPTS, t["words"], t["edit"], [name for name, _ in places])
         if t["via"] != "apply":
             raise Refused("bad_request", "Only a computer can do this.")
         if not project["push"]:
             raise Refused("read_only", "Skynet can only read this repository.")
-        said, files, _ = read_edits(folder, t["prompt"])
+        said, files, before = read_edits(folder, t["prompt"])
+        for path, content in files.items():
+            name_here = path.relative_to(folder).as_posix()
+            wrong = name_here.endswith((".py", ".json")) and broken(name_here, content)
+            if wrong and not (path in before and broken(name_here, before[path].decode("utf-8"))):
+                raise Rejected(f"{name_here} would be broken, {wrong}")
         files = {path.relative_to(folder).as_posix(): content for path, content in files.items()}
         if left_out & set(files):
             raise Rejected("a file is too large or is a link")
@@ -185,16 +200,21 @@ def beginning(token, name, project):
     return {"sha": call(token, f"/repos/{name}/commits/{quote(main, safe='')}")["sha"], "branch": None, "main": main}
 
 
+def open_files(address):
+    """This address carries its own short permission, so the key is not sent there."""
+    if not isinstance(address, str) or urlsplit(address).scheme != "https" or urlsplit(address).hostname != FILES:
+        raise Refused("github_silent", "GitHub did not deliver the files.")
+    return urllib.request.build_opener(NoRedirect).open(urllib.request.Request(address, headers={"User-Agent": "skynet/1.0"}), timeout=60)
+
+
 def download(token, name, sha, folder, beat):
     """Unpack one version of the repository. Returns the executable files and the names left out (links and huge files)."""
     address = call(token, f"/repos/{name}/tarball/{sha}")
-    if not isinstance(address, str) or urlsplit(address).scheme != "https" or urlsplit(address).hostname != FILES:
-        raise Refused("github_silent", "GitHub did not deliver the files.")
     modes, left_out, count, total = set(), set(), 0, 0
     folder.mkdir()
     with tempfile.TemporaryFile() as packed:
-        try:  # this address carries its own short permission: the key is not sent there
-            with urllib.request.build_opener(NoRedirect).open(urllib.request.Request(address, headers={"User-Agent": "skynet/1.0"}), timeout=60) as r:
+        try:
+            with open_files(address) as r:
                 size, last = 0, 0
                 while part := r.read(1 << 20):
                     size += len(part)

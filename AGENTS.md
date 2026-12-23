@@ -4,8 +4,9 @@ Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here,
 server/
 - `core.py`: settings, limits, `Refused`, database (tables in `open_db`; helpers `sql`, `one`, `insert`; `SECRET` lists the encrypted columns). `vault.py`: AES-256-GCM and the key
 - `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending, cap, price of an answer, use per AI
-- `orchestrator.py`: `choose` picks the AI, `guess_level`, `plan`, `reassess`
+- `orchestrator.py`: `choose` picks the AI, `guess_level`, `checker`, `locator`, `plan`, `reassess`
 - `tasks.py`: create, cancel, `full_prompt`, `finish`. `schedules.py`: daily and weekly
+- `quality.py`: after an answer: check (`judge`), correction (`again`), `question`: history first, then the owner
 - `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests; `advance` turns a finished spec draft into the request it was for. `history.py`: permanent record, `recall`
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
 - `github.py`: access per person, repositories, and the server acting as a computer: reads a repository, delivers edits as a pull request
@@ -14,10 +15,10 @@ server/
 - `central.py`: start, engine loop, commands. `install.sh`: systemd. `demo.py`: the page with invented data
 
 server/web/ (new files are served automatically; link them in `index.html`)
-- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `connect.js`: connects an AI. `projects.js`, `projects.css`: folders, spec, history, chat (texts in `text_projects.js`). `app.js`: refresh, forms, login. `style.css`
+- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `check.js`: texts and outcome of the quality check. `connect.js`: connects an AI. `projects.js`, `projects.css`: folders, spec, history, chat (texts in `text_projects.js`). `app.js`: refresh, forms, login. `style.css`
 
 computer/ (runs on the user's computer)
-- `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal
+- `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit (what changed, syntax, project tests)
 
 tests/: one file per area, `common.py` is the base. Run all: `python3 -m unittest discover tests`. Run one: `python3 -m unittest discover tests -p test_tasks.py`
 

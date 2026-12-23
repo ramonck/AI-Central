@@ -154,6 +154,10 @@ class Providers(Base):
         workers.report("pc", a, "gathered", "FILES")
         Fake.reply = {"message": {"content": text}, **reply}
         api.work_api()
+        if self.task(a)["stage"] == "review":
+            self.assertIsNone(workers.next_task("pc", SHARED, []))  # nothing reaches the files before the check
+            Fake.reply = {"message": {"content": "OK"}}
+            api.work_api()
         return a
 
     def test_edits_go_through_the_computer(self):

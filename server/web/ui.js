@@ -51,7 +51,9 @@ function ago(s) {
 }
 function planText(p) {
   const who = (a) => `${a.name} (${a.model ? a.model + ', ' : ''}${t(a.paid ? 'paid' : 'subscription')})`;
-  return p.reviewer ? t('plan2', t(p.level), who(p.ai), who(p.reviewer)) : t('plan1', t(p.level), who(p.ai));
+  if (p.reviewer) return t('plan2', t(p.level), who(p.ai), who(p.reviewer));
+  const plan = t('plan1', t(p.level), who(p.ai));
+  return p.check ? t('c_plan', plan) : plan;
 }
 function fill(id, list) {
   const s = $(id),

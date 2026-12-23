@@ -13,7 +13,8 @@ SECRETS = re.compile(
     r"|(?<=://)[^\s/:@]+:[^\s/@]+(?=@)", re.S)
 FIELDS = re.compile(r"(?i)\b([a-z0-9_]*(?:senha|contrasena|password|passwd|secret|token|api_?key)[\"']?\s*[=:]\s*[\"']?)([^\s\"',;]{6,})")
 
-SKIP = {"node_modules", "dist", "build", "vendor", "venv", "__pycache__", "target", "coverage"}
+SKIP = {"node_modules", "dist", "build", "vendor", "venv", "__pycache__", "target", "coverage", ".next", ".nuxt", ".venv", ".cache"}
+HEAVY = re.compile(r"(\.(lock|log|map|min\.js|min\.css)|(^|/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|go\.sum))$", re.I)  # long, and never useful to an AI
 SENSITIVE = re.compile(r"(^|/)\.env|\.(pem|key|p12|pfx)$|(^|/)id_(rsa|ed25519)", re.I)
 SYMBOL = re.compile(r"^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class|function|func|fn|interface|struct)\s+([A-Za-z_]\w*)", re.M)
 CODE = {".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".go", ".rs", ".php", ".java", ".kt", ".swift", ".rb", ".cs"}
@@ -21,6 +22,11 @@ CODE = {".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".go", ".rs", ".php", ".jav
 
 def redact(text):
     return FIELDS.sub(r"\1[redacted]", SECRETS.sub("[redacted]", text))
+
+
+def hidden(name):
+    """Files no AI should read: secrets, and generated or heavy ones."""
+    return bool(SENSITIVE.search(name) or HEAVY.search(name) or SKIP & set(name.split("/")[:-1]))
 
 
 def list_files(folder):
@@ -34,7 +40,7 @@ def list_files(folder):
             names += [(Path(root) / f).relative_to(folder).as_posix() for f in files]
             if len(names) > 5000:
                 break
-    return sorted((n for n in names if not SENSITIVE.search(n) and not SKIP & set(n.split("/")[:-1])), key=lambda n: (n.count("/"), n))
+    return sorted((n for n in names if not hidden(n)), key=lambda n: (n.count("/"), n))
 
 
 def github_name(folder):
@@ -52,11 +58,36 @@ def key_words(task):
     return {w[:6] for w in re.findall(r"\w{4,}", task.lower())}
 
 
-def excerpts(folder, limit, task, edit=False):
-    """For AIs that cannot open files: the project map plus the files that best match the task, with secrets removed.
-    An AI that edits needs whole files, and files that share no word with the task, while there is room."""
-    words, scored, root = key_words(task), [], folder.resolve()
+def is_big(folder, limit=100_000):
+    """Too big to send whole, so it pays to locate the right files first."""
+    total = 0
     for n in list_files(folder):
+        try:
+            total += min((folder / n).lstat().st_size, 200_000)
+        except OSError:
+            pass
+        if total > limit:
+            return True
+    return False
+
+
+def real_places(folder, answer):
+    """The files named in a locator's answer that really exist, one line each."""
+    known, lines, seen = sorted(list_files(folder), key=len, reverse=True), [], set()
+    for line in answer.splitlines()[:15]:
+        name = next((n for n in known if n in line), None)
+        if name and name not in seen:
+            seen.add(name)
+            lines.append((name, redact(line.strip(" -*`"))[:200]))
+    return lines[:10]
+
+
+def excerpts(folder, limit, task, edit=False, places=()):
+    """For AIs that cannot open files: the project map plus the files that best match the task, with secrets removed.
+    An AI that edits needs whole files, and files that share no word with the task, while there is room.
+    With `places` (files a locator chose), only those go."""
+    words, scored, root = key_words(task), [], folder.resolve()
+    for n in list(places) or list_files(folder):
         path = folder / n
         try:
             if path.is_symlink() or root not in path.resolve().parents or path.stat().st_size > 200_000:
@@ -68,8 +99,8 @@ def excerpts(folder, limit, task, edit=False):
         scored.append((sum(3 * (w in n.lower()) + (w in low) for w in words) / (1 + len(text) / 20_000), n, text))
     parts = [project_map(folder, limit // 6, task)]
     room = limit - len(parts[0])
-    for score, n, text in sorted(scored, key=lambda x: -x[0]):
-        if (score <= 0 and not edit) or room < 500:
+    for score, n, text in scored if places else sorted(scored, key=lambda x: -x[0]):
+        if (score <= 0 and not edit and not places) or room < 500:
             break
         piece = f"\n=== {n} ===\n{redact(text)[:min(20_000 if edit else 8000, room - 100)]}"
         parts.append(piece)
