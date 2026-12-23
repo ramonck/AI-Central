@@ -75,7 +75,7 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
             "project_id,purpose,run,chat,criteria,creation,step) VALUES(?,?,?,?,?,?,'queued',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             project, prompt.strip(), context, int(edit), computer, origin, time.time(), kind, p["level"], p["ai"], int(bool(ai)),
             int(review), p["reviewer"], int(urgent), schedule, row and row["id"], purpose, run, int(not row and origin in ("web", "connector")), criteria, creation, step)
-        say(task_id, OWNER, CENTRAL, "ask", prompt.strip())
+        say(task_id, OWNER, CENTRAL, "ask", prompt.split("\n\nREQUEST:\n", 1)[-1] if creation else prompt.strip())
         say(task_id, CENTRAL, p["ai"], "assign", p["level"], model_for(p["ai"], p["level"]))
         return task_id, p
 

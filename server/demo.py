@@ -11,6 +11,8 @@ from pathlib import Path
 
 import api
 import core
+import creation
+import demo_creation
 import projects
 import spec
 from orchestrator import reassess
@@ -57,7 +59,18 @@ def answer(name, *_):
     return (scene[0], *api.charge(name, usage, True, ai["price_in"], ai["price_out"]), False)
 
 
+def create():
+    """One creation from start to finish. Open the page: the tests run there, in your browser."""
+    answers[:] = demo_creation.SCRIPT
+    made = creation.start(demo_creation.REQUEST)
+    core.sql("UPDATE creations SET urgent=1 WHERE id=?", made)  # do not wait for the computer that is off
+    while core.one("SELECT 1 FROM creations WHERE id=? AND status='running'", made):
+        creation.advance()
+        api.work_api() or time.sleep(1)
+
+
 def play():
+    create()
     for prompt, level, review, script in SCENES:
         answers[:] = script
         create_task(prompt, PROJECT, level=level, review=review, urgent=True)  # do not wait for the computer that is off

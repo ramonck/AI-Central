@@ -285,7 +285,7 @@ def main():
             answer, warned = server.call("next", hello), False
             t, page = answer["task"], answer.get("page")
             if page:
-                test_page(server, browser, page)
+                hello["browser"] = test_page(server, browser, page)
                 continue
         except urllib.error.HTTPError as e:
             if e.code == 401:

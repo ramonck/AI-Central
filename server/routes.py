@@ -220,7 +220,8 @@ class WebHandler(Handler):
         elif self.path == "/api/ai/remove":
             remove_ai(d.get("name"))
         elif self.path == "/api/create":
-            return {"id": creation.start(d.get("prompt"), d.get("project"), d.get("urgent"))}
+            made = creation.start(d.get("prompt"), d.get("project"), d.get("urgent"))
+            return {"id": made, "project_id": created.find(made)["project_id"]}
         elif self.path == "/api/creation/reply":
             creation.reply(d.get("id"), d.get("text"))
         elif self.path == "/api/creation/cancel":

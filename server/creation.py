@@ -197,7 +197,7 @@ def step(c):
         c = find(c["id"])
     if c["status"] != "running":
         return
-    if c["stage"] == "trial":  # advance() only brings it here when no browser came
+    if c["stage"] == "trial" and time.time() - c["updated"] > TRIAL_SECONDS:  # no browser came
         go(c, "spec")
         c = find(c["id"])
     if c["stage"] not in IN_BROWSER:

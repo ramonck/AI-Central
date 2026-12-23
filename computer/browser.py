@@ -35,9 +35,9 @@ def find_browser(chosen=None):
     return found or next((p for p in map(os.path.expandvars, PLACES) if os.path.isfile(p)), None)
 
 
-def run_page(program, page, seconds=90):
+def run_page(program, page, seconds=240):
     """The report of the page, or None when the browser could not run it."""
-    path, done, got = "/" + secrets.token_urlsafe(16), threading.Event(), []
+    path, done, got, served = "/" + secrets.token_urlsafe(16), threading.Event(), [], []
     content = (FRAME % html.escape(page, quote=True)).encode()
 
     class Local(BaseHTTPRequestHandler):
@@ -54,7 +54,10 @@ def run_page(program, page, seconds=90):
             self.wfile.write(body)
 
         def do_GET(self):
-            self.answer(200, content) if self.path == path else self.answer(404)
+            if self.path != path:
+                return self.answer(404)
+            served.append(1)
+            self.answer(200, content)
 
         def do_POST(self):
             size = int(self.headers.get("Content-Length") or 0)
@@ -73,7 +76,9 @@ def run_page(program, page, seconds=90):
                               "--mute-audio", f"--user-data-dir={temp / 'profile'}", "--window-size=1280,860", f"http://127.0.0.1:{server.server_port}{path}"],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **({} if WINDOWS else {"start_new_session": True}))
         done.wait(seconds)
-        return json.loads(got[0]) if got else None
+        if got:
+            return json.loads(got[0])
+        return {"errors": ["the page froze"]} if served and p.poll() is None else None
     except (OSError, ValueError):
         return None
     finally:
@@ -86,5 +91,11 @@ def run_page(program, page, seconds=90):
 
 
 def test_page(server, program, page):
+    """False when this browser is of no use."""
     print(f"Testing creation #{page['id']} in the browser", flush=True)
-    server.call("ran", {"id": page["id"], "run": page["run"], "report": run_page(program, page["html"])})
+    report = run_page(program, page["html"])
+    if report is None:
+        print("The browser did not open. Pages will be tested on Skynet's own page instead.", flush=True)
+        return False
+    server.call("ran", {"id": page["id"], "run": page["run"], "report": report})
+    return True

@@ -23,7 +23,7 @@ function go(to) {
   }
   draw();
   preview();
-  if (to === 'new') $('projectName').focus();
+  if (to !== 'chat') $('createPrompt').focus();
 }
 function folderCard(id, name, note, mark) {
   const b = el('button', 'folder' + (id === 'new' ? ' add' : ''));
@@ -45,10 +45,8 @@ function drawProjects() {
   );
   const p = here(),
     names = [...new Set(data.computers.flatMap((c) => c.projects.map((x) => x.name)))];
-  $('newProject').hidden = place !== 'new';
   $('chatPanel').hidden = place !== 'chat';
   $('projectPanel').hidden = !p;
-  $('new').hidden = place === 'new';
   $('project').value = p ? p.name : '';
   for (const id of ['editBox', 'respecBox', 'whenBox']) $(id).hidden = !p;
   if (!p) {
@@ -59,10 +57,11 @@ function drawProjects() {
     $('edit').checked = false;
     $('editBox').hidden = true;
   }
-  fill('projectRepo', [...names.map((n) => [n, n]), ['', t('repo_other')]]);
+  drawCreations();
+  fill('projectRepo', [['skynet:', t('repo_server')], ...names.map((n) => [n, n]), ['', t('repo_other')]]);
   $('projectRepo').onchange();
   if (!p) return;
-  $('projectInfo').textContent = p.repo + (isAddress(p.repo) ? ` (${t('only_address')})` : p.connected ? '' : ` (${t('not_connected')})`);
+  $('projectInfo').textContent = !p.repo ? t('repo_server') : p.repo + (isAddress(p.repo) ? ` (${t('only_address')})` : p.connected ? '' : ` (${t('not_connected')})`);
   $('historyCount').textContent = `(${p.entries})`;
   const now = [p.id, p.version, p.entries, p.draft, lang].join();
   if (shown.now !== now) loadPanel(p, now);
@@ -198,7 +197,7 @@ $('newProject').onsubmit = async (e) => {
   try {
     const { id } = await api('/api/project', {
       name: $('projectName').value,
-      repo: $('projectRepo').value || $('repoAddress').value.trim(),
+      repo: $('projectRepo').value === 'skynet:' ? null : $('projectRepo').value || $('repoAddress').value.trim(),
       context: $('projectContext').value,
     });
     $('newProject').reset();

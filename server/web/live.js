@@ -159,7 +159,7 @@ function drawTalk() {
     working = running ? (reviewing ? k.reviewer : k.stage === 'apply' ? '*' : k.ai) : null;
   const head = el('div', 'head'),
     title = el('span');
-  title.append(el('span', 'title', k.prompt));
+  title.append(el('span', 'title', taskTitle(k)));
   head.append(title);
   if (watched !== null && watched !== liveTask()?.id) {
     const b = el('button', '', t('follow_live'));
