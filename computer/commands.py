@@ -1,9 +1,13 @@
 """Prompts, command lines and permissions of Claude Code and Codex."""
 import base64
 import json
+import re
 import subprocess
 from pathlib import Path
 
+# How the tools report the plan limit, and the tokens of each message
+QUOTA = re.compile(r"(hit|reached) your (?:\w+ ){0,3}limit|usage limit|out of (?:extra )?(?:usage|credits)", re.I)
+USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 ESCALATE, ASK = "NEED_STRONGER_MODEL", "NEED_ANSWER"
 EFFORT = {"simple": "low", "medium": "medium", "hard": "high"}  # limits the thinking, which is paid as output
 

@@ -19,7 +19,7 @@ import spec
 import studio
 from api import test_api
 from core import Gone, HERE, Refused, TZ, acting, one, setting, sql
-from costs import cap, costs, record_quota, spent
+from costs import cap, costs, spent
 from mcp import answer_mcp
 from orchestrator import computers, explain, plan
 from providers import PRESETS
@@ -31,7 +31,7 @@ from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_
 from pages import SANDBOX
 from uploads import Uploads
 from waiting import waiting
-from workers import heartbeat, locate, next_task, picture, report
+from worker_routes import Computers
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -109,7 +109,7 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';
 OPTIONS = ("attached", "project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
 
 
-class WebHandler(Uploads, SignIn, Handler):
+class WebHandler(Uploads, Computers, SignIn, Handler):
     def do_GET(self):
         file = PAGES.get("index.html" if self.path == "/" else self.path[1:])
         if file:
@@ -285,37 +285,3 @@ class WebHandler(Uploads, SignIn, Handler):
         else:
             raise Refused("not_found", "not found")
         return {"ok": True}
-
-    def worker(self):
-        who = self.bearer("computer")
-        if not who:
-            return self.fail(401, "token", "invalid token")
-        d = self.read_json(2_000_000)
-        if d is None:
-            return
-        try:
-            with acting(who[0]):  # a computer serves one person
-                reply = self.serve(who[1], d)
-        except Refused as e:
-            return self.fail(400, e.code, str(e))
-        except Gone:
-            return self.fail(401, "token", "invalid token")
-        self.send(200, reply) if reply else self.fail(404, "not_found", "not found")
-
-    def serve(self, pc, d):
-        if self.path == "/worker/next":
-            task = next_task(pc, d.get("projects"), d.get("vias"))
-            return {"task": task, "page": creation.next_page() if d.get("browser") is True and not task else None}
-        if self.path == "/worker/ran":
-            return creation.act("/ran", d)
-        if self.path == "/worker/beat":
-            return {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))}
-        if self.path == "/worker/picture":
-            return {"picture": picture(pc, d.get("id"), d.get("n"))}
-        if self.path == "/worker/locate":
-            return {"places": locate(pc, d.get("id"), d.get("map"))}
-        if self.path == "/worker/report":
-            record_quota("claude", d.get("quota"))
-            report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),
-                   d.get("problems"), d.get("diff"), d.get("tested"))
-            return {"ok": True}

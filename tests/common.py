@@ -29,6 +29,7 @@ class Base(unittest.TestCase):
         core.open_db()
         for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "messages", "usage", "quotas", "channels", "episodes", "accounts", "projects", "history", "github", "files", "attached", "vision", "creations"):
             core.sql("DELETE FROM " + table)
+        core.sql("DELETE FROM sqlite_sequence")  # ids start at 1 in every test
         core.db.close()
         core.open_db()
         for p in people.everyone()[1:] if people._db else ():

@@ -20,13 +20,12 @@ from pathlib import Path
 
 from browser import find_browser, test_page
 from checks import AI_KEYS, changes, kill, run_tests, snapshot, syntax
-from commands import ESCALATE, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, codex_features, get_pictures, message, picture_files
+from commands import ESCALATE, LOCATE, QUOTA, USAGE, WITHOUT_PROJECT, claude_command, codex_command, codex_features, get_pictures, message, picture_files
 from edits import FORMAT, MAX_RESULT, save_edits
 from project import describe, excerpts, github_name, is_big, project_map, real_places, redact
 
 HERE = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
-QUOTA = re.compile(r"(hit|reached) your (?:\w+ ){0,3}limit|usage limit|out of (?:extra )?(?:usage|credits)", re.I)
 
 
 def load_config():
@@ -64,9 +63,6 @@ class Server:
                                    {"Authorization": "Bearer " + self.token, "Content-Type": "application/json"})
         with urllib.request.urlopen(r, timeout=timeout) as f:
             return json.load(f)
-
-
-USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 
 
 def execute(server, c, programs, t):

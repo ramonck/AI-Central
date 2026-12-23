@@ -15,7 +15,7 @@ server/
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
 - Channels that post by themselves: `channels.py`: create, change, state. `posts.py`: each post, plan > write > make > publish. `script.py`: prompts and rules of the scripts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: YouTube, Instagram, TikTok. `media.py`: public port of the files being posted. `fetch.py`: HTTP call to a service
 - `people.py`: accounts, invitations, tokens (`people.db`). `signin.py`: login, sessions
-- `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`
+- `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`. `worker_routes.py`: `/worker/*`
 - `central.py`: start, `LOOPS` (one thread per person each), commands. `install.sh`: systemd. `demo.py`: the page with invented data (`demo_creation.py`)
 
 server/web/ (new files are served automatically; link them in `index.html`)
