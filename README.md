@@ -162,6 +162,11 @@ curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh
 irm https://ramonck.github.io/Skynet/install.ps1 | iex
 ```
 
+**Prefer to download and double-click?** [Skynet for Mac](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Mac.zip) (unzip it and open `Skynet.command`) or [Skynet for Windows](https://github.com/ramonck/Skynet/releases/latest/download/Skynet-Windows.cmd). They do the same as the line. They are not signed, which is a paid registration with Apple and Microsoft, so the first time the system warns you:
+
+- **Mac:** it says Apple could not verify the file. Close the warning, open System Settings > Privacy & Security, and click Open Anyway. The line above gives no such warning.
+- **Windows:** if "Windows protected your PC" appears, click More info and then Run anyway. The browser may also ask whether to keep the file.
+
 It downloads its own Python, asks which subscriptions you have (Claude, ChatGPT, Muse Code), installs the official program of each one if it is missing and opens the browser for you to sign in. Then the Skynet page opens, with no password. Next time, use the Skynet icon.
 
 - **Your folders:** on the page, in Settings, "Add a project folder" opens a window to choose one and what the AIs may do in it.

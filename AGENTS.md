@@ -27,6 +27,8 @@ computer/ (runs on the user's computer)
 - `worker.py`: loop, config. `job.py`: a task: copy, work, checks, delivery. `run.py`: runs Claude, Codex, Muse. `quota.py`: plan use. `copies.py`: a copy per task, `undo`. `readiness.py`: is a repository ready for AI? `rules.py`: checks of an optimization. `commands.py`: their prompts and permissions. `browser.py`: page tests. `edits.py`: applies edits of AIs that cannot open files. `project.py`: map, excerpts, secret removal. `checks.py`: checks after an edit (syntax, project tests)
 - `install.py`: installer, menu (`setup`: what `docs/install.sh`, `install.ps1` run). `local.py`: server on this same computer, icon. `programs.py`: finds, installs, signs in the AIs. `connect.py`: finds a server, pairs with it. `background.py`: hidden processes, start at login. `install_text.py`: texts
 
+download/: double-click files, tried and published by `download.yml`
+
 docs/index.html, docs/site/: public page (`text.js`: Portuguese, Spanish)
 
 tests/: one file per area, `common.py` is the base. Run: `python3 -m unittest discover tests` (one: `-p test_tasks.py`)

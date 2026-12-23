@@ -38,6 +38,7 @@ pt: {
   i5: "Opcional: um servidor que não dorme", i6: "Para tarefas a qualquer hora, usar no celular e em mais de um computador. Debian 11+ ou Ubuntu 22.04+, com 1 GB de memória.",
   i7: "Depois abra a página em particular com o Tailscale e conecte a primeira IA nela.", i8: "Ler o guia completo",
   i10: "Mac ou Linux: abra o Terminal e cole", i11: "Windows: abra o PowerShell e cole",
+  i12: "Ou baixe e abra com dois cliques", i13: "Esses arquivos não são assinados, então o sistema avisa na primeira vez. O guia mostra como continuar.",
   i9: "Versão inicial. Os testes rodam no Windows, no Mac e no Linux a cada mudança, com IAs simuladas. O uso com contas reais ainda está sendo testado.",
   copy: "Copiar", f1: "A Skynet é um projeto independente, com um robô original. Não tem ligação com nenhum filme nem com as empresas de IA citadas aqui.",
 },
@@ -79,6 +80,7 @@ es: {
   i5: "Opcional: un servidor que no duerme", i6: "Para tareas a cualquier hora, usarla en el teléfono y en más de una computadora. Debian 11+ o Ubuntu 22.04+, con 1 GB de memoria.",
   i7: "Después ábrela en privado con Tailscale y conecta tu primera IA en la página.", i8: "Leer la guía completa",
   i10: "Mac o Linux: abre Terminal y pega", i11: "Windows: abre PowerShell y pega",
+  i12: "O descarga y abre con doble clic", i13: "Estos archivos no están firmados, así que el sistema avisa la primera vez. La guía muestra cómo continuar.",
   i9: "Versión inicial. Las pruebas se ejecutan en Windows, Mac y Linux con cada cambio, con IA simuladas. El uso con cuentas reales aún se está probando.",
   copy: "Copiar", f1: "Skynet es un proyecto independiente, con un robot original. No tiene relación con ninguna película ni con las empresas de IA nombradas aquí.",
 }};
