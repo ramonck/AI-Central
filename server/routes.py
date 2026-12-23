@@ -8,6 +8,8 @@ from datetime import datetime
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 
+import created
+import creation
 import history
 import projects
 import spec
@@ -20,6 +22,7 @@ from providers import PRESETS
 from schedules import change_schedule, list_schedules
 from tasks import cancel_task, delete_project, find_task, housekeeping, new_chat
 from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
+from pages import SANDBOX
 from waiting import waiting
 from workers import heartbeat, locate, next_task, report
 
@@ -91,7 +94,7 @@ class ConnectorHandler(Handler):
 # Every file in web/ is public and served as is: add a page file there and link it in index.html.
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
 PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 sessions = {}
 bad_logins = []
@@ -111,6 +114,9 @@ class WebHandler(Handler):
         file = PAGES.get("index.html" if self.path == "/" else self.path[1:])
         if file:
             return self.send(200, file.read_bytes(), TYPES[file.suffix], [("Content-Security-Policy", CSP)])
+        m = re.fullmatch(r"/made/(\d{1,12})/(page|prototype|run)", self.path)
+        if m and self.logged_in():
+            return self.made(int(m[1]), m[2])
         if not self.path.startswith("/api/"):
             return self.fail(404, "not_found", "not found")
         if not self.logged_in():
@@ -118,7 +124,7 @@ class WebHandler(Handler):
         if self.path == "/api/state":
             housekeeping()
             columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut,"\
-                      "project_id,purpose,chat,started,live,review,verify,notes,rounds,saved,check_cost,check_tokens,"\
+                      "project_id,purpose,chat,creation,step,started,live,review,verify,notes,rounds,saved,check_cost,check_tokens,"\
                       "(SELECT MAX(id) FROM messages WHERE task=tasks.id) said,"\
                       "EXISTS(SELECT 1 FROM messages WHERE task=tasks.id AND cost IS NULL AND tokens>0) unpriced"
             start = datetime.now(TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
@@ -130,7 +136,7 @@ class WebHandler(Handler):
                 t["waiting"] = waiting(find_task(t["id"])) if t["status"] == "queued" else None
             return self.send(200, {
                 "now": time.time(), "computers": computers(), "ais": ais(), "schedules": schedules,
-                "tasks": tasks, "costs": costs(), "projects": projects.overview(),
+                "tasks": tasks, "costs": costs(), "projects": projects.overview(), "creations": created.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
                 "demo": setting("demo") == "1", "spent": spent(), "cap": cap(),
                 "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
@@ -146,9 +152,23 @@ class WebHandler(Handler):
                 return self.send(200, history.entry(int(m[2])) if m[1] == "history" else self.project(int(m[2]), int(m[3] or 0)))
             except Refused as e:
                 return self.fail(404, e.code, str(e))
+        m = re.fullmatch(r"/api/creation/(\d{1,12})", self.path)
+        if m:
+            try:
+                return self.send(200, created.detail(int(m[1])))
+            except Refused as e:
+                return self.fail(404, e.code, str(e))
         m = re.fullmatch(r"/api/task/(\d{1,12})", self.path)
         row = m and one("SELECT result FROM tasks WHERE id=? AND chat<2", int(m[1]))
         self.send(200, {"result": row["result"]}) if row else self.fail(404, "not_found", "not found")
+
+    def made(self, creation_id, what):
+        """A page made by an AI. The sandbox gives it another origin and no network, so it cannot reach this page or the session."""
+        try:
+            html = created.to_run(created.running(creation_id)) if what == "run" else created.page_of(creation_id, what == "prototype")
+        except Refused as e:
+            return self.fail(404, e.code, str(e))
+        self.send(200, html.encode(), "text/html", [("Content-Security-Policy", SANDBOX)])
 
     def project(self, project_id, before):
         entries = history.timeline(project_id, before)
@@ -199,6 +219,14 @@ class WebHandler(Handler):
             pin_model(d.get("name"), d.get("model"))
         elif self.path == "/api/ai/remove":
             remove_ai(d.get("name"))
+        elif self.path == "/api/create":
+            return {"id": creation.start(d.get("prompt"), d.get("project"), d.get("urgent"))}
+        elif self.path == "/api/creation/reply":
+            creation.reply(d.get("id"), d.get("text"))
+        elif self.path == "/api/creation/cancel":
+            creation.cancel(d.get("id"))
+        elif self.path == "/api/creation/ran":
+            creation.ran(d.get("id"), d.get("run"), d.get("report"))
         elif self.path == "/api/project":
             return {"id": projects.create(d.get("name"), d.get("repo"), d.get("context", ""))}
         elif self.path == "/api/project/save":
@@ -253,7 +281,11 @@ class WebHandler(Handler):
             return
         try:
             if self.path == "/worker/next":
-                return self.send(200, {"task": next_task(pc, d.get("projects"), d.get("vias"))})
+                task = next_task(pc, d.get("projects"), d.get("vias"))
+                return self.send(200, {"task": task, "page": creation.next_page() if d.get("browser") is True and not task else None})
+            if self.path == "/worker/ran":
+                creation.ran(d.get("id"), d.get("run"), d.get("report"))
+                return self.send(200, {"ok": True})
             if self.path == "/worker/beat":
                 return self.send(200, {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))})
             if self.path == "/worker/locate":

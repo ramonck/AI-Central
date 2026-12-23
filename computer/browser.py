@@ -83,3 +83,8 @@ def run_page(program, page, seconds=90):
         server.shutdown()
         server.server_close()
         shutil.rmtree(temp, ignore_errors=True)  # the browser may still hold a file for a moment
+
+
+def test_page(server, program, page):
+    print(f"Testing creation #{page['id']} in the browser", flush=True)
+    server.call("ran", {"id": page["id"], "run": page["run"], "report": run_page(program, page["html"])})

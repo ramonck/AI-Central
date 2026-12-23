@@ -45,7 +45,7 @@ def folder(name, edit=False):
     row = find(name) if name else None
     if not row:
         return name or None
-    if not ADDRESS.fullmatch(row["repo"]):
+    if row["repo"] and not ADDRESS.fullmatch(row["repo"]):
         return row["repo"]
     if edit:
         raise Refused("needs_folder", "To change files, connect this project's folder on a computer.")
@@ -53,6 +53,8 @@ def folder(name, edit=False):
 
 
 def check_repo(repo):
+    if repo is None:  # the project lives only on this server
+        return
     if not isinstance(repo, str) or not (repo in folders() or ADDRESS.fullmatch(repo)):
         raise Refused("needs_repo", "Choose a connected folder or give the https:// address of the repository.")
     if re.match(r"https://[^/]*@", repo):
@@ -73,14 +75,14 @@ def create(name, repo, context=""):
     with lock:
         if find(name):
             raise Refused("name_taken", "That name is already in use.")
-        return insert("INSERT INTO projects(name,repo,context,created) VALUES(?,?,?,?)", name, repo, context.strip(), time.time())
+        return insert("INSERT INTO projects(name,repo,context,created) VALUES(?,?,?,?)", name, repo or "", context.strip(), time.time())
 
 
 def save(project_id, repo, context):
     if repo != by_id(project_id)["repo"]:  # the folder of a removed computer may stay as it is
         check_repo(repo)
     check_context(context)
-    sql("UPDATE projects SET repo=?, context=? WHERE id=?", repo, context.strip(), project_id)
+    sql("UPDATE projects SET repo=?, context=? WHERE id=?", repo or "", context.strip(), project_id)
 
 
 def overview():

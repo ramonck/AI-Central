@@ -14,6 +14,7 @@ import threading
 import time
 from http.server import ThreadingHTTPServer
 
+import creation
 from api import work_api
 from core import VALID_NAME, decrypted_copy, digest, hash_password, open_db, setting, sql
 from orchestrator import reassess
@@ -34,6 +35,7 @@ def engine():
             housekeeping()
             run_schedules(request)
             advance()
+            creation.advance()
             reassess()
             if work_api():
                 continue
