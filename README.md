@@ -317,6 +317,6 @@ Every post carries the network's label for content made with AI where the networ
 
 ## Status
 
-Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code, Codex and Muse Code programs were tested only on Linux, with simulated model answers. The API providers were tested against a simulated service only. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing.
+Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. On Mac, this version passed on Python 3.13; the run on 3.9 is still pending. The real Claude Code, Codex and Muse Code programs were tested only on Linux, with simulated model answers. The API providers were tested against a simulated service only. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing.
 
 Tests: `python3 -m unittest discover tests`

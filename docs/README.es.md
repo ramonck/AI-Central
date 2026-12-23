@@ -317,6 +317,6 @@ Cada publicación lleva el aviso de contenido hecho con IA, en las redes cuya AP
 
 ## Estado
 
-Versión inicial. Las pruebas, incluido el instalador, corren en Windows, Mac y Linux con cada cambio, con una IA simulada. Los programas reales de Claude Code, Codex y Muse Code se probaron solo en Linux, con respuestas simuladas de los modelos. Los proveedores de API se probaron solo con un servicio simulado. Falta probar Tailscale, cuentas reales y reiniciar de verdad una computadora Windows o Mac.
+Versión inicial. Las pruebas, incluido el instalador, corren en Windows, Mac y Linux con cada cambio, con una IA simulada. En Mac, esta versión pasó en Python 3.13; falta ejecutarla en 3.9. Los programas reales de Claude Code, Codex y Muse Code se probaron solo en Linux, con respuestas simuladas de los modelos. Los proveedores de API se probaron solo con un servicio simulado. Falta probar Tailscale, cuentas reales y reiniciar de verdad una computadora Windows o Mac.
 
 Pruebas: `python3 -m unittest discover tests`
