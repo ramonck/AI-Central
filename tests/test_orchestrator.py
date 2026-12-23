@@ -91,8 +91,12 @@ class AnySingleAi(Base):
             self.assertIsNone(p["reviewer"])
             t = self.connect((via,))
             self.assertEqual((t["id"], t["via"], t["project"]), (a, via, project))
-            workers.report("pc", a, "done", "ok")
-            self.assertEqual(self.task(a)["status"], "done")
+            workers.report("pc", a, "done", "the work")
+            t = self.connect((via,))  # alone, it checks its own work in a new conversation
+            self.assertEqual((t["id"], t["via"], t["edit"]), (a, via, False))
+            workers.report("pc", a, "done", "OK")
+            t = self.task(a)
+            self.assertEqual((t["status"], t["result"], t["verify"]), ("done", "the work", "ok"))
         self.refused("no_reviewer", orchestrator.plan, None, "text", "x", review=True)
 
     def test_only_claude(self):
@@ -127,6 +131,8 @@ class AnySingleAi(Base):
         workers.report("pc", a, "gathered", "FILES")
         self.assertTrue(api.work_api())
         self.assertIn("FILES", seen[0])
+        self.assertTrue(api.work_api())
+        self.assertNotIn("FILES", seen[1])  # the check stays small
         self.assertEqual(self.task(a)["status"], "done")
 
     def test_next_ai_takes_over(self):

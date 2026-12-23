@@ -21,7 +21,7 @@ from schedules import change_schedule, list_schedules
 from tasks import cancel_task, delete_project, find_task, housekeeping, new_chat
 from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
 from waiting import waiting
-from workers import heartbeat, next_task, report
+from workers import heartbeat, locate, next_task, report
 
 SESSION_SECONDS = 7 * 86400
 class Handler(BaseHTTPRequestHandler):
@@ -118,10 +118,12 @@ class WebHandler(Handler):
         if self.path == "/api/state":
             housekeeping()
             columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut,"\
-                      "project_id,purpose,chat,started,live,review,(SELECT MAX(id) FROM messages WHERE task=tasks.id) said,"\
+                      "project_id,purpose,chat,started,live,review,verify,notes,rounds,saved,check_cost,check_tokens,"\
+                      "(SELECT MAX(id) FROM messages WHERE task=tasks.id) said,"\
                       "EXISTS(SELECT 1 FROM messages WHERE task=tasks.id AND cost IS NULL AND tokens>0) unpriced"
             start = datetime.now(TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
-            m = one("SELECT COUNT(*) n, COALESCE(SUM(cost=0 AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.task=tasks.id AND m.cost IS NULL AND m.tokens>0)),0) s, COALESCE(SUM(tokens),0) t FROM tasks WHERE status='done' AND created>=?", start)
+            m = one("SELECT COUNT(*) n, COALESCE(SUM(cost=0 AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.task=tasks.id AND m.cost IS NULL AND m.tokens>0)),0) s, "
+                    "COALESCE(SUM(tokens),0) t, COALESCE(SUM(check_tokens),0) ct, COALESCE(SUM(check_cost),0) cc FROM tasks WHERE status='done' AND created>=?", start)
             schedules = [dict(s, plan=s["plan"] and explain(s["plan"])) for s in list_schedules()]
             tasks = [dict(t) for t in sql(f"SELECT {columns} FROM tasks WHERE chat<2 ORDER BY id DESC LIMIT 60")]
             for t in tasks:
@@ -129,7 +131,7 @@ class WebHandler(Handler):
             return self.send(200, {
                 "now": time.time(), "computers": computers(), "ais": ais(), "schedules": schedules,
                 "tasks": tasks, "costs": costs(), "projects": projects.overview(),
-                "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"]},
+                "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
                 "demo": setting("demo") == "1", "spent": spent(), "cap": cap(),
                 "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
         m = re.fullmatch(r"/api/talk/(\d{1,12})", self.path)
@@ -254,8 +256,11 @@ class WebHandler(Handler):
                 return self.send(200, {"task": next_task(pc, d.get("projects"), d.get("vias"))})
             if self.path == "/worker/beat":
                 return self.send(200, {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))})
+            if self.path == "/worker/locate":
+                return self.send(200, {"places": locate(pc, d.get("id"), d.get("map"))})
             if self.path == "/worker/report":
-                report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"))
+                report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),
+                       d.get("problems"), d.get("diff"), d.get("tested"))
                 return self.send(200, {"ok": True})
         except Refused as e:
             return self.fail(400, e.code, str(e))

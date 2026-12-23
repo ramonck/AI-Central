@@ -58,6 +58,24 @@ What each AI can do:
 | Codex (ChatGPT) | yes | excerpts, if shared | yes, if shared, in Git folders |
 | API | yes, from what the model knows | excerpts, if shared | yes, if shared, in Git folders |
 
+## Quality check
+
+Skynet checks the work before delivering it. The effort follows the task:
+
+| Task | Check |
+|---|---|
+| Any edit | Free, on your computer: files that stopped being valid (Python and JSON), and your project's tests when `check` is set |
+| Simple | No AI check |
+| Medium | One short check by a cheap AI, skipped when your project's tests passed |
+| Hard | A check by a medium AI |
+
+- A problem sends the work back: once at most for simple and medium tasks, twice for hard ones. If a problem remains, the task says so instead of looking finished.
+- Edits written by APIs are checked before they touch a file. Claude Code and Codex save first, and the check reads what changed.
+- With several AIs, another one checks when that costs nothing extra. With one, it checks its own work in a new conversation, which catches less.
+- If an AI lacks something essential, Skynet looks at the past work of the same project first, without spending tokens. Only then does the task show "Needs you".
+- The page shows the cost of the checks in each task and in the month.
+- A check reduces mistakes. It does not guarantee there are none.
+
 ## Install
 
 ### 1. Server
@@ -124,18 +142,23 @@ In `config.json`, for each project:
 - `web`: Claude may search the web.
 - `share`: other AIs may receive excerpts of the files. Those excerpts go to the company behind the AI. With `edit` also on, they may propose changes, which this computer checks and saves.
 
+- `check`: the command that tests the project, such as `npm test`. It runs on your computer after each edit, with your user's access, so it also runs code an AI has just changed. Leave it out if you do not want that.
+
 The server cannot change these permissions.
 
 ## Spending fewer tokens
 
 - Claude gets a short prompt, only the tools it needs and a small project map. In one test the starting context fell from 97,000 to about 12,000 characters.
+- In projects over 100 KB, a cheaper AI, when there is one, reads only the project map and names the files. The main AI starts from them.
+- Thinking is limited by level: low, medium or high effort.
+- Dependencies, builds, logs, lock files and minified files are never read.
 - A request takes along at most 3,000 characters of the project's history. A follow-up carries the last request and a shortened answer.
 - Keep a short `AGENTS.md` in each project.
 - Turn off paid extra usage in your Claude and ChatGPT accounts. Otherwise they may charge instead of reporting that the limit was reached.
 
 ## Security
 
-- The AIs have no terminal. Claude stays inside the project folder and cannot read `.env`, `.pem` or `.key` files.
+- The AIs have no terminal. Only the `check` command you set runs on its own. Claude stays inside the project folder and cannot read `.env`, `.pem` or `.key` files.
 - Claude and ChatGPT logins stay on your computers. API keys stay on the server, readable only by the service and root.
 - Common secret formats are removed from results and excerpts. This filter cannot catch everything, so keep secrets out of projects.
 - Whoever controls the server can read tasks and create new ones, within the limits of each `config.json`.

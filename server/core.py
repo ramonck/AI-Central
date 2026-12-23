@@ -26,7 +26,7 @@ OFFLINE_AFTER = 120
 # Columns with private text. Triggers encrypt them on every write and `sql` decrypts them on read, so the rest of the code
 # sees normal text. In SQL never compare, search or measure these columns.
 SECRET = {
-    "tasks": ("prompt", "context", "result", "files", "patch", "action", "run"),
+    "tasks": ("prompt", "context", "result", "files", "patch", "action", "run", "notes", "criteria"),
     "schedules": ("prompt",),
     "projects": ("context", "spec"),
     "history": ("text",),
@@ -84,9 +84,13 @@ def open_db(unlock=True):
       CREATE INDEX IF NOT EXISTS messages_task ON messages(task);
       CREATE TABLE IF NOT EXISTS usage(day TEXT, ai TEXT, calls INTEGER, tokens INTEGER, cost REAL, unpriced INTEGER, PRIMARY KEY(day, ai));
     """)
-    for table, column in (("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT"), ("tasks", "live INTEGER DEFAULT 0"), ("tasks", "project_id INTEGER"),
-                          ("tasks", "purpose TEXT"), ("tasks", "chat INTEGER DEFAULT 0"), ("tasks", "run TEXT"),
-                          ("ais", "price_in REAL"), ("ais", "price_out REAL")):  # columns added after the first version
+    for table, column in (  # columns added after the first version
+            ("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT"), ("tasks", "live INTEGER DEFAULT 0"), ("tasks", "saved INTEGER DEFAULT 0"),
+            # quality: verify is ok, fixed, auto (free checks only), doubt or NULL (not checked); rounds counts corrections
+            ("tasks", "verify TEXT"), ("tasks", "notes TEXT"), ("tasks", "rounds INTEGER DEFAULT 0"), ("tasks", "recalled INTEGER DEFAULT 0"),
+            ("tasks", "criteria TEXT"), ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0"),  # both also inside cost and tokens
+            ("tasks", "project_id INTEGER"), ("tasks", "purpose TEXT"), ("tasks", "chat INTEGER DEFAULT 0"), ("tasks", "run TEXT"),
+            ("ais", "price_in REAL"), ("ais", "price_out REAL")):
         if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
             sql(f"ALTER TABLE {table} ADD COLUMN {column}")
     if not one("SELECT 1 FROM settings WHERE key='seeded'"):
