@@ -123,9 +123,17 @@ class Questions(unittest.TestCase):
 
     def test_a_failed_sign_in_can_be_repeated(self):
         results, tried = iter([False, False, True]), []
-        self.run_with("connect_ais", NAMES={"claude": "Claude"}, find=lambda name: "claude", signed_in=lambda *_: False, yes=lambda *_: True,
+        self.run_with("connect_ais", NAMES={"claude": "Claude"}, find=lambda name: "claude", no_plan=lambda *_: False, signed_in=lambda *_: False, yes=lambda *_: True,
                       sign_in=lambda *a: tried.append(a) or next(results))
         self.assertEqual(len(tried), 3)
+
+    def test_an_account_without_a_plan_is_not_sent_to_the_browser_again(self):
+        for answers, plans, connected in ([True, False], [False] * 9, False), ([True, True], [False, True], True):
+            said, answers, plans = [], iter(answers), iter(plans)
+            self.run_with("connect_ais", NAMES={"muse": "Muse Code"}, find=lambda name: "muse", no_plan=lambda *_: True, signed_in=lambda *_: next(plans),
+                          yes=lambda *_: next(answers), say=lambda key, *_: said.append(key) or key, sign_in=lambda *_: self.fail("the browser") if connected else False)
+            self.assertIn("no_plan", said)
+            self.assertEqual(("browser" in said, "connected" in said), (False, connected))
 
     def test_online_before_the_last_question(self):
         saved, asked = [], []

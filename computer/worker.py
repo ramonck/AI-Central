@@ -20,7 +20,7 @@ from commands import codex_features, muse_ready
 from job import chore, execute
 from programs import find, signed_out
 from project import git_program, github_name, redact
-from quota import Reader, muse_plan
+from quota import Reader, muse_plan, no_muse_plan
 
 HERE = Path(__file__).resolve().parent
 CAN = ["measure", "undo", "rules"]  # what this version does besides running AIs
@@ -81,7 +81,8 @@ def main():
             print("Note: this Codex version cannot switch its terminal off, so ChatGPT will not be used.")
             del programs["codex"]
     if "muse" in programs and not (muse_ready(programs["muse"]) and muse_plan(programs["muse"])):
-        print("Note: Muse Code will not be used. It needs a recent version, signed in with a subscription (muse login), not an API key.")
+        print("Note: Muse Code will not be used. This account has no Muse Code plan: https://dev.meta.ai/docs/muse-code/subscriptions" if no_muse_plan(programs["muse"]) else
+              "Note: Muse Code will not be used. It needs a recent version, signed in with a subscription (muse login), not an API key.")
         del programs["muse"]
     browser = find_browser(c.get("browser"))
     if not programs and not browser and not any(p["share"] for p in c["projects"].values()):

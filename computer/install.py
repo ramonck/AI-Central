@@ -20,7 +20,7 @@ from background import CONFIG, HERE, HOME, MAC, WINDOWS, remove_autostart, runni
 from install_text import say
 from connect import hello, nearby, pair, problem
 from local import add_icon, computer_name, open_page, prepare, remove_icon, remove_python
-from programs import NAMES, TOOLS, find, install as install_program, only_app, sign_in, signed_in
+from programs import NAMES, TOOLS, find, install as install_program, no_plan, only_app, sign_in, signed_in
 from project import git_program
 
 
@@ -124,7 +124,10 @@ def connect_ais():
         if program and signed_in(name, program):
             print(f"  {label}: {say('connected')}")
             continue
-        if program:
+        planless = program and no_plan(name, program)
+        if planless:
+            pass  # said below, instead of sending the person to the browser again
+        elif program:
             print(f"  {label}: {say('installed_out')}")
         elif only_app(name):
             print("  " + say("only_app", label.split()[0], TOOLS[name]))
@@ -132,10 +135,15 @@ def connect_ais():
             if not yes("have", label):
                 continue
             program = program or print(say("getting", label)) or install_program(name)
-            print(say("browser", label))
-            ok = program and sign_in(name, program)
-            while program and not ok and yes("retry", label):
-                ok = sign_in(name, program)
+            if not planless:
+                print(say("browser", label))
+            ok = program and not planless and sign_in(name, program)
+            while program and not ok:
+                if planless := no_plan(name, program):
+                    print(say("no_plan", label))
+                if not yes("retry_plan" if planless else "retry", label):
+                    break
+                ok = signed_in(name, program) or sign_in(name, program)
         except EOFError:
             return
         except KeyboardInterrupt:

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from checks import AI_KEYS
-from quota import muse_plan
+from quota import muse_plan, no_muse_plan
 
 WINDOWS, MAC = os.name == "nt", sys.platform == "darwin"
 NAMES = {"claude": "Claude", "codex": "ChatGPT", "muse": "Muse Code"}
@@ -72,6 +72,10 @@ def signed_in(name, program):
     return "Logged in using ChatGPT" in ask(program, "login", "status") if name == "codex" else muse_plan(program)
 
 
+def no_plan(name, program):
+    return name == "muse" and no_muse_plan(program)
+
+
 def signed_out(name, program):
     """Only when the program says so itself: an older version may not know the question."""
     return claude_login(program).get("loggedIn") is False if name == "claude" else "Not logged in" in ask(program, "login", "status")
@@ -98,6 +102,6 @@ def sign_in(name, program):
     except (OSError, KeyboardInterrupt) as e:
         code = type(e).__name__
     ok = signed_in(name, program)
-    if not ok:
+    if not ok and not no_plan(name, program):
         print(f"  {NAMES[name]}: {' '.join(LOGIN[name])} > {code}")  # how it ended, for whoever helps this person
     return ok
