@@ -40,7 +40,13 @@ def to_run(c):
     return runnable(c["prototype"], "", c["runs"]) if c["stage"] == "trial" else runnable(c["result"], c["tests"], c["runs"])
 
 
-LIGHT = "id,project_id,title,request,type,stage,status,question,notes,wait,task,runs,rounds,created,updated,finished,verify"
+def next_page():
+    """The oldest page waiting for a browser."""
+    c = one("SELECT * FROM creations WHERE status='running' AND stage IN ('trial','check') ORDER BY updated LIMIT 1")
+    return c and {"id": c["id"], "run": c["runs"], "html": to_run(c)}
+
+
+LIGHT = "id,project_id,title,request,type,stage,status,question,notes,wait,task,runs,rounds,created,updated,finished,verify,choice"
 
 
 def overview():
@@ -49,7 +55,7 @@ def overview():
                "(SELECT cost FROM tasks WHERE id=creations.task) now_cost, (SELECT tokens FROM tasks WHERE id=creations.task) now_tokens "
                "FROM creations ORDER BY id DESC LIMIT 40")
     given = attachments.named("creation", [r["id"] for r in rows])
-    return [dict(r, attached=given.get(r["id"], []), request=r["request"][:300], wait=json.loads(r["wait"]) if r["wait"] else None, cost=r["cost"] + (r["now_cost"] or 0),
+    return [dict(r, attached=given.get(r["id"], []), request=r["request"][:300], choice=json.loads(r["choice"]) if r["choice"] else None, wait=json.loads(r["wait"]) if r["wait"] else None, cost=r["cost"] + (r["now_cost"] or 0),
                  tokens=r["tokens"] + (r["now_tokens"] or 0)) for r in rows]
 
 

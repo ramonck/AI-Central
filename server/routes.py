@@ -8,6 +8,7 @@ import attachments
 import created
 import creation
 import balance
+import catalog
 import channels
 import extras
 import github
@@ -19,9 +20,11 @@ import networks
 import optimize
 import pairing
 import people
+import places
 import projects
 import push
 import sharing
+import shelf
 import spec
 import studio
 import window
@@ -200,7 +203,7 @@ class WebHandler(Uploads, Computers, SignIn, Handler):
                 return self.fail(404, e.code, str(e))
         if self.path == "/api/github":  # the key itself never leaves the server
             try:
-                return self.send(200, github.repositories())
+                return self.send(200, catalog.repositories())
             except Refused as e:
                 return self.fail(400, e.code, str(e))
         m = re.fullmatch(r"/api/post/(\d{1,12})", self.path)
@@ -250,7 +253,7 @@ class WebHandler(Uploads, Computers, SignIn, Handler):
 
     def act(self, d):
         options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}
-        for actions in (people.ACTIONS, moving.ACTIONS, push.ACTIONS, sharing.ACTIONS, window.ACTIONS, pairing.ACTIONS, extras.ACTIONS):
+        for actions in (people.ACTIONS, moving.ACTIONS, push.ACTIONS, sharing.ACTIONS, window.ACTIONS, pairing.ACTIONS, extras.ACTIONS, places.ACTIONS, shelf.ACTIONS):
             if self.path in actions:
                 return actions[self.path](d) or {"ok": True}
         if self.path == "/api/task":

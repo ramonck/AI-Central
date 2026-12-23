@@ -7,10 +7,11 @@ import attachments
 import film
 import history
 import parallel
+import places
 import projects
 import spec
 from core import Refused, insert, lock, one, sql
-from created import IN_BROWSER, find, scorecard, to_run
+from created import IN_BROWSER, find, scorecard
 from orchestrator import choose
 from pages import clean_report, page_in, tests_in
 from script import Bad
@@ -24,10 +25,6 @@ TRIAL_SECONDS = 180  # a prototype helps the spec, but a missing browser must no
 
 def put(c, **values):
     sql(f"UPDATE creations SET {','.join(k + '=?' for k in values)}, updated=? WHERE id=?", *values.values(), time.time(), c["id"])
-
-
-def new_project(request):
-    return projects.create(projects.free_name(" ".join(re.sub(r"[^\w .,-]", " ", request).split())[:50].strip() or "Skynet"), None)
 
 
 def seen(ids):
@@ -48,10 +45,10 @@ def start(request, project=None, urgent=False, origin="web", attached=()):
     with lock:
         if one("SELECT COUNT(*) n FROM creations WHERE status='running'")["n"] >= MAX_ACTIVE:
             raise Refused("queue_full", "Too many creations at the same time.")
-        home, now = projects.ensure(project)["id"] if project else new_project(request.strip()), time.time()
+        home, now = projects.ensure(project)["id"] if project else places.new_project(request.strip()), time.time()
         history.remember(home, "request", origin, request.strip() + attachments.names(given))
-        made = insert("INSERT INTO creations(project_id,request,own,urgent,stage,status,created,updated) VALUES(?,?,?,?,'analysis','running',?,?)",
-                      home, request.strip(), int(not project), int(urgent is True), now, now)
+        made = insert("INSERT INTO creations(project_id,request,own,urgent,stage,status,created,updated) VALUES(?,?,?,?,?,'running',?,?)",
+                      home, request.strip(), int(not project), int(urgent is True), places.first_stage(home), now, now)
         attachments.link([f["id"] for f in given], "creation", made)
         return made
 
@@ -87,6 +84,8 @@ def go(c, stage, **values):
 
 def again(c, why):
     """The answer cannot be used. Try again, then give up saying why; a stage that only helps is skipped instead."""
+    if c["stage"] == "repo":
+        return places.settle(c)
     if c["tries"] + 1 < TRIES:
         return put(c, tries=c["tries"] + 1, notes=why[:4000])
     if c["stage"] == "research":
@@ -196,7 +195,7 @@ def finish(c):
         f"{e['id']} {'ok' if e['ok'] else 'FAILED' if e['ok'] is False else 'not checked'}" for e in card))
 
 
-AFTER = {"analysis": after_analysis, "research": after_research, "prototype": after_prototype, "spec": after_spec, "tests": after_tests,
+AFTER = {"repo": places.settle, "analysis": after_analysis, "research": after_research, "prototype": after_prototype, "spec": after_spec, "tests": after_tests,
          "audit": after_audit, "build": after_build}
 
 
@@ -222,7 +221,7 @@ def step(c):
     if c["stage"] == "trial" and time.time() - c["updated"] > TRIAL_SECONDS:  # no browser came
         go(c, "spec")
         c = find(c["id"])
-    if c["stage"] not in (*IN_BROWSER, "film"):
+    if c["stage"] not in (*IN_BROWSER, "film", "repo"):  # places.work looks for a repository
         ask(c)
 
 
@@ -246,15 +245,6 @@ def advance():
 
 
 # ---- the real test in a browser
-
-
-def next_page():
-    """The oldest page waiting for a browser."""
-    row = one("SELECT id FROM creations WHERE status='running' AND stage IN ('trial','check') ORDER BY updated LIMIT 1")
-    if not row:
-        return None
-    c = find(row["id"])
-    return {"id": c["id"], "run": c["runs"], "html": to_run(c)}
 
 
 def ran(creation_id, run, report):
@@ -299,7 +289,7 @@ def reply(creation_id, text="", attached=()):
             asked = c["status"] == "question"
             history.remember(c["project_id"], "decision" if asked else "request", "", text + attachments.names([f for f in given if f["id"] not in before]))
             fresh["request"] = f"{c['request']}\n\n" + (f"{c['question']}\n{text}" if asked else f"Change asked later:\n{text}")
-            fresh["question"] = None
+            fresh.update(question=None, choice=None)
             if not asked and c["analysis"]:
                 fresh.update(stage="analysis" if opened else "spec", report=None, findings=None, prototype=None)
         put(c, **{k: v for k, v in fresh.items() if k != "updated"})
