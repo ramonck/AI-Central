@@ -1,4 +1,4 @@
-"""Shows the page with invented data, no accounts and no cost: python3 server/demo.py, then http://localhost:8790 (password: demo).
+"""Shows the page with invented data, no accounts and no cost: python3 server/demo.py, then http://localhost:8790 (name: Ana, password: demo).
 
 The queue, orchestrator, costs and page are the real ones. Only the answers, token counts and prices are invented.
 """
@@ -13,6 +13,7 @@ import api
 import core
 import costs
 import github
+import people
 import projects
 import rates
 import spec
@@ -68,6 +69,11 @@ def fake_files(_token, _name, _sha, folder, _beat):
 
 
 def play():
+    with core.acting(1):
+        perform()
+
+
+def perform():
     for prompt, level, review, script in SCENES:
         answers[:] = script
         create_task(prompt, PROJECT, level=level, review=review, urgent=True)  # do not wait for the computer that is off
@@ -87,8 +93,8 @@ def main():
     rates.latest = {"brl": 5.6635, "date": "22/12/2026"}
     costs.record_usage("Claude", 84_200, 0)
     costs.record_quota("claude", {"five_hour": [0.42, time.time() + 9000]})
-    salt = "00" * 16
-    core.sql("INSERT INTO settings VALUES('password',?)", f"{salt}:{core.hash_password('demo', salt)}")
+    people.start()
+    people.rows("UPDATE people SET name='Ana', key='ana', password=?", f"00:{core.hash_password('demo', '00')}")
     core.sql("INSERT INTO providers(name,url,key) VALUES('demo','http://127.0.0.1:1/','')")
     save_ai("Qwen", "qwen-demo", ["text", "code"], "simple", 3, "demo", True, None, 0.2, 0.6)
     save_ai("DeepSeek", "deepseek-demo", ["text", "code"], "hard", 2, "demo", True, None, 0.4, 1.6)
@@ -107,7 +113,7 @@ def main():
     server = ThreadingHTTPServer(("127.0.0.1", PORT), WebHandler)
     server.daemon_threads = True
     threading.Thread(target=play, daemon=True).start()
-    print(f"Demo with invented data: http://localhost:{PORT} (password: demo). Ctrl+C to stop.", flush=True)
+    print(f"Demo with invented data: http://localhost:{PORT} (name: Ana, password: demo). Ctrl+C to stop.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

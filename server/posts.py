@@ -2,14 +2,14 @@
 import json
 import re
 import shutil
-import sys
+import threading
 import time
 
 import core
 import networks
 import studio
 import video
-from core import Refused, insert, lock, one, sql
+from core import Refused, insert, lock, one, setting, sql
 from fetch import Uncertain
 from providers import ApiError
 from schedules import next_run
@@ -20,6 +20,7 @@ AHEAD = 3600  # start this long before the hour of the post
 TRIES = 3  # versions of a script before giving up for the day
 LATE = 6 * 3600  # a post that is not ready this long after its hour is dropped
 KEEP_FILES = 30 * 86400
+building = threading.Lock()  # one video at a time on the whole server, because each takes much memory
 STAGES = ("plan", "write", "make", "publish")
 
 
@@ -35,7 +36,7 @@ def find(channel_id):
 
 
 def folder(channel_id, episode_id=None):
-    path = core.DB_PATH.parent / "channels" / str(int(channel_id)) / (str(int(episode_id)) if episode_id else "characters")
+    path = core.home() / "channels" / str(int(channel_id)) / (str(int(episode_id)) if episode_id else "characters")
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -161,7 +162,8 @@ def make(c, e):
         for f in place.glob("*.img"):
             f.unlink()
         return sql("UPDATE episodes SET remakes=1, notes=? WHERE id=?", problems, e["id"])
-    file = video.build_video(place, [s["say"] for s in script["scenes"]]) if c["format"] == "video" else video.build_drawing(place)
+    with building:
+        file = video.build_video(place, [s["say"] for s in script["scenes"]]) if c["format"] == "video" else video.build_drawing(place)
     with lock:
         if not still(e):
             return
@@ -247,14 +249,9 @@ def clean():
 
 
 def engine():
-    renewed = 0
-    while True:
-        try:
-            run_channels()
-            if time.time() - renewed > 86400:
-                renewed = time.time()
-                networks.keep_alive()
-                clean()
-        except Exception as x:
-            print(f"channels: {type(x).__name__}", file=sys.stderr, flush=True)
-        time.sleep(4)
+    """One pass for one person."""
+    run_channels()
+    if time.time() - float(setting("channels_cleaned", 0)) > 86400:
+        sql("INSERT OR REPLACE INTO settings VALUES('channels_cleaned',?)", str(time.time()))
+        networks.keep_alive()
+        clean()
