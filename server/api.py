@@ -3,13 +3,13 @@ import time
 
 from core import LEVELS, Refused, lock, one, sql
 from costs import cap, month, price, record_usage, spent
-from orchestrator import choose, reassess
+from orchestrator import ASK, ESCALATE, check_level, choose, reassess
 from providers import MAX_SECONDS, ApiError, chat
 from talk import CENTRAL, say
 from tasks import finish, full_prompt
 
-ESCALATE = "NEED_STRONGER_MODEL"
 BRIEF = "Reply in the language of the request, result first, to the point, without repeating the request."
+DOUBT = f" If something essential is missing and guessing would be risky, reply only {ASK}: and the question."
 STRONGER = f" If the task needs a more capable model, reply only {ESCALATE}."
 EDITS = """ You cannot open or test files. Change them only with blocks in this exact format, one per change, and explain in at most 5 lines:
 <<<<<<< path/of/file
@@ -84,9 +84,7 @@ def settle(t, name, text, cut, editing, tokens=None, cost=None):
     elif cut:  # half of an edit could break the project
         finish(t["id"], "failed", f"The answer of {name} was cut off, so no file was changed. Try splitting the task.", tokens, cost)
     else:
-        sql("UPDATE tasks SET status='queued', stage='apply', patch=?, action=NULL WHERE id=? AND status='running' AND cancel=0", text, t["id"])
-        say(t["id"], name, CENTRAL, "edits", text, None, tokens, cost, time.time() - t["started"])
-        finish(t["id"], "cancelled", "")  # acts only if it was cancelled meanwhile
+        finish(t["id"], "done", "", tokens, cost, diff=text, unsaved=True)  # checked first, then sent to the computer
 
 
 def work_api():
@@ -101,10 +99,11 @@ def work_api():
         sql("UPDATE tasks SET status='running', executor=NULL, started=?, beat=?, action='', live=0 WHERE id=?", now, now + MAX_SECONDS + 60, t["id"])
     reviewing = t["stage"] == "review"
     name, editing = t["reviewer"] if reviewing else t["ai"], bool(t["edit"]) and not reviewing
-    system = BRIEF + (STRONGER if not reviewing and can_escalate(t, name) else "") + (EDITS if editing else "")
+    system = BRIEF + ("" if reviewing else DOUBT + (STRONGER if can_escalate(t, name) else "")) + (EDITS if editing else "")
     try:
-        text, cost, tokens, cut = ask_api(name, full_prompt(t), "medium" if reviewing else t["level"], system)
-        sql("UPDATE tasks SET cost=cost+?, tokens=tokens+?, cut=MAX(cut,?) WHERE id=?", cost or 0, tokens, int(cut), t["id"])
+        text, cost, tokens, cut = ask_api(name, full_prompt(t), check_level(t) if reviewing else t["level"], system)
+        sql("UPDATE tasks SET cost=cost+?, tokens=tokens+?, check_cost=check_cost+?, check_tokens=check_tokens+?, cut=? WHERE id=?",
+            cost or 0, tokens, (cost or 0) * reviewing, tokens * reviewing, t["cut"] if reviewing else int(cut), t["id"])
         settle(dict(t, started=now), name, text, cut, editing, tokens, cost)
     except Unavailable as e:
         with lock:

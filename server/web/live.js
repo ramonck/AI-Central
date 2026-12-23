@@ -171,8 +171,8 @@ function drawTalk() {
     head.append(b);
   }
   const ended = !!k.finished,
-    bad = ended && k.status !== 'done',
-    names = ['ask', 'pick', 'work', ...(k.review ? ['review'] : []), 'end'];
+    bad = ended && !['done', 'question'].includes(k.status),
+    names = ['ask', 'pick', 'work', ...(k.review || k.reviewer || (k.level && k.level !== 'simple') ? ['review'] : []), 'end'];
   const here = ended ? names.length : reviewing ? 3 : running || k.stage === 'apply' ? 2 : 1,
     steps = el('ol', 'steps');
   names.forEach((n, i) =>
@@ -199,7 +199,7 @@ function drawTalk() {
     return body;
   };
   messages.forEach((m, i) => {
-    if (['ask', 'edits', 'review', 'verdict', 'answer', 'failed', 'cancelled'].includes(m.type)) {
+    if (['ask', 'edits', 'review', 'verdict', 'fix', 'question', 'locate', 'answer', 'failed', 'cancelled'].includes(m.type)) {
       if (m.type === 'failed' && messages[i - 1]?.type === 'unavailable') return; // same words twice
       const body = line(m.sender, m.receiver, t('m_' + m.type)),
         b = el('div', 'bubble'),
@@ -243,7 +243,9 @@ function drawTalk() {
                   .pop()
                   .replace(m.sender + ': ', ''),
               })
-            : m.text;
+            : m.type === 'history'
+              ? ''
+              : m.text;
       feed.append(
         el(
           'div',
@@ -255,7 +257,7 @@ function drawTalk() {
   });
   if (!messages.length) feed.append(el('div', 'event', t('no_talk')));
   if (working) {
-    const body = line(working, null, t(reviewing ? 'reviewing_now' : k.stage === 'apply' ? 'applying_now' : 'working_now', k.executor)),
+    const body = line(working, null, t(reviewing ? 'reviewing_now' : k.stage === 'apply' ? 'applying_now' : k.rounds ? 'fixing_now' : 'working_now', k.executor)),
       b = el('div', 'bubble typing'),
       since = el('span');
     since.dataset.since = k.started;
