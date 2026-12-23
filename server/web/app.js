@@ -87,6 +87,7 @@ function setLanguage(to) {
     localStorage.setItem('lang', lang);
   } catch {}
   translate();
+  drawTheme();
   drawConnect();
   drawLogin();
   if (data) {
@@ -99,4 +100,5 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && $('login').hidden) refresh();
 });
 translate();
+drawTheme();
 refresh();

@@ -15,6 +15,21 @@ It works with a single AI or with many. None is mandatory.
 - **Reviews:** a second AI can check the result.
 - **Languages:** English, Portuguese and Spanish.
 
+## Create from start to finish
+
+![A creation, from the analysis to the proof of each criterion, with invented answers](docs/creation.png)
+
+Say what you want: an app, an animation, a drawing, a document or a change in a project. Skynet does the rest without asking:
+
+1. **Analysis:** compares approaches, chooses one, and looks at the project's history to fill in what you did not say.
+2. **Prototype:** when it helps, a sketch or a digital twin that simulates the real situation. What it shows goes into the spec.
+3. **Spec and tests:** the full scope, and the criteria that decide if the result is right. The tests are written before the result.
+4. **Creation and proof:** pages open in an isolated browser and the tests really run. Failures go back for correction. AI checks judge what code cannot.
+
+It asks only when any guess would make the result useless. "Ready and proved" means every criterion passed; otherwise it says which did not. The spending cap and folder permissions always apply.
+
+The tests run in the browser of a connected computer (Chrome, Edge or Chromium; `"browser": false` in `config.json` turns this off). Without one, they run on Skynet's page while the creation is visible. A creation makes about 4 to 12 AI calls.
+
 ## See the AIs working
 
 ![Live costs and the conversation between the AIs, with invented data](docs/live.png)
@@ -27,7 +42,9 @@ When a provider does not report the cost, fill in its prices when adding the AI 
 
 ## Projects
 
-Each project is a folder on the page with its own repository, context, spec and history.
+![The sidebar with the projects, in the light and dark themes, with invented data](docs/themes.png)
+
+The projects are on the left: click one to open it, or "New project" to start another. Each has its own repository, context, spec and history. The button at the foot of the sidebar switches between the light and dark themes. "Settings" is where you add, change, test and remove AIs at any time.
 
 - **Starts from GitHub:** paste the address of a private or public repository, or choose it from the list after connecting GitHub on the page. Public ones can be read without connecting.
 - **No computer needed:** AIs by API read the repository straight from GitHub. Their changes go to a separate branch and arrive as a pull request, never on the main branch. Claude Code and Codex still work on your computer: when a connected folder comes from the same repository, Skynet recognizes it, and changes are saved in that folder.

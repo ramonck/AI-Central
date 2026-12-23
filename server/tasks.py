@@ -43,14 +43,16 @@ def check(project, prompt, edit, computer):
 
 
 def create_task(prompt, project=None, kind="text", level=None, ai=None, review=False, edit=False, computer=None,
-                urgent=False, origin="web", schedule=None, parent=None, purpose=None, run=None, chat=False, criteria=None):
+                urgent=False, origin="web", schedule=None, parent=None, purpose=None, run=None, chat=False, criteria=None,
+                creation=None, step=None, extra="", files=True):
     """`purpose`: 'spec' writes a spec, 'build' runs what an approved spec was waiting for (`run`). `chat` continues the open chat.
-    `criteria`: what the check must verify besides the request; with it, the work is always checked by an AI."""
+    `criteria`: what the check must verify besides the request; with it, the work is always checked by an AI.
+    `creation`, `step`: a stage of a creation, with its material in `extra`. files=False: the AI does not open the project's folder."""
     row = ensure(project) if project else None
-    project, computer, context = folder(project, edit), computer or None, ""
+    project, computer, context = folder(project, edit) if files else None, computer or None, ""
     check(project, prompt, edit, computer)
     if row:
-        context = context_for(row, prompt, past=parent is None)
+        context = context_for(row, prompt, past=parent is None and not creation)
     elif chat and parent is None:
         context = chat_context()
     if parent is not None:  # follow-up: carry a short, capped context instead of the whole history
@@ -60,6 +62,8 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
         context += f"Earlier request:\n{before['prompt'][:1500]}\n\nEarlier answer:\n{answer}\n\nNew request:\n"
     elif context:
         context += "Request:\n"
+    if extra:
+        context += extra
     if purpose == "spec":
         context = DRAFT + (context or "Request:\n")
     p = plan(project, kind, prompt, ai, review, level, computer, urgent, edit)
@@ -68,10 +72,10 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
             raise Refused("queue_full", "The queue is full.")
         task_id = insert(
             "INSERT INTO tasks(project,prompt,context,edit,computer,origin,status,created,kind,level,ai,pinned,review,reviewer,urgent,schedule,"
-            "project_id,purpose,run,chat,criteria) VALUES(?,?,?,?,?,?,'queued',?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "project_id,purpose,run,chat,criteria,creation,step) VALUES(?,?,?,?,?,?,'queued',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             project, prompt.strip(), context, int(edit), computer, origin, time.time(), kind, p["level"], p["ai"], int(bool(ai)),
-            int(review), p["reviewer"], int(urgent), schedule, row and row["id"], purpose, run, int(not row and origin in ("web", "connector")), criteria)
-        say(task_id, OWNER, CENTRAL, "ask", prompt.strip())
+            int(review), p["reviewer"], int(urgent), schedule, row and row["id"], purpose, run, int(not row and origin in ("web", "connector")), criteria, creation, step)
+        say(task_id, OWNER, CENTRAL, "ask", prompt.split("\n\nREQUEST:\n", 1)[-1] if creation else prompt.strip())
         say(task_id, CENTRAL, p["ai"], "assign", p["level"], model_for(p["ai"], p["level"]))
         return task_id, p
 
@@ -169,6 +173,7 @@ def delete_project(project_id):
     with lock:
         erase([t["id"] for t in sql("SELECT id FROM tasks WHERE project_id=?", project_id)])
         sql("DELETE FROM tasks WHERE project_id=?", project_id)  # a computer still working on one is told to stop
+        sql("DELETE FROM creations WHERE project_id=?", project_id)
         sql("DELETE FROM history WHERE project_id=?", project_id)
         sql("DELETE FROM schedules WHERE project=?", row["name"])
         sql("DELETE FROM projects WHERE id=?", project_id)

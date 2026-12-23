@@ -134,3 +134,10 @@ def project_map(folder, limit, task=""):
         chosen.add(line)
         used += len(line) + 1
     return "\n".join([line for line in lines if line in chosen] + [f"({len(lines) - len(chosen)} more files; use Glob)"])
+
+
+def describe(block):
+    """What an AI is doing now, from the tool it called."""
+    i = block.get("input") or {}
+    target = os.path.basename(str(i.get("file_path") or i.get("pattern") or i.get("query") or ""))[:80]
+    return redact(f"{block.get('name')} {target}".strip())

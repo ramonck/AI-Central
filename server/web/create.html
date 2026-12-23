@@ -1,0 +1,8 @@
+    <link rel="stylesheet" href="create.css">
+    <form id="create" data-in="work new" hidden>
+      <h2 data-t="create_title"></h2><small data-t="create_help"></small>
+      <label><span data-t="create_ask"></span><textarea id="createPrompt" maxlength="20000" required></textarea></label>
+      <div class="actions"><button class="main" id="createGo" data-t="create_go"></button><small id="createNote"></small></div>
+      <p class="error" id="createError" role="alert"></p>
+    </form>
+    <section id="creationsBox" data-in="work" hidden><h2 data-t="creations"></h2><div id="creations"></div></section>
