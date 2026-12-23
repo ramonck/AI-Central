@@ -13,14 +13,16 @@ async function refresh() {
   clearTimeout(timer);
   try {
     data = await api('/api/state');
+    data.got = performance.now();
     show(true);
     await loadPresets();
     $('notice').textContent = '';
-    const { now, ...rest } = data,
+    const { now, got, ...rest } = data,
       key = JSON.stringify(rest) + Math.floor(now / 60) + lang;
     if (key !== last && !document.activeElement?.closest('.actions select')) {
       last = key;
       draw();
+      await syncTalk();
     }
   } catch (e) {
     if (!$('login').hidden) return;
@@ -37,6 +39,7 @@ const request = () => ({
   ai: $('ai').value,
   review: $('review').checked,
   urgent: $('urgent').checked,
+  spec: $('respec').checked,
 });
 let planTimer; // the plan costs nothing: the server decides with fixed rules
 function preview() {
@@ -68,7 +71,7 @@ $('new').onsubmit = async (e) => {
   try {
     await api('/api/task', { ...request(), frequency: $('frequency').value, day: $('day').value, hour: $('hour').value, parent });
     $('prompt').value = '';
-    $('edit').checked = $('urgent').checked = false;
+    $('edit').checked = $('urgent').checked = $('respec').checked = false;
     $('frequency').value = '';
     $('new').oninput();
     unfollow();
@@ -100,7 +103,10 @@ $('lang').onchange = () => {
   } catch {}
   translate();
   drawConnect();
-  if (data) draw();
+  if (data) {
+    draw();
+    syncTalk();
+  }
   preview();
 };
 document.addEventListener('visibilitychange', () => {

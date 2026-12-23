@@ -1,8 +1,12 @@
 // Connects an AI by API in two steps: check the key, then choose the model and test it.
 let presets = [],
   connected = null; // { name, preset } after the key was accepted
+const price = (id) => ($(id).value === '' ? null : Number($(id).value));
 const OTHER = ' other';
-const isReady = () => data.ais.some((a) => a.enabled && (a.via === 'api' ? data.providers.includes(a.provider) : data.computers.some((c) => c.vias.includes(a.via))));
+const isReady = () =>
+  data.ais.some(
+    (a) => a.enabled && (a.via === 'api' ? data.providers.includes(a.provider) : data.computers.some((c) => c.vias.includes(a.via))),
+  );
 const service = () => presets.find((p) => p.name === $('service').value);
 
 function drawConnect() {
@@ -99,6 +103,8 @@ $('addAi').onsubmit = async (e) => {
       priority: Number($('aiPriority').value),
       provider: connected.name,
       paid: !$('aiFlat').checked,
+      price_in: price('aiPriceIn'),
+      price_out: price('aiPriceOut'),
       kinds: [...document.querySelectorAll('.kinds:checked')].map((k) => k.value),
     });
     step(null);

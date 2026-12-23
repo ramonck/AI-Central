@@ -3,7 +3,9 @@ import json
 import time
 
 from core import Refused, VALID_NAME, lock, one, sql
+from costs import record_usage
 from orchestrator import model_for, reassess
+from talk import CENTRAL, say
 from tasks import finish, full_prompt, housekeeping
 
 def next_task(pc, projects, vias):
@@ -22,7 +24,7 @@ def next_task(pc, projects, vias):
         for t in sql("SELECT * FROM tasks WHERE status='queued' ORDER BY id"):
             if t["stage"] == "apply":  # an API AI wrote the edits; the computer that has the files checks and saves them
                 if t["project"] in patchable and t["computer"] in (None, pc):
-                    sql("UPDATE tasks SET status='running', executor=?, beat=?, action='' WHERE id=?", pc, time.time(), t["id"])
+                    sql("UPDATE tasks SET status='running', executor=?, started=?, beat=?, action='', live=0 WHERE id=?", pc, time.time(), time.time(), t["id"])
                     return {"id": t["id"], "via": "apply", "project": t["project"], "prompt": t["patch"], "edit": True, "level": t["level"]}
                 continue
             reviewing = t["stage"] == "review"
@@ -38,20 +40,24 @@ def next_task(pc, projects, vias):
             if project and (project not in allowed or (t["edit"] and not allowed[project]) or t["computer"] not in (None, pc)):
                 continue
             now, level = time.time(), "medium" if reviewing else t["level"]
-            sql("UPDATE tasks SET status='running', executor=?, started=?, beat=?, action='' WHERE id=?", pc, now, now, t["id"])
+            sql("UPDATE tasks SET status='running', executor=?, started=?, beat=?, action='', live=0 WHERE id=?", pc, now, now, t["id"])
             return {"id": t["id"], "via": ai["via"], "gather": gather, "project": project, "prompt": full_prompt(t), "words": t["prompt"], "edit": bool(t["edit"]) and not reviewing,
                     "level": level, "model": model_for(name, level), "web": not project and not reviewing and t["kind"] == "research"}
     return None
 
 
-def heartbeat(pc, task_id, action):
+def heartbeat(pc, task_id, action, tokens=0):
     with lock:
         sql("UPDATE computers SET beat=? WHERE name=?", time.time(), pc)
         t = one("SELECT * FROM tasks WHERE id=? AND executor=? AND status='running'", task_id, pc)
         if not t:
             return True
-        sql("UPDATE tasks SET beat=?, action=? WHERE id=?", time.time(), str(action or "")[:200], task_id)
+        sql("UPDATE tasks SET beat=?, action=?, live=? WHERE id=?", time.time(), str(action or "")[:200], whole(tokens), task_id)
         return bool(t["cancel"])
+
+
+def whole(n):
+    return n if type(n) is int and 0 <= n < 10**12 else 0
 
 
 def report(pc, task_id, status, result="", tokens=0, resets=None):
@@ -62,20 +68,25 @@ def report(pc, task_id, status, result="", tokens=0, resets=None):
         t = one("SELECT * FROM tasks WHERE id=? AND executor=? AND status='running'", task_id, pc)
         if not t:
             return
-        sql("UPDATE tasks SET tokens=tokens+? WHERE id=?", tokens if type(tokens) is int and 0 <= tokens < 10**12 else 0, task_id)
+        tokens, ai = whole(tokens), t["reviewer"] if t["stage"] == "review" else t["ai"]
+        sql("UPDATE tasks SET tokens=tokens+?, live=0 WHERE id=?", tokens, task_id)
+        if status != "gathered" and t["stage"] != "apply":
+            record_usage(ai, tokens, 0)
         if status == "gathered":
             if t["cancel"]:
                 return finish(task_id, "cancelled", "")
             # edits must go back to the computer whose files the AI saw
             sql("UPDATE tasks SET status='queued', computer=CASE WHEN edit THEN executor ELSE computer END, executor=NULL, action=NULL, files=? "
                 "WHERE id=?", str(result)[:40_000], task_id)
+            say(task_id, CENTRAL, ai, "files", pc)
             return None
         if status != "no_quota":
-            return finish(task_id, status, str(result))
+            return finish(task_id, status, str(result), *(() if t["stage"] == "apply" else (tokens, 0)))
         now = time.time()
         resets = resets if isinstance(resets, (int, float)) and now < resets < now + 8 * 86400 else now + 3600
-        sql("UPDATE ais SET paused_until=? WHERE name=?", resets, t["reviewer"] if t["stage"] == "review" else t["ai"])
+        sql("UPDATE ais SET paused_until=? WHERE name=?", resets, ai)
         if t["cancel"]:
             return finish(task_id, "cancelled", "")
+        say(task_id, ai, CENTRAL, "quota", tokens=tokens, cost=0)
         sql("UPDATE tasks SET status='queued', executor=NULL, action=NULL WHERE id=?", task_id)
         reassess()

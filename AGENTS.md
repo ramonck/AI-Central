@@ -3,16 +3,17 @@ Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here,
 
 server/
 - `core.py`: settings, limits, `Refused`, database (tables in `open_db`; helpers `sql`, `one`, `insert`; `SECRET` lists the encrypted columns). `vault.py`: AES-256-GCM and the key
-- `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending and cap
+- `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending, cap, price of an answer, use per AI
 - `orchestrator.py`: `choose` picks the AI, `guess_level`, `plan`, `reassess`
 - `tasks.py`: create, cancel, `full_prompt`, `finish`. `schedules.py`: daily and weekly
 - `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests; spec draft, approve. `history.py`: permanent record, `recall`
+- `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
 - `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`, login
-- `central.py`: start, engine loop, commands. `install.sh`: systemd
+- `central.py`: start, engine loop, commands. `install.sh`: systemd. `demo.py`: the page with invented data
 
 server/web/ (new files are served automatically; link them in `index.html`)
-- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `connect.js`: connects an AI. `projects.js`: folders, spec, history, chat. `app.js`: refresh, forms, login. `style.css`, `projects.css`
+- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `connect.js`: connects an AI. `projects.js`, `projects.css`: folders, spec, history, chat (texts in `text_projects.js`). `app.js`: refresh, forms, login. `style.css`
 
 computer/ (runs on the user's computer)
 - `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal

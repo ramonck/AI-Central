@@ -2,9 +2,11 @@
 function draw() {
   const d = data,
     focus = document.activeElement?.dataset?.id;
+  drawCosts();
+  drawProjects();
   fillList(
     'tasks',
-    d.tasks.map((k) => {
+    d.tasks.filter(isHere).map((k) => {
       const x = el('div', 'task'),
         b = el('button'),
         s = el('span');
@@ -19,10 +21,10 @@ function draw() {
             k.ai,
             k.level && t(k.level),
             k.reviewer && t('reviews', k.reviewer),
-            k.project,
+            k.purpose?.startsWith('spec') && t('spec'),
             k.cut && t('cut'),
             k.tokens > 0 && k.tokens.toLocaleString(lang) + ' tokens',
-            k.cost > 0 && 'US$ ' + k.cost.toFixed(3),
+            (k.cost > 0 || k.unpriced) && (k.unpriced ? t('no_price') : costText(k.ai, k.cost)),
             ago(k.created),
           ]
             .filter(Boolean)
@@ -30,10 +32,12 @@ function draw() {
         ),
       );
       if (k.status === 'running' && k.action) s.append(el('small', 'running', k.action));
+      if (k.status === 'queued') s.append(el('small', k.waiting ? 'wait' : '', waitText(k)));
       b.append(s, el('span', 'state ' + k.status, k.cancel && k.status === 'running' ? t('cancelling') : t(k.status)));
       b.onclick = () => {
-        open = open === k.id ? null : k.id;
+        watched = open = open === k.id ? null : k.id;
         draw();
+        syncTalk();
       };
       x.append(b);
       if (open === k.id) {
@@ -47,10 +51,7 @@ function draw() {
             parent = k.id;
             $('follow').hidden = false;
             $('followText').textContent = t('following', k.prompt.slice(0, 80));
-            if (k.project) {
-              $('project').value = k.project;
-              $('kind').value = k.kind;
-            }
+            $('kind').value = k.kind;
             if (k.cut) $('prompt').value = t('cut_prompt');
             $('prompt').focus();
             preview();
@@ -89,6 +90,7 @@ function draw() {
   const rows = d.ais.map((a) => {
     const out = a.paused_until > d.now,
       off = a.via !== 'api' && !d.computers.some((c) => c.vias.includes(a.via)),
+      asleep = a.via !== 'api' && !d.computers.some((c) => c.online && c.vias.includes(a.via)),
       actions = [button(t(a.enabled ? 'disable' : 'enable'), '/api/ai/enable', { name: a.name, enabled: !a.enabled })];
     if (a.via === 'api') actions.push(button(t('remove'), '/api/ai/remove', { name: a.name }, t('sure_remove', a.name)));
     if (a.via === 'claude') {
@@ -115,8 +117,8 @@ function draw() {
         el('strong', '', a.name + ' '),
         el(
           'span',
-          'state ' + (a.enabled && !out && !off ? 'on' : 'off'),
-          !a.enabled ? t('disabled') : off ? t('not_connected') : out ? t('no_quota', until) : t('enabled'),
+          'state ' + (a.enabled && !out && !asleep ? 'on' : 'off'),
+          !a.enabled ? t('disabled') : off ? t('not_connected') : out ? t('no_quota', until) : asleep ? t('waiting_pc') : t('enabled'),
         ),
         el(
           'small',
@@ -132,7 +134,6 @@ function draw() {
   $('ais').replaceChildren(
     ...rows,
     el('div', 'empty', t('month', d.month.subscription, d.month.tasks, d.month.tokens.toLocaleString(lang))),
-    el('div', 'empty', t('router', d.spent.toFixed(2), d.cap.toFixed(2))),
   );
   fillList(
     'computers',
@@ -147,6 +148,5 @@ function draw() {
     'no_computers',
   );
   placeConnect();
-  fill('project', [['', t('no_project')], ...[...new Set(d.computers.flatMap((c) => c.projects.map((p) => p.name)))].map((n) => [n, n])]);
   fill('ai', [['', t('auto_ai')], ...d.ais.filter((a) => a.enabled).map((a) => [a.name, a.name])]);
 }

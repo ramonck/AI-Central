@@ -12,6 +12,9 @@ TRIM = 3000  # characters of each entry shown in a list
 USEFUL = ("answer", "question", "decision", "spec")
 COMMON = set("para como mais esse essa este esta isso quero fazer favor pode sobre quando onde porque tambem todos todas "
              "with that this from what when where please want would should could have into your make about "
+             "que uma uns umas dos das por com sem nos nas ele ela sao foi ser ter tem vai meu seu qual quais "
+             "the and for are you how our was has not can but all any its "
+             "los las una unos unas del con sin son fue hay sus "
              "pero todo hacer quiero puede cuando donde porque tambien".split())
 
 
@@ -34,8 +37,8 @@ def entry(entry_id):
 
 
 def words_of(text):
-    plain = unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()
-    return {w[:6] for w in re.findall(r"\w{4,}", plain) if w not in COMMON}
+    plain = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+    return {w[:6] for w in re.findall(r"\w{3,}", plain) if w not in COMMON}
 
 
 def best_part(text, words, size):

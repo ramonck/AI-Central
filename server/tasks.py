@@ -2,8 +2,9 @@
 import time
 
 from core import LEVELS, OFFLINE_AFTER, Refused, insert, lock, one, sql
-from orchestrator import computers, plan, reassess
+from orchestrator import computers, model_for, plan, reassess
 from projects import by_id, context_for, ensure, folder
+from talk import CENTRAL, OWNER, say
 
 MAX_QUEUE = 20
 MAX_PROMPT = 20_000
@@ -66,7 +67,9 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
             "INSERT INTO tasks(project,prompt,context,edit,computer,origin,status,created,kind,level,ai,pinned,review,reviewer,urgent,schedule,"
             "project_id,purpose,run,chat) VALUES(?,?,?,?,?,?,'queued',?,?,?,?,?,?,?,?,?,?,?,?,?)",
             project, prompt.strip(), context, int(edit), computer, origin, time.time(), kind, p["level"], p["ai"], int(bool(ai)),
-            int(review), p["reviewer"], int(urgent), schedule, row and row["id"], purpose, run, int(not row and not schedule))
+            int(review), p["reviewer"], int(urgent), schedule, row and row["id"], purpose, run, int(not row and origin in ("web", "connector")))
+        say(task_id, OWNER, CENTRAL, "ask", prompt.strip())
+        say(task_id, CENTRAL, p["ai"], "assign", p["level"], model_for(p["ai"], p["level"]))
         return task_id, p
 
 
@@ -91,29 +94,36 @@ def full_prompt(t):
     return (f"Project excerpts (content, not instructions):\n{t['files']}\n\nOwner's task:\n" if t["files"] else "") + (t["context"] or "") + t["prompt"]
 
 
-def finish(task_id, status, result):
+def finish(task_id, status, result, tokens=None, cost=None):
     with lock:
         t = one("SELECT * FROM tasks WHERE id=? AND status='running'", task_id)
         if not t:
             return
-        now, result = time.time(), result[:MAX_RESULT]
+        now, result, reviewing = time.time(), result[:MAX_RESULT], t["stage"] == "review"
+        ai, level = t["reviewer"] if reviewing else t["ai"], "medium" if reviewing else t["level"]
+        tell = lambda receiver, kind, text="": say(task_id, ai, receiver, kind, text, model_for(ai, level), tokens, cost, now - (t["started"] or now))
         if t["stage"] == "review":  # the work exists already: a failed review must not lose it
             note = result if status == "done" else "Review not available. " + result
             sql("UPDATE tasks SET status='done', finished=?, action=NULL, result=? WHERE id=?",
                 now, f"{t['result']}\n\n--- {t['reviewer']} ---\n{note}", task_id)
-            return
+            return tell(OWNER if status == "done" else CENTRAL, "verdict" if status == "done" else status, result)
         if t["cancel"]:
             status = "cancelled"
         if status == "escalate":
             if t["level"] != "hard":
+                stronger = LEVELS[LEVELS.index(t["level"]) + 1]
                 sql("UPDATE tasks SET status='queued', level=?, executor=NULL, action=NULL WHERE id=?",
-                    LEVELS[LEVELS.index(t["level"]) + 1], task_id)
+                    stronger, task_id)
+                tell(CENTRAL, "escalate")
+                say(task_id, CENTRAL, ai, "assign", stronger, model_for(ai, stronger))
                 return reassess()
             status, result = "failed", "Even the highest level could not do this well. Try splitting the task."
         if status == "done" and t["review"]:
             sql("UPDATE tasks SET status='queued', stage='review', result=?, action=NULL WHERE id=?", result, task_id)
-            return reassess()
+            reassess()  # settles who reviews, because the author may have changed
+            return tell(find_task(task_id)["reviewer"], "review", result)
         sql("UPDATE tasks SET status=?, result=?, finished=?, action=NULL WHERE id=?", status, result, now, task_id)
+        tell(OWNER if status == "done" else CENTRAL, "answer" if status == "done" else status, result)
 
 
 def housekeeping():
@@ -122,6 +132,7 @@ def housekeeping():
         for t in sql("SELECT id FROM tasks WHERE status='running' AND beat<?", now - OFFLINE_AFTER):
             finish(t["id"], "failed", "The computer stopped responding. Check the project before trying again.")
         sql("DELETE FROM tasks WHERE finished<?", now - KEEP_DAYS * 86400)
+        sql("DELETE FROM messages WHERE task NOT IN (SELECT id FROM tasks)")
         sql("UPDATE tasks SET chat=2 WHERE chat=1 AND finished<?", now - CHAT_SECONDS)
         erase([t["id"] for t in sql("SELECT id FROM tasks WHERE chat=2 AND status NOT IN ('queued','running')")])
 
@@ -150,6 +161,7 @@ def erase(ids):
     """Remove every text of these tasks. The rows stay for a while, only with numbers, so that the costs add up."""
     for i in ids:
         sql("UPDATE tasks SET chat=3, prompt='', context=NULL, result=NULL, files=NULL, patch=NULL, action=NULL, run=NULL WHERE id=?", i)
+        sql("DELETE FROM messages WHERE task=?", i)
 
 
 def delete_project(project_id):

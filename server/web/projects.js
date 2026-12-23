@@ -1,0 +1,203 @@
+// Project folders, their spec, context and history, and the chat that keeps no history.
+let place = null, // an open project's id, 'chat', 'new', or null
+  shown = {}, // what the panel holds: id, the version of the data, history entries
+  loadingPanel = false;
+try {
+  const v = localStorage.getItem('place');
+  place = v === 'chat' ? v : Number(v) || null;
+} catch {}
+const here = () => data.projects.find((p) => p.id === place);
+const isHere = (k) => (place === 'chat' ? !k.project_id : k.project_id === place);
+const isAddress = (repo) => /^(https:|git@)/.test(repo);
+
+function go(to) {
+  place = to;
+  try {
+    localStorage.setItem('place', to);
+  } catch {}
+  unfollow();
+  $('newError').textContent = $('panelError').textContent = '';
+  if (to === 'new') $('projectError').textContent = '';
+  draw();
+  preview();
+  $(to === 'new' ? 'projectName' : 'prompt').focus();
+}
+function folderCard(id, name, note, mark) {
+  const b = el('button', 'folder' + (id === 'new' ? ' add' : ''));
+  b.type = 'button';
+  b.dataset.id = 'p' + id;
+  b.setAttribute('aria-pressed', place === id);
+  b.append(el('strong', '', name), el('small', mark ? 'mark' : '', note));
+  b.onclick = () => go(id);
+  return b;
+}
+function drawProjects() {
+  const list = data.projects;
+  if (typeof place === 'number' && !here()) place = null;
+  if (place === null) place = list.length ? list[0].id : 'new';
+  $('folders').replaceChildren(
+    ...list.map((p) => folderCard(p.id, p.name, p.draft ? t('draft_ready') : `${t('records', p.entries)}, ${ago(p.last)}`, p.draft)),
+    folderCard('new', '+ ' + t('new_project'), ''),
+    folderCard('chat', t('chat'), ''),
+  );
+  const p = here(),
+    names = [...new Set(data.computers.flatMap((c) => c.projects.map((x) => x.name)))];
+  $('newProject').hidden = place !== 'new';
+  $('chatPanel').hidden = place !== 'chat';
+  $('projectPanel').hidden = !p;
+  $('new').hidden = place === 'new';
+  $('project').value = p ? p.name : '';
+  for (const id of ['editBox', 'respecBox', 'whenBox']) $(id).hidden = !p;
+  if (!p) {
+    $('edit').checked = $('respec').checked = false;
+    $('frequency').value = '';
+    $('dayBox').hidden = $('hourBox').hidden = true;
+  } else if (!p.connected) {
+    $('edit').checked = false;
+    $('editBox').hidden = true;
+  }
+  fill('projectRepo', [...names.map((n) => [n, n]), ['', t('repo_other')]]);
+  $('projectRepo').onchange();
+  if (!p) return;
+  $('projectInfo').textContent = p.repo + (isAddress(p.repo) ? ` (${t('only_address')})` : p.connected ? '' : ` (${t('not_connected')})`);
+  $('historyCount').textContent = `(${p.entries})`;
+  const now = [p.id, p.version, p.entries, p.draft, lang].join();
+  if (shown.now !== now) loadPanel(p, now);
+}
+async function loadPanel(p, now) {
+  if (loadingPanel) return; // the next refresh tries again
+  loadingPanel = true;
+  try {
+    const d = await api('/api/project/' + p.id);
+    if (p.id !== place) return;
+    const other = shown.id !== p.id;
+    // never overwrite what the owner is typing
+    const put = (id, text) => {
+      if (other || !$(id).dataset.dirty) {
+        $(id).value = text || '';
+        delete $(id).dataset.dirty;
+      }
+    };
+    put('specText', d.spec);
+    put('contextText', d.context);
+    $('specHelp').textContent = d.version ? t('spec_version', d.version) : t('spec_none');
+    $('draft').hidden = !d.draft;
+    if (d.draft) {
+      if (shown.draft !== d.draft.task) delete $('draftText').dataset.dirty;
+      put('draftText', d.draft.text);
+      $('draftFor').textContent = t('draft_for', d.draft.ai, d.draft.prompt.slice(0, 200));
+    }
+    shown = { id: p.id, now, draft: d.draft?.task, history: d.history };
+    drawHistory(d.history.length === 30);
+  } catch (e) {
+    $('panelError').textContent = why(e);
+  } finally {
+    loadingPanel = false;
+  }
+}
+function drawHistory(more) {
+  $('older').hidden = !more;
+  $('history').replaceChildren(
+    ...(shown.history.length
+      ? shown.history.map((h) => {
+          const x = el('div', 'entry ' + h.kind),
+            text = el('pre', '', h.text + (h.more ? '...' : ''));
+          x.append(
+            el(
+              'small',
+              '',
+              [t('h_' + h.kind), h.kind === 'request' || h.kind === 'spec' ? '' : h.author, new Date(h.created * 1000).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' })]
+                .filter(Boolean)
+                .join(', '),
+            ),
+            text,
+          );
+          if (h.more) {
+            const b = el('button', '', t('whole'));
+            b.type = 'button';
+            b.onclick = async () => {
+              try {
+                Object.assign(h, { text: (await api('/api/history/' + h.id)).text, more: false });
+                text.textContent = h.text;
+                b.remove();
+              } catch (e) {
+                $('panelError').textContent = why(e);
+              }
+            };
+            x.append(b);
+          }
+          return x;
+        })
+      : [el('div', 'empty', t('no_history'))]),
+  );
+}
+/** Runs an action of the panel, showing its error in the panel. */
+function act(id, work) {
+  $(id).onclick = async () => {
+    $('panelError').textContent = '';
+    $(id).disabled = true;
+    try {
+      await work();
+      await refresh();
+    } catch (e) {
+      $('panelError').textContent = why(e);
+    }
+    $(id).disabled = false;
+  };
+}
+const saved = (id) => {
+  $(id).textContent = t('saved');
+  setTimeout(() => ($(id).textContent = t('save')), 2000);
+};
+for (const id of ['specText', 'contextText', 'draftText']) $(id).oninput = () => ($(id).dataset.dirty = 1);
+act('saveSpec', async () => {
+  await api('/api/spec', { id: place, text: $('specText').value });
+  delete $('specText').dataset.dirty;
+  saved('saveSpec');
+});
+act('approve', async () => {
+  await api('/api/spec', { id: place, text: $('draftText').value, task: shown.draft });
+  delete $('specText').dataset.dirty;
+});
+act('discard', () => confirm(t('sure_discard')) && api('/api/spec/discard', { id: place }));
+act('saveContext', async () => {
+  await api('/api/project/save', { id: place, repo: here().repo, context: $('contextText').value });
+  delete $('contextText').dataset.dirty;
+  saved('saveContext');
+});
+act('deleteProject', async () => {
+  if (!confirm(t('sure_delete_project', here().name))) return;
+  await api('/api/project/delete', { id: place });
+  place = null;
+});
+act('older', async () => {
+  const more = (await api(`/api/project/${place}?before=${shown.history.at(-1).id}`)).history;
+  shown.history.push(...more);
+  drawHistory(more.length === 30);
+});
+$('newChat').onclick = async () => {
+  if (!confirm(t('sure_new_chat'))) return;
+  await api('/api/chat/new', {}).then(refresh, fail);
+  $('prompt').focus();
+};
+$('projectRepo').onchange = () => {
+  $('repoBox').hidden = $('repoHelp').hidden = !!$('projectRepo').value;
+};
+$('cancelProject').onclick = () => go(null);
+$('newProject').onsubmit = async (e) => {
+  e.preventDefault();
+  $('projectError').textContent = '';
+  try {
+    const { id } = await api('/api/project', {
+      name: $('projectName').value,
+      repo: $('projectRepo').value || $('repoAddress').value.trim(),
+      context: $('projectContext').value,
+    });
+    $('newProject').reset();
+    place = id;
+    await refresh();
+    go(id);
+  } catch (x) {
+    $('projectError').textContent = why(x);
+  }
+};
