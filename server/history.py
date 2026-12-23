@@ -23,6 +23,11 @@ def remember(project_id, kind, author, text, task_id=None):
                   project_id, task_id, kind, author, text, time.time())
 
 
+def settle_draft(task_id):
+    """The draft became a spec or a question, which have their own entry."""
+    sql("DELETE FROM history WHERE task_id=? AND kind='draft'", task_id)
+
+
 def timeline(project_id, before=None, limit=30):
     """Newest first. Long texts come cut, with `more` set; `entry` returns the whole."""
     rows = sql("SELECT * FROM history WHERE project_id=? AND id<? ORDER BY id DESC LIMIT ?", project_id, before or 2**62, limit)

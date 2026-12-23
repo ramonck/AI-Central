@@ -5,10 +5,10 @@
 .folder.add, .folder.add::before { border-style: dashed }
 .folder[aria-pressed='true'], .folder[aria-pressed='true']::before { border-color: var(--brand); background: #26191d }
 .folder .mark { color: var(--orange) }
-.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px }
-.panel p:not(.error) { margin: 0 0 10px; color: var(--soft); font-size: 14px }
-.panel textarea { min-height: 200px; background: var(--bg); margin-bottom: 10px }
-.panel .actions, #newProject .actions { justify-content: space-between }
+.sheet { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px }
+.sheet p:not(.error) { margin: 0 0 10px; color: var(--soft); font-size: 14px }
+.sheet textarea { min-height: 200px; background: var(--bg); margin-bottom: 10px }
+.sheet .actions, #newProject .actions { justify-content: space-between }
 #newProject { margin-bottom: 16px }
 #newProject small { margin: -6px 0 12px }
 #contextText { min-height: 110px }
@@ -21,3 +21,4 @@
 .entry.answer { border-color: var(--green) }
 .entry.spec, .entry.draft, .entry.question { border-color: var(--orange) }
 .entry.failure { border-color: var(--red) }
+#columns > div:first-child > #projects { order: 0 }

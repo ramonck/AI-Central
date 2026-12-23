@@ -23,7 +23,7 @@ function go(to) {
   }
   draw();
   preview();
-  $(to === 'new' ? 'projectName' : 'prompt').focus();
+  if (to === 'new') $('projectName').focus();
 }
 function folderCard(id, name, note, mark) {
   const b = el('button', 'folder' + (id === 'new' ? ' add' : ''));

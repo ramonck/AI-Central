@@ -60,7 +60,7 @@ class Projects(Base):
         self.assertIn("A small cart", t["prompt"])
         self.assertTrue(t["prompt"].endswith("Add a cart"))
         self.assertEqual(self.task(t["id"])["review"], 1)
-        self.assertEqual([h["kind"] for h in history.timeline(site)], ["spec", "draft", "request"])  # the request is there once
+        self.assertEqual([h["kind"] for h in history.timeline(site)], ["spec", "request"])  # the request is there once
         self.assertEqual(len(core.sql("SELECT * FROM tasks")), 2)
         self.assertEqual(spec.request("More", project="site", edit=True)[0], "task")
         self.assertEqual(spec.request("Change the goal", project="site", spec=True)[0], "spec")

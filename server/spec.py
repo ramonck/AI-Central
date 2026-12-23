@@ -35,6 +35,7 @@ def advance():
         text, run = (t["result"] or "").strip(), json.loads(t["run"])
         if text.startswith(NEED_CONTEXT):
             sql("UPDATE tasks SET purpose='ask' WHERE id=?", t["id"])
+            history.settle_draft(t["id"])
             history.remember(t["project_id"], "question", t["ai"], question(t), t["id"])
             continue
         try:
@@ -91,6 +92,7 @@ def accept(project_id, text, task_id=None, author=""):
             history.remember(project_id, "spec", author, text.strip(), task_id)
             p = None
             if t:
+                history.settle_draft(task_id)
                 sql("UPDATE tasks SET purpose='spec_ok' WHERE id=?", task_id)
                 p = create_task(purpose="build", **json.loads(t["run"])["options"])[1]
             sql("COMMIT")
