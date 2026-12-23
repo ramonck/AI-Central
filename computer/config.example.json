@@ -1,0 +1,11 @@
+{
+  "server": "https://YOUR-SERVER.YOUR-TAILNET.ts.net",
+  "token": "PASTE-THIS-COMPUTERS-TOKEN",
+  "max_minutes": 30,
+  "map_characters": 4000,
+  "excerpt_characters": 24000,
+  "projects": {
+    "my-site": { "folder": "~/Projects/my-site", "edit": true, "web": false, "share": false },
+    "notes": { "folder": "~/Projects/notes", "edit": false, "web": true, "share": true }
+  }
+}

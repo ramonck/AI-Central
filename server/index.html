@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Central</title>
+<style nonce="__NONCE__">
+:root{--bg:#0e1318;--card:#171e25;--line:#2a343d;--text:#edf1f4;--soft:#9caab5;--blue:#5aa9ff;--green:#58cf8a;--orange:#f2a65a;--red:#ff7b72;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;gap:8px;margin-bottom:16px}h1{font-size:22px;margin:0;flex:1}h2{font-size:16px;margin:28px 0 10px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px}
+button{cursor:pointer}button:disabled{opacity:.5}.main{background:var(--blue);border-color:var(--blue);color:#06182b;font-weight:600}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+input,select,textarea{width:100%}header select{width:auto}textarea{min-height:96px;resize:vertical}
+label{display:block;margin-bottom:12px;color:var(--soft);font-size:14px}label>input,label>select,label>textarea{margin-top:4px;color:var(--text);font-size:16px}
+.check{display:flex;gap:10px;align-items:center;color:var(--text);min-height:32px}.check input{width:20px;min-height:20px;margin:0}
+form,.list{background:var(--card);border:1px solid var(--line);border-radius:14px}form{padding:16px}form input,form select,form textarea{background:var(--bg)}
+#login{max-width:380px;margin:12vh auto}#login h1{margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.checks{display:flex;flex-wrap:wrap;gap:0 18px}
+summary{cursor:pointer;padding:8px 0;color:var(--blue);min-height:44px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.row:last-child,.task:last-child{border:0}.row>span:first-child{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions select{width:auto}
+small{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+.task{border-bottom:1px solid var(--line)}.task>button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:none;border:0;border-radius:14px;padding:12px 16px}
+.task>button>span:first-child{min-width:0}.title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.state{white-space:nowrap;font-size:14px;font-weight:600}.queued{color:var(--soft)}.running{color:var(--blue)}.done,.on{color:var(--green)}.failed{color:var(--red)}.cancelled,.off{color:var(--orange)}
+.detail{padding:0 16px 16px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;padding:12px;font:15px/1.55 inherit;font-family:inherit;max-height:60vh;overflow:auto;margin:0 0 10px}
+.empty{padding:12px 16px;color:var(--soft)}.error{color:var(--red);margin:8px 0 0}.error:empty{display:none}.plan{margin:0 0 12px;font-weight:600}.plan:empty{display:none}
+#follow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+</style>
+</head>
+<body>
+<main>
+  <form id="login" hidden>
+    <h1>AI Central</h1>
+    <label><span data-t="password"></span><input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="main" data-t="enter"></button><p class="error" id="loginError" role="alert"></p>
+  </form>
+  <div id="app" hidden>
+    <header><h1>AI Central</h1>
+      <select id="lang" aria-label="Language"><option value="en">EN</option><option value="pt">PT</option><option value="es">ES</option></select>
+      <button id="logout" data-t="logout"></button></header>
+    <form id="new">
+      <div id="follow" hidden><small id="followText"></small><button type="button" id="unfollow" data-t="new_topic"></button></div>
+      <label><span data-t="ask"></span><textarea id="prompt" maxlength="20000" required></textarea></label>
+      <details id="options"><summary data-t="options"></summary>
+        <div class="grid">
+          <label><span data-t="project"></span><select id="project"></select></label>
+          <label><span data-t="kind"></span><select id="kind" data-o="text code research"></select></label>
+          <label><span data-t="difficulty"></span><select id="level" data-o="auto_level simple medium hard"></select></label>
+          <label><span data-t="ai"></span><select id="ai"></select></label>
+          <label><span data-t="when"></span><select id="frequency" data-o="once daily weekly"></select></label>
+          <label id="dayBox" hidden><span data-t="day"></span><select id="day" data-o="monday tuesday wednesday thursday friday saturday sunday"></select></label>
+          <label id="hourBox" hidden><span data-t="hour"></span><input id="hour" type="time" value="08:00"></label>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="review"><span data-t="review"></span></label>
+          <label class="check"><input type="checkbox" id="edit"><span data-t="edit"></span></label>
+          <label class="check"><input type="checkbox" id="urgent"><span data-t="urgent"></span></label>
+        </div>
+      </details>
+      <p class="plan" id="plan" role="status"></p>
+      <button class="main" data-t="send"></button><p class="error" id="newError" role="alert"></p>
+    </form>
+    <p class="error" id="notice" role="status"></p>
+    <h2 data-t="tasks"></h2><div class="list" id="tasks"></div>
+    <h2 data-t="schedules"></h2><div class="list" id="schedules"></div>
+    <h2 data-t="team"></h2><div class="list" id="ais"></div>
+    <p class="empty" id="noProvider" data-t="no_provider"></p><details id="addBox"><summary data-t="add_ai"></summary>
+      <form id="addAi">
+        <label><span data-t="name"></span><input id="aiName" maxlength="60" required></label>
+        <label><span data-t="model"></span><input id="aiModel" maxlength="100" autocapitalize="off" spellcheck="false" required></label>
+        <div class="grid">
+          <label><span data-t="provider"></span><select id="aiProvider"></select></label>
+          <label class="check"><input type="checkbox" id="aiFlat"><span data-t="flat"></span></label>
+          <label><span data-t="up_to"></span><select id="aiLevel" data-o="simple medium hard"></select></label>
+          <label><span data-t="priority"></span><input id="aiPriority" type="number" min="1" max="99" value="5" required></label>
+        </div>
+        <div class="checks"><label class="check"><input type="checkbox" class="kinds" value="text" checked><span data-t="text"></span></label><label class="check"><input type="checkbox" class="kinds" value="code"><span data-t="code"></span></label><label class="check"><input type="checkbox" class="kinds" value="research"><span data-t="research"></span></label></div>
+        <button class="main" data-t="add"></button><p class="error" id="aiError" role="alert"></p>
+      </form></details>
+    <h2 data-t="computers"></h2><div class="list" id="computers"></div>
+  </div>
+</main>
+<script nonce="__NONCE__">
+// Each entry: English | Portuguese | Spanish
+const TEXT = {
+password:'Password|Senha|Contraseña',enter:'Log in|Entrar|Entrar',logout:'Log out|Sair|Salir',ask:'What do you need?|O que você precisa?|¿Qué necesitas?',
+options:'Options and schedule|Opções e agendamento|Opciones y programación',send:'Send|Enviar|Enviar',project:'Project|Projeto|Proyecto',no_project:'No project|Sem projeto|Sin proyecto',
+kind:'Type|Tipo|Tipo',text:'Text|Texto|Texto',code:'Code|Código|Código',research:'Research|Pesquisa|Investigación',difficulty:'Difficulty|Dificuldade|Dificultad',
+auto_level:'Decide for me|Avaliar por mim|Decidir por mí',simple:'Simple|Simples|Simple',medium:'Medium|Média|Media',hard:'Hard|Difícil|Difícil',ai:'AI|IA|IA',auto_ai:'Cheapest that works|A mais econômica que resolve|La más económica que sirva',
+when:'When|Quando|Cuándo',once:'Now|Agora|Ahora',daily:'Every day|Todo dia|Cada día',weekly:'Every week|Toda semana|Cada semana',day:'Day|Dia|Día',hour:'Time|Hora|Hora',
+monday:'Monday|Segunda|Lunes',tuesday:'Tuesday|Terça|Martes',wednesday:'Wednesday|Quarta|Miércoles',thursday:'Thursday|Quinta|Jueves',friday:'Friday|Sexta|Viernes',saturday:'Saturday|Sábado|Sábado',sunday:'Sunday|Domingo|Domingo',
+review:'Another AI reviews|Outra IA revisa|Otra IA revisa',edit:'May change files|Pode alterar arquivos|Puede cambiar archivos',urgent:'Urgent (may cost)|Urgente (pode custar)|Urgente (puede costar)',
+tasks:'Tasks|Tarefas|Tareas',no_tasks:'No tasks yet.|Nenhuma tarefa ainda.|Aún no hay tareas.',schedules:'Schedule|Agenda|Agenda',no_schedules:'Nothing scheduled.|Nada agendado.|Nada programado.',
+team:'AI team|Time de IAs|Equipo de IA',add_ai:'Add an AI|Adicionar IA|Añadir una IA',provider:'Provider|Provedor|Proveedor',flat:'Free or already paid|Gratuita ou já paga|Gratis o ya pagada',not_connected:'Not connected|Não conectada|No conectada',no_provider:'To add AIs by API, run on the server: ai-central provider NAME|Para adicionar IAs por API, rode no servidor: ai-central provider NOME|Para añadir IA por API, ejecuta en el servidor: ai-central provider NOMBRE',name:'Name|Nome|Nombre',model:'Exact model name|Nome exato do modelo|Nombre exacto del modelo',
+up_to:'Handles up to|Dá conta até o nível|Sirve hasta el nivel',priority:'Priority (1 is first)|Prioridade (1 é a primeira)|Prioridad (1 es la primera)',add:'Add|Adicionar|Añadir',
+computers:'Computers|Computadores|Computadoras',no_computers:'No computer connected yet.|Nenhum computador conectado ainda.|Aún no hay computadoras conectadas.',online:'Online|Ligado|Encendida',offline:'Offline|Desligado|Apagada',
+queued:'Queued|Na fila|En cola',running:'Working|Trabalhando|Trabajando',done:'Done|Entregue|Lista',failed:'Failed|Falhou|Falló',cancelled:'Cancelled|Cancelada|Cancelada',cancelling:'Cancelling|Cancelando|Cancelando',
+cancel:'Cancel task|Cancelar tarefa|Cancelar tarea',loading:'Loading|Carregando|Cargando',empty:'No text.|Sem texto.|Sin texto.',follow_up:'Continue from here|Continuar a partir daqui|Continuar desde aquí',
+following:'Continuing: {0}|Continuando: {0}|Continuando: {0}',new_topic:'New topic|Novo assunto|Tema nuevo',enabled:'Enabled|Ligada|Activa',disabled:'Disabled|Desligada|Desactivada',enable:'Enable|Ligar|Activar',disable:'Disable|Desligar|Desactivar',
+remove:'Remove|Remover|Quitar',sure_remove:'Remove {0}?|Remover {0}?|¿Quitar {0}?',no_quota:'No quota until {0}|Sem saldo até {0}|Sin saldo hasta {0}',subscription:'included|já incluída|ya incluida',paid:'pay per use|pago por uso|pago por uso',
+auto_model:'Automatic|Automático|Automático',pause:'Pause|Pausar|Pausar',resume:'Resume|Retomar|Reanudar',paused:'paused|pausado|en pausa',delete:'Delete|Apagar|Eliminar',sure_delete:'Delete this schedule?|Apagar este agendamento?|¿Eliminar esta programación?',
+read_only_tag:'read-only|só leitura|solo lectura',no_projects:'no projects|nenhum projeto|sin proyectos',reviews:'{0} reviews|{0} revisa|{0} revisa',
+plan1:'{0}: {1}|{0}: {1}|{0}: {1}',plan2:'{0}: {1}, reviewed by {2}|{0}: {1}, com revisão de {2}|{0}: {1}, con revisión de {2}',
+month:'This month: {0} of {1} tasks cost nothing extra, {2} tokens.|Neste mês: {0} de {1} tarefas sem custo extra, {2} tokens.|Este mes: {0} de {1} tareas sin costo extra, {2} tokens.',
+router:'Pay per use this month: US$ {0} of {1}|Pago por uso neste mês: US$ {0} de {1}|Pago por uso este mes: US$ {0} de {1}',
+now:'now|agora|ahora',min:'{0} min ago|há {0} min|hace {0} min',hours:'{0} h ago|há {0} h|hace {0} h',days:'{0} d ago|há {0} d|hace {0} d',no_connection:'No connection to the server.|Sem conexão com o servidor.|Sin conexión con el servidor.',
+e_no_prompt:'|Descreva a tarefa.|Describe la tarea.',e_needs_project:'|Escolha um projeto para alterar arquivos.|Elige un proyecto para cambiar archivos.',e_read_only:'|Este projeto é só leitura.|Este proyecto es de solo lectura.',
+e_needs_share:'|Só o Claude edita arquivos. Outras IAs leem projetos marcados como compartilhados.|Solo Claude edita archivos. Otras IA leen proyectos marcados como compartidos.',e_no_provider:'|Configure o provedor no servidor primeiro.|Configura el proveedor en el servidor primero.',e_no_ai_ready:'|Nenhuma IA disponível. Conecte um computador, adicione uma IA ou confira o teto do mês.|No hay IA disponible. Conecta una computadora, añade una IA o revisa el límite del mes.',
+e_no_reviewer:'|Não há outra IA para revisar.|No hay otra IA para revisar.',e_no_project_ai:'|Nenhuma IA disponível faz isso neste projeto. Editar exige o Claude.|Ninguna IA disponible hace esto en el proyecto. Editar requiere Claude.',e_ai_disabled:'|Essa IA está desligada.|Esa IA está desactivada.',e_no_key:'|Falta a chave deste provedor no servidor.|Falta la clave de este proveedor en el servidor.',
+e_queue_full:'|A fila está cheia.|La cola está llena.',e_bad_schedule:'|Confira o dia e a hora.|Revisa el día y la hora.',e_bad_name:'|Nome inválido: use letras sem acento e números.|Nombre no válido: usa letras sin acento y números.',
+e_bad_model:'|Modelo inválido: copie o nome exato do provedor.|Modelo no válido: copia el nombre exacto del proveedor.',e_bad_kinds:'|Marque em que ela é boa.|Marca en qué es buena.',e_name_taken:'|Esse nome já existe.|Ese nombre ya existe.',
+e_wrong_password:'|Senha errada.|Contraseña incorrecta.',e_too_many:'|Muitas tentativas. Espere 15 minutos.|Demasiados intentos. Espera 15 minutos.'};
+const $ = id => document.getElementById(id), LANGS = ['en','pt','es'];
+let lang = navigator.language.slice(0, 2);
+try { lang = localStorage.getItem('lang') || lang; } catch {}
+if (!LANGS.includes(lang)) lang = 'en';
+const t = (key, ...args) => (TEXT[key] || key).split('|')[LANGS.indexOf(lang)].replace(/\{(\d)\}/g, (_, i) => args[i]);
+let data, last = '', open = null, parent = null, results = {}, timer;
+// Content is always inserted as text, never as HTML, so a task cannot run code here.
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const why = e => (e.code && TEXT['e_' + e.code] && t('e_' + e.code)) || (e instanceof TypeError ? t('no_connection') : e.message);
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method:'POST', headers:{'X-Central':'1','Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const d = await r.json();
+  if (r.status === 401 && path !== '/api/login') show(false);
+  if (!r.ok) throw Object.assign(new Error(d.error), {code:d.code});
+  return d;
+}
+const fail = e => { $('notice').textContent = why(e); };
+function show(logged) { $('login').hidden = logged; $('app').hidden = !logged; if (!logged) { clearTimeout(timer); last = ''; results = {}; } }
+function ago(s) { const m = Math.floor((data.now - s) / 60); return m < 1 ? t('now') : m < 60 ? t('min', m) : m < 1440 ? t('hours', Math.floor(m / 60)) : t('days', Math.floor(m / 1440)); }
+function planText(p) { const who = a => `${a.name} (${a.model ? a.model + ', ' : ''}${t(a.paid ? 'paid' : 'subscription')})`; return p.reviewer ? t('plan2', t(p.level), who(p.ai), who(p.reviewer)) : t('plan1', t(p.level), who(p.ai)); }
+function fill(id, list) { const s = $(id), key = JSON.stringify(list), v = s.value; if (s.dataset.key === key) return; s.dataset.key = key; s.replaceChildren(...list.map(([a, b]) => { const o = el('option', '', b); o.value = a; return o; })); if (list.some(x => x[0] === v)) s.value = v; }
+function translate() {
+  document.documentElement.lang = {en:'en', pt:'pt-BR', es:'es'}[lang]; $('lang').value = lang;
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
+  document.querySelectorAll('[data-o]').forEach(e => fill(e.id, e.dataset.o.split(' ').map(k => [['auto_level','once'].includes(k) ? '' : k, t(k)])));
+}
+function button(text, path, body, question) { const b = el('button', '', text); b.type = 'button'; b.onclick = async () => { if (question && !confirm(question)) return; b.disabled = true; try { await api(path, body); await refresh(); } catch (e) { fail(e); } b.disabled = false; }; return b; }
+function row(parts, actions) { const x = el('div', 'row'), s = el('span'); s.append(...parts); x.append(s); if (actions) { const a = el('span', 'actions'); a.append(...actions); x.append(a); } return x; }
+function fillList(id, items, empty) { $(id).replaceChildren(...(items.length ? items : [el('div', 'empty', t(empty))])); }
+function draw() {
+  const d = data, focus = document.activeElement?.dataset?.id;
+  fillList('tasks', d.tasks.map(k => {
+    const x = el('div', 'task'), b = el('button'), s = el('span');
+    b.dataset.id = k.id; b.setAttribute('aria-expanded', open === k.id);
+    s.append(el('span', 'title', k.prompt), el('small', '', [k.ai, k.level && t(k.level), k.reviewer && t('reviews', k.reviewer), k.project, k.tokens > 0 && k.tokens.toLocaleString(lang) + ' tokens', k.cost > 0 && 'US$ ' + k.cost.toFixed(3), ago(k.created)].filter(Boolean).join(', ')));
+    if (k.status === 'running' && k.action) s.append(el('small', 'running', k.action));
+    b.append(s, el('span', 'state ' + k.status, k.cancel && k.status === 'running' ? t('cancelling') : t(k.status)));
+    b.onclick = () => { open = open === k.id ? null : k.id; draw(); }; x.append(b);
+    if (open === k.id) {
+      const box = el('div', 'detail'); box.append(el('small', '', k.prompt));
+      if (k.finished) {
+        box.append(el('pre', '', results[k.id] ?? t('loading')));
+        const f = el('button', '', t('follow_up')); f.onclick = () => { parent = k.id; $('follow').hidden = false; $('followText').textContent = t('following', k.prompt.slice(0, 80)); if (k.project) { $('project').value = k.project; $('kind').value = k.kind; } $('prompt').focus(); }; box.append(f);
+        if (!(k.id in results)) load(k.id);
+      } else { const c = button(t('cancel'), '/api/cancel', {id:k.id}); c.disabled = !!k.cancel; box.append(c); }
+      x.append(box);
+    }
+    return x;
+  }), 'no_tasks');
+  if (focus) document.querySelector(`[data-id="${focus}"]`)?.focus();
+  fillList('schedules', d.schedules.map(s => row(
+    [el('span', 'title', s.prompt), el('small', '', [t(s.frequency), s.day && t(s.day), s.hour, !s.enabled && t('paused')].filter(Boolean).join(', ')), el('small', '', s.plan ? planText(s.plan) : why(Object.assign(new Error(s.problem.error), s.problem)))],
+    [button(t(s.enabled ? 'pause' : 'resume'), '/api/schedule', {id:s.id, action:s.enabled ? 'pause' : 'resume'}), button(t('delete'), '/api/schedule', {id:s.id, action:'delete'}, t('sure_delete'))])), 'no_schedules');
+  const rows = d.ais.map(a => {
+    const out = a.paused_until > d.now, off = a.via !== 'api' && !d.computers.some(c => c.vias.includes(a.via)), actions = [button(t(a.enabled ? 'disable' : 'enable'), '/api/ai/enable', {name:a.name, enabled:!a.enabled})];
+    if (a.via === 'api') actions.push(button(t('remove'), '/api/ai/remove', {name:a.name}, t('sure_remove', a.name)));
+    if (a.via === 'claude') { const m = el('select'); m.setAttribute('aria-label', a.name); for (const [v, n] of [['', t('auto_model')], ['haiku','Haiku'], ['sonnet','Sonnet'], ['opus','Opus']]) { const o = el('option', '', n); o.value = v; m.append(o); } m.value = a.model || ''; m.onchange = () => api('/api/ai/model', {name:a.name, model:m.value}).then(refresh, fail); actions.unshift(m); }
+    const until = out && new Date(a.paused_until * 1000).toLocaleString(lang, {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+    return row([el('strong', '', a.name + ' '), el('span', 'state ' + (a.enabled && !out && !off ? 'on' : 'off'), !a.enabled ? t('disabled') : off ? t('not_connected') : out ? t('no_quota', until) : t('enabled')), el('small', '', [...a.kinds.map(k => t(k)), t(a.paid ? 'paid' : 'subscription'), a.level && t(a.level), a.provider, a.via === 'api' && a.model].filter(Boolean).join(', '))], actions);
+  });
+  $('ais').replaceChildren(...rows, el('div', 'empty', t('month', d.month.subscription, d.month.tasks, d.month.tokens.toLocaleString(lang))), el('div', 'empty', t('router', d.spent.toFixed(2), d.cap.toFixed(2))));
+  fillList('computers', d.computers.map(c => row([el('strong', '', c.name + ' '), el('span', 'state ' + (c.online ? 'on' : 'off'), t(c.online ? 'online' : 'offline')), el('small', '', c.vias.map(v => v === 'claude' ? 'Claude' : 'ChatGPT').join(', ')), el('small', '', c.projects.map(p => p.name + (p.edit ? '' : ` (${t('read_only_tag')})`)).join(', ') || t('no_projects'))])), 'no_computers');
+  fill('aiProvider', d.providers.map(p => [p, p])); $('addBox').hidden = !d.providers.length; $('noProvider').hidden = !!d.providers.length;
+  fill('project', [['', t('no_project')], ...[...new Set(d.computers.flatMap(c => c.projects.map(p => p.name)))].map(n => [n, n])]);
+  fill('ai', [['', t('auto_ai')], ...d.ais.filter(a => a.enabled).map(a => [a.name, a.name])]);
+}
+async function load(id) { results[id] = t('loading'); try { results[id] = (await api('/api/task/' + id)).result || t('empty'); draw(); } catch (e) { delete results[id]; fail(e); } }
+async function refresh() {
+  clearTimeout(timer);
+  try {
+    data = await api('/api/state'); show(true); $('notice').textContent = '';
+    const {now, ...rest} = data, key = JSON.stringify(rest) + Math.floor(now / 60) + lang;
+    if (key !== last && !document.activeElement?.closest('.actions select')) { last = key; draw(); }
+  } catch (e) { if (!$('login').hidden) return; fail(e); }
+  timer = setTimeout(refresh, document.hidden ? 30000 : 3000);
+}
+const request = () => ({edit:$('edit').checked, prompt:$('prompt').value, project:$('project').value, kind:$('kind').value, level:$('level').value, ai:$('ai').value, review:$('review').checked, urgent:$('urgent').checked});
+let planTimer; // the plan costs nothing: the server decides with fixed rules
+function preview() { clearTimeout(planTimer); planTimer = setTimeout(async () => { if (!$('prompt').value.trim()) { $('plan').textContent = ''; return; } try { $('plan').textContent = planText(await api('/api/plan', request())); } catch (e) { $('plan').textContent = why(e); } }, 500); }
+function unfollow() { parent = null; $('follow').hidden = true; }
+$('new').oninput = () => { $('hourBox').hidden = !$('frequency').value; $('dayBox').hidden = $('frequency').value !== 'weekly'; preview(); };
+$('new').onsubmit = async e => { e.preventDefault(); $('newError').textContent = ''; try { await api('/api/task', {...request(), frequency:$('frequency').value, day:$('day').value, hour:$('hour').value, parent}); $('prompt').value = ''; $('edit').checked = $('urgent').checked = false; $('frequency').value = ''; $('new').oninput(); unfollow(); refresh(); } catch (x) { $('newError').textContent = why(x); } };
+$('unfollow').onclick = unfollow;
+$('addAi').onsubmit = async e => { e.preventDefault(); $('aiError').textContent = ''; try { await api('/api/ai', {name:$('aiName').value.trim(), model:$('aiModel').value.trim(), level:$('aiLevel').value, priority:Number($('aiPriority').value), provider:$('aiProvider').value, paid:!$('aiFlat').checked, kinds:[...document.querySelectorAll('.kinds:checked')].map(k => k.value)}); $('addAi').reset(); refresh(); } catch (x) { $('aiError').textContent = why(x); } };
+$('login').onsubmit = async e => { e.preventDefault(); $('loginError').textContent = ''; try { await api('/api/login', {password:$('password').value}); $('password').value = ''; refresh(); } catch (x) { $('loginError').textContent = why(x); } };
+$('logout').onclick = async () => { await api('/api/logout', {}).catch(() => {}); show(false); };
+$('lang').onchange = () => { lang = $('lang').value; try { localStorage.setItem('lang', lang); } catch {} translate(); if (data) draw(); preview(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('login').hidden) refresh(); });
+translate(); refresh();
+</script>
+</body>
+</html>

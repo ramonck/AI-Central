@@ -1,0 +1,136 @@
+[English](README.md) | [Português](README.pt-BR.md) | Español
+
+# AI Central
+
+Una página web privada para todas tus IA. Describes la tarea y el orquestador la envía a la IA más económica que puede hacerla bien.
+
+Funciona con una sola IA o con varias. Ninguna es obligatoria.
+
+```
+Página web > servidor (cola, agenda, orquestador) > tu computadora: Claude Code, Codex (ChatGPT)
+                                                  > API: OpenRouter, OpenAI, Gemini, Grok, otras
+```
+
+- **Servidor ligero:** solo Python, sin dependencias. Usó unos 60 MB de memoria en las pruebas.
+- **Agenda:** tareas diarias o semanales, mostrando antes qué IA trabajarán.
+- **Revisión:** una segunda IA puede comprobar el resultado.
+- **Idiomas:** inglés, portugués y español.
+
+## Cómo se elige la IA
+
+Deciden reglas fijas, así que elegir no gasta tokens.
+
+1. La tarea recibe un nivel: simple, medio o difícil. También puedes indicarlo tú.
+2. Las IA que ya pagas, o gratuitas, van primero.
+3. Las API de pago por uso van al final: cuando ninguna otra puede hacerla, cuando se agotan los límites, cuando ninguna computadora se enciende en 60 minutos o cuando marcas la tarea como urgente.
+4. Si una IA no está disponible, la siguiente toma su lugar. Si la tarea es demasiado difícil para el modelo, sube un nivel.
+
+| Nivel | Claude | ChatGPT (Codex) | API |
+|---|---|---|---|
+| Simple | Haiku | esfuerzo bajo | IA marcada como simple |
+| Medio | Sonnet | esfuerzo medio | IA marcada como media |
+| Difícil | Opus | esfuerzo alto | IA marcada como difícil |
+
+Qué puede hacer cada IA:
+
+| | Texto e investigación | Leer proyectos | Editar proyectos |
+|---|---|---|---|
+| Claude Code | sí | sí | sí, en carpetas con Git |
+| Codex (ChatGPT) | sí | fragmentos, si se comparte | no |
+| API | sí, con lo que el modelo ya sabe | fragmentos, si se comparte | no |
+
+## Instalación
+
+### 1. Servidor
+
+Usa Debian 11+ o Ubuntu 22.04+ con 1 GB de memoria, o cualquier máquina que quede encendida.
+
+```
+git clone https://github.com/ramonck/AI-Central.git
+cd AI-Central/server
+sudo bash install.sh
+```
+
+Pide la contraseña de la página web. Para elegir la zona horaria: `sudo CENTRAL_TZ=America/Mexico_City bash install.sh`
+
+### 2. Acceso privado
+
+Instala [Tailscale](https://tailscale.com/download) en el servidor y en tus dispositivos, con la misma cuenta. En el servidor:
+
+```
+sudo tailscale up
+sudo tailscale serve --bg --https=443 http://127.0.0.1:8788
+```
+
+Abre la dirección que muestra `sudo tailscale serve status`. Después apaga Tailscale en el teléfono: la página debe dejar de abrirse. **Nunca publiques el puerto 8788 en internet.**
+
+### 3. Conecta al menos una IA
+
+**Suscripciones (Claude o ChatGPT), en tu computadora:**
+
+1. Instala Python 3.9+ y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) o ambos. Inicia sesión una vez.
+2. En el servidor, ejecuta `sudo ai-central token computer mi-pc`. El token aparece una sola vez.
+3. Copia la carpeta `computer` fuera de tus proyectos y copia `config.example.json` como `config.json`.
+4. Completa la dirección, el token y las carpetas. En Windows usa `C:/Proyectos/mi-sitio`.
+5. Ejecútalo y deja la ventana abierta:
+
+```
+python3 worker.py     (Mac, Linux)
+python worker.py      (Windows)
+```
+
+**API, sin necesidad de computadora.** En el servidor:
+
+```
+sudo ai-central provider openrouter
+sudo ai-central provider gemini
+sudo ai-central provider my-ai https://example.com/v1/chat/completions
+sudo ai-central cap 5
+```
+
+`openrouter`, `openai`, `gemini` y `grok` ya están incluidos. Otro servicio con un endpoint de chat completions al estilo de OpenAI necesita su dirección. Después añade los modelos en la página web, con el nombre exacto del proveedor.
+
+El límite suma el costo que informa el proveedor. OpenRouter lo informa, otros quizá no. Por eso, **define siempre un límite de gasto también en el proveedor**.
+
+### 4. Opcional: pedir por un asistente
+
+Un asistente compatible con MCP, como Muse, puede enviar tareas por ti. La página web funciona sin él. Esto publica solo el puerto 8787, protegido por un token:
+
+```
+sudo ai-central token connector muse
+sudo tailscale funnel --bg --https=8443 http://127.0.0.1:8787
+```
+
+Indica al asistente `https://TU-SERVIDOR.TU-RED.ts.net:8443/mcp` con autenticación Bearer. Escribe el token solo en su campo seguro de credenciales, nunca en el chat.
+
+## Ajustes de cada proyecto
+
+En `config.json`, para cada proyecto:
+
+- `edit`: Claude puede cambiar archivos. Solo funciona en carpetas con Git, para poder deshacer. Haz un commit antes.
+- `web`: Claude puede buscar en la web.
+- `share`: otras IA pueden recibir fragmentos de los archivos. Esos fragmentos van a la empresa dueña de la IA.
+
+El servidor no puede cambiar estos permisos.
+
+## Gastar menos tokens
+
+- Claude recibe un prompt corto, solo las herramientas necesarias y un mapa pequeño del proyecto. En una prueba, el contexto inicial bajó de 97.000 a unos 12.000 caracteres.
+- Al continuar una conversación, solo van el último pedido y la respuesta acortada.
+- Ten un `CLAUDE.md` corto en cada proyecto.
+- Desactiva el uso extra de pago en tus cuentas de Claude y ChatGPT. Si está activo, pueden cobrar en lugar de avisar que se agotó el límite.
+
+## Seguridad
+
+- Las IA no tienen terminal. Claude permanece en la carpeta del proyecto y no lee archivos `.env`, `.pem` ni `.key`.
+- Los inicios de sesión de Claude y ChatGPT quedan en tus computadoras. Las claves de API quedan en el servidor, legibles solo por el servicio y root.
+- Los secretos en formatos comunes se eliminan de los resultados y fragmentos. El filtro no detecta todo, así que no guardes secretos en los proyectos.
+- Quien controle el servidor puede leer las tareas y crear otras, dentro de los límites de cada `config.json`.
+- ¿Perdiste un token? Créalo de nuevo con el mismo nombre o ejecuta `sudo ai-central revoke NOMBRE`.
+- Las tareas se borran después de 30 días.
+
+## Estado
+
+Versión inicial. Se probó en Linux con los programas reales de Claude Code y Codex y respuestas simuladas de los modelos. Falta probar Windows, Mac, Tailscale y cuentas reales. Todavía no admite imágenes ni video.
+
+Pruebas: `python3 -m unittest discover tests`
