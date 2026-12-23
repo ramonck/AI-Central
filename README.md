@@ -38,6 +38,8 @@ The page shows, live, what each AI says to the others, the step each task is in,
 
 **Money appears only for pay-per-use AIs**, such as OpenRouter and other API keys. Monthly plans, such as Claude and ChatGPT, show tokens and, when Claude Code reports it, the share of the quota used. They never count as spending. Providers charge in dollars; the page in Portuguese shows reais, converted with the daily selling rate of the Central Bank of Brazil (PTAX), without card taxes.
 
+**Monthly plans are used evenly**, so that all of them last until their limits reset. The right AI for the task comes first; among those that can do it, the one with most room starts. Skynet reads the five-hour and weekly limits from Claude Code and Codex on your computer, without using tokens. A plan that does not report its limits is compared by tokens, and the page marks it as an estimate. When no plan can do the task, a pay-per-use AI takes it, within your cap. If an AI fails or reaches its limit before changing any file, another one takes the task, at most twice. You can switch the balance off on the page.
+
 When a provider does not report the cost, fill in its prices when adding the AI and the page shows an estimate, marked with ≈, that also counts towards the cap. Without prices it says "cost not reported".
 
 ## Projects
@@ -221,7 +223,7 @@ If you used `worker.py` in an open window before, close that window.
 
 **APIs, with no computer needed.** Open the web page: it asks for the service and its key, checks the key, shows the models and tests the one you choose with one tiny question.
 
-DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok and Ollama (free models on the same machine) are built in. Qwen, Kimi, GLM and MiniMax have separate options for accounts in China. Any other service with an OpenAI-style chat completions endpoint works by its `https://` address. An address inside your own network can only be added on the server: `sudo skynet provider my-ai http://127.0.0.1:1234/v1`
+DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, Muse (Meta), OpenAI, Gemini, Grok and Ollama (free models on the same machine) are built in. Qwen, Kimi, GLM and MiniMax have separate options for accounts in China. Any other service with an OpenAI-style chat completions endpoint works by its `https://` address. An address inside your own network can only be added on the server: `sudo skynet provider my-ai http://127.0.0.1:1234/v1`
 
 The page never shows a saved key again. The monthly cap, `sudo skynet cap 5`, adds up the cost the provider reports. OpenRouter reports it; DeepSeek and others may not. So **always set a spending limit at the provider too**.
 

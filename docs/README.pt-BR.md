@@ -38,6 +38,8 @@ A página mostra, ao vivo, o que cada IA diz para a outra, em que etapa está ca
 
 **Só aparece dinheiro para as IAs pagas por uso**, como o OpenRouter e outras chaves de API. As mensalidades, como Claude e ChatGPT, mostram os tokens e, quando o Claude Code informa, quanto da cota foi usado. Elas nunca entram no gasto. Os provedores cobram em dólar; a página em português mostra reais, convertidos pela cotação diária de venda do Banco Central (PTAX), sem o IOF e as taxas do cartão.
 
+**As assinaturas são usadas por igual**, para que todas durem até os limites renovarem. A IA certa para a tarefa vem primeiro; entre as que dão conta, começa a que tem mais folga. O Skynet lê os limites de cinco horas e da semana no Claude Code e no Codex do seu computador, sem gastar tokens. Uma assinatura que não informa os limites é comparada pelos tokens, e a página marca isso como estimativa. Quando nenhuma assinatura pode fazer a tarefa, uma IA paga por uso assume, dentro do seu teto. Se uma IA falhar ou atingir o limite antes de mudar algum arquivo, outra assume a tarefa, no máximo duas vezes. Dá para desligar o equilíbrio na página.
+
 Quando um provedor não informa o custo, preencha os preços ao adicionar a IA e a página mostra uma estimativa, marcada com ≈, que também conta para o teto. Sem os preços, aparece "custo não informado".
 
 ## Projetos
@@ -221,7 +223,7 @@ Se antes você usava o `worker.py` em uma janela aberta, feche essa janela.
 
 **APIs, sem precisar de computador.** Abra a página web: ela pede o serviço e a chave, confere a chave, mostra os modelos e testa o escolhido com uma pergunta mínima.
 
-DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok e Ollama (modelos gratuitos na mesma máquina) já vêm prontos. Qwen, Kimi, GLM e MiniMax têm opções separadas para contas na China. Qualquer outro serviço com endpoint de chat completions no estilo da OpenAI funciona pelo endereço `https://`. Um endereço dentro da sua rede só pode ser adicionado no servidor: `sudo skynet provider minha-ia http://127.0.0.1:1234/v1`
+DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, Muse (Meta), OpenAI, Gemini, Grok e Ollama (modelos gratuitos na mesma máquina) já vêm prontos. Qwen, Kimi, GLM e MiniMax têm opções separadas para contas na China. Qualquer outro serviço com endpoint de chat completions no estilo da OpenAI funciona pelo endereço `https://`. Um endereço dentro da sua rede só pode ser adicionado no servidor: `sudo skynet provider minha-ia http://127.0.0.1:1234/v1`
 
 A página nunca mostra de novo uma chave salva. O teto do mês, `sudo skynet cap 5`, soma o custo que o provedor informa. O OpenRouter informa; o DeepSeek e outros podem não informar. Por isso, **defina sempre um limite de gasto também no provedor**.
 
