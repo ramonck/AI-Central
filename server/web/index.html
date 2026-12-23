@@ -43,7 +43,7 @@
     <!-- include account.html -->
     <div id="columns"><div>
     <section id="projects" data-in="work new">
-      <form id="newProject" hidden>
+      <details id="ownProject" hidden><summary data-t="own_project"></summary><form id="newProject">
         <label><span data-t="repo"></span><input id="projectRepo" list="repos" maxlength="300" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://github.com/..." required></label>
         <datalist id="repos"></datalist>
         <p id="githubState" role="status"></p>
@@ -58,7 +58,7 @@
         <small data-t="github_share"></small>
         <div class="actions"><button class="main" data-t="create"></button><button type="button" id="cancelProject" data-t="back"></button></div>
         <p class="error" id="projectError" role="alert"></p>
-      </form>
+      </form></details>
       <div id="chatPanel" class="sheet" hidden><p data-t="chat_note"></p><button type="button" id="newChat" data-t="new_chat"></button></div>
       <div id="projectPanel" class="sheet" hidden>
         <small id="projectInfo"></small><a id="projectPull" target="_blank" rel="noopener noreferrer" data-t="pull_open" hidden></a>
@@ -77,7 +77,8 @@
         <p class="error" id="panelError" role="alert"></p>
       </div>
     </section>
-    <form id="new" data-in="work" hidden><input type="hidden" id="project">
+    <!-- include create.html -->
+    <details id="quick" data-in="work" hidden><summary data-t="quick"></summary><form id="new"><input type="hidden" id="project">
       <div id="follow" hidden><small id="followText"></small><button type="button" id="unfollow" data-t="new_topic"></button></div>
       <label><span data-t="ask"></span><textarea id="prompt" maxlength="20000" required></textarea></label>
       <details id="options"><summary data-t="options"></summary>
@@ -98,7 +99,7 @@
       </details>
       <p class="plan" id="plan" role="status"></p>
       <button class="main" data-t="send"></button><p class="error" id="newError" role="alert"></p>
-    </form>
+    </form></details>
     <!-- include channels.html -->
     <section data-in="work"><h2 data-t="tasks"></h2><div class="list" id="tasks"></div></section>
     <section id="schedulesBox" data-in="work"><h2 data-t="schedules"></h2><div class="list" id="schedules"></div></section>
@@ -152,6 +153,7 @@
 <script src="text.js"></script>
 <script src="text-channels.js"></script>
 <script src="text_projects.js"></script>
+<script src="text_create.js"></script>
 <script src="text_people.js"></script>
 <script src="ui.js"></script>
 <script src="check.js"></script>
@@ -161,6 +163,7 @@
 <script src="channels.js"></script>
 <script src="projects.js"></script>
 <script src="nav.js"></script>
+<script src="create.js"></script>
 <script src="people.js"></script>
 <script src="app.js"></script>
 </body>

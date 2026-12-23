@@ -7,7 +7,7 @@ function draw() {
   drawProjects();
   fillList(
     'tasks',
-    d.tasks.filter(isHere).map((k) => {
+    d.tasks.filter((k) => isHere(k) && !k.creation).map((k) => {
       const x = el('div', 'task'),
         b = el('button'),
         s = el('span');
@@ -52,6 +52,7 @@ function draw() {
           if (k.cut) box.append(el('p', 'warning', t('cut_help')));
           const f = el('button', '', t(k.cut ? 'cut_continue' : k.status === 'question' ? 'reply' : 'follow_up'));
           f.onclick = () => {
+            $('quick').open = true;
             parent = k.id;
             $('follow').hidden = false;
             $('followText').textContent = t('following', k.prompt.slice(0, 80));

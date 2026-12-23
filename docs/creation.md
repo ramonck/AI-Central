@@ -1,0 +1,26 @@
+# Spec: creating from start to finish
+
+One request, no questions, a finished and tested result. Code: `server/creation.py` (stages), `server/pages.py` (real test in a browser).
+
+## Stages
+| Stage | What happens | Goes on when |
+|---|---|---|
+| analysis | Reads the request, the project's context, spec and history. Compares approaches, chooses one, picks type, level, prototype and research | The answer has the fields asked. Asks the owner only when any guess would make the result useless |
+| research | Only if current facts matter | Always: what is missing becomes an assumption |
+| prototype | None, a sketch, or a digital twin: a simulation of the real thing that runs scenarios and reports numbers | The page was written |
+| trial | The prototype runs in a browser. Its findings go into the spec | It ran, or no browser appeared in 3 minutes |
+| spec | Full scope and numbered evals: `E1 [test]` is proved by code, `E2 [review]` is judged by an AI | There are evals and the quality check approves |
+| tests | Pages only. Written before the page exists | Every `[test]` eval has a test; one without becomes `[review]` |
+| build | Creates it. The evals are the criteria of the quality check | The quality check ends |
+| check | The page opens in a browser and the tests run | All pass. If not: correct the page, then check the tests against the spec, then correct the page again |
+
+## Rules
+- `done` means every eval passed. Anything failed or not checked ends as `doubt`, showing which.
+- Only the analysis may ask the owner, at most twice. Later doubts are decided by the AI and written down as assumptions.
+- A stage is tried 3 times. The spending cap, the queue limit and the permissions of each folder always apply; when they block, the creation waits and says why.
+- Every creation belongs to a project. Without one, a project is created, kept on the server.
+- Files in a connected folder change only if the owner's `config.json` allows. The project's own tests (`check`) then replace the browser test.
+- A page made by an AI never touches Skynet: sandboxed, separate origin, no network.
+
+## Types
+`document` (Markdown), `app`, `animation`, `drawing`, `video` (animated page for now) and `folder` (edits in the connected folder).

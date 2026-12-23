@@ -18,10 +18,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from browser import find_browser, test_page
 from checks import AI_KEYS, changes, kill, run_tests, snapshot, syntax
 from commands import ESCALATE, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, codex_features
 from edits import FORMAT, Rejected, apply_edits
-from project import excerpts, github_name, is_big, project_map, real_places, redact
+from project import describe, excerpts, github_name, is_big, project_map, real_places, redact
 
 HERE = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
@@ -67,12 +68,6 @@ class Server:
 
 
 USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
-
-
-def describe(block):
-    i = block.get("input") or {}
-    target = os.path.basename(str(i.get("file_path") or i.get("pattern") or i.get("query") or ""))[:80]
-    return redact(f"{block.get('name')} {target}".strip())
 
 
 def execute(server, c, programs, t):
@@ -277,14 +272,20 @@ def main():
         if c["codex_off"] is None:
             print("Note: this Codex version cannot switch its terminal off, so ChatGPT will not be used.")
             del programs["codex"]
-    if not programs and not any(p["share"] for p in c["projects"].values()):
+    browser = find_browser(c.get("browser"))
+    if not programs and not browser and not any(p["share"] for p in c["projects"].values()):
         sys.exit("Nothing to do here: install Claude Code or Codex and log in, or mark a project as shared for API AIs.")
     server, warned = Server(c), False
-    hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": list(programs)}
+    hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": list(programs),
+             "browser": bool(browser)}
     print(f"Worker running. AIs: {', '.join(programs) or 'none (API AIs only)'}. Projects: {', '.join(c['projects']) or 'none'}. Ctrl+C to stop.", flush=True)
     while True:
         try:
-            t, warned = server.call("next", hello)["task"], False
+            answer, warned = server.call("next", hello), False
+            t, page = answer["task"], answer.get("page")
+            if page:
+                hello["browser"] = test_page(server, browser, page)
+                continue
         except urllib.error.HTTPError as e:
             if e.code == 401:
                 sys.exit("The server rejected this computer's token.")

@@ -1,6 +1,7 @@
 // The sidebar: projects, the other places of the page, theme. One place is open at a time.
 let before = null; // where "Back" returns to from a new project
-const texts = {}, // a request typed but not sent stays in its own project
+const REQUESTS = ['prompt', 'createPrompt'],
+  texts = {}, // a request typed but not sent stays in its own project
   isProject = () => typeof place === 'number',
   view = () => (isProject() || place === 'chat' ? 'work' : place);
 // a schedule whose project is gone, or that never had one, shows in the chat
@@ -12,8 +13,8 @@ function leave(to) {
   if (typed.length && !confirm(t('sure_leave'))) return false;
   for (const id of typed) delete $(id).dataset.dirty;
   if (place !== 'new') before = place;
-  texts[place] = $('prompt').value;
-  $('prompt').value = texts[to] || '';
+  texts[place] = REQUESTS.map((id) => $(id).value);
+  REQUESTS.forEach((id, i) => ($(id).value = texts[to]?.[i] || ''));
   watched = open = null;
   $('edit').checked = $('respec').checked = $('urgent').checked = false;
   return true;
