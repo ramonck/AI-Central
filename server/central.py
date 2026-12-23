@@ -16,8 +16,10 @@ import time
 from http.server import ThreadingHTTPServer
 
 import github
+import optimize
+import parallel
 import posts
-from api import work_api
+from api import start_api
 from core import VALID_NAME, decrypted_copy, digest, hash_password, open_db, setting, sql
 from media import MediaHandler
 from orchestrator import reassess
@@ -39,9 +41,10 @@ def engine():
             housekeeping()
             run_schedules(request)
             advance()
+            optimize.advance()
+            parallel.advance()
             reassess()
-            if work_api():
-                continue
+            start_api()
         except Exception as e:
             print(f"engine: {type(e).__name__}", file=sys.stderr, flush=True)
         time.sleep(3)

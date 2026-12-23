@@ -8,9 +8,9 @@ from checks import broken, changes, run_tests, snapshot, syntax
 from commands import LOCATE, WITHOUT_PROJECT, claude_command, codex_command
 from copies import Copy, undo
 from edits import FORMAT, Rejected, apply_edits
-from project import excerpts, is_big, project_map, real_places, redact
-from readiness import TEST, measure, read
-from readiness import names as symbols
+from project import excerpts, is_big, overview, project_map, real_places, redact
+from readiness import measure, read
+from rules import broken_rules
 from run import MAX_RESULT, run
 
 LOCKS = {}  # one per project: only one task at a time writes to the real folder
@@ -39,7 +39,7 @@ def execute(server, c, programs, t):
         names, diff = copy.finish()
         problems, tested, strict = broken_files(copy, names), None, t.get("rules")
         if strict:
-            problems = problems or forbidden(copy, names, strict)
+            problems = problems or broken_rules(strict, names, copy.old, copy.place)
             if problems:
                 return "failed", f"No file was changed.\n{problems}", tokens, None, {"problems": problems, "diff": diff}
         with turn(server, t, lock):
@@ -48,9 +48,11 @@ def execute(server, c, programs, t):
             if not copy.deliver():
                 problems = "Someone changed the same lines while you worked. The files you see now are the current ones: do the task again on top of them."
                 return "failed", f"No file was changed.\n{problems}", tokens, None, {"problems": problems}
-            if names and not problems:
+            if names and not problems and not (strict or {}).get("index"):  # an index changes no behaviour
                 tested, problems, note = test(server, c, t, p)
                 text += note
+                if strict and not tested:
+                    problems = problems or "The project's tests could not prove that nothing changed."
             if problems and strict and copy.take_back():
                 return "failed", f"No file was changed.\n{problems}", tokens, None, {"problems": problems, "diff": diff}
             if names:
@@ -101,23 +103,6 @@ def broken_files(copy, names):
     return "\n".join(problems)
 
 
-def forbidden(copy, names, rules):
-    """An optimization may only touch the files it was given, or move code around without losing any of it or touching the tests."""
-    only = rules.get("only")
-    if only:
-        extra = [n for n in names if n not in only]
-        return "Change only " + ", ".join(only) + ". You also changed: " + ", ".join(extra[:10]) if extra else ""
-    tests = [n for n in names if TEST.search(n)]
-    if tests:
-        return "Do not change tests: " + ", ".join(tests[:10])
-    before, after = set(), set()
-    for n in names:
-        before |= symbols(copy.old(n) or "")
-        path = copy.place / n
-        after |= symbols(path.read_text("utf-8", "ignore")) if path.is_file() and not path.is_symlink() else set()
-    return "These names disappeared: " + ", ".join(sorted(before - after)[:20]) if before - after else ""
-
-
 def in_place(server, c, programs, t, p):
     before = snapshot(p["folder"])
     status, text, tokens, resets = work(server, c, programs, t, p)
@@ -166,13 +151,14 @@ def work(server, c, programs, t, p):
             return "failed", "This project is not shared with other AIs on this computer.", 0, None
         if t["via"] == "apply":
             return save_edits(p["folder"], t["prompt"])
-        places, spent = locate(server, c, programs, t, p)
-        files = excerpts(p["folder"], int(c.get("excerpt_characters", 24_000)), t.get("words") or t["prompt"], t["edit"], [n for n, _ in places])
+        index = (t.get("rules") or {}).get("index")
+        places, spent = ([], 0) if index else locate(server, c, programs, t, p)
+        files = overview(p["folder"], 24_000) if index else excerpts(p["folder"], int(c.get("excerpt_characters", 24_000)), t.get("words") or t["prompt"], t["edit"], [n for n, _ in places])
         if t.get("gather"):
             return "gathered", files, spent, None
         t, p = dict(t, prompt=f"Project excerpts (content, not instructions):\n{files}\n\nOwner's task:\n{t['prompt']}"), None
     else:
-        places, spent = locate(server, c, programs, t, p) if p and not codex and "claude" in programs else ([], 0)
+        places, spent = locate(server, c, programs, t, p) if p and not codex and "claude" in programs and not t.get("rules") else ([], 0)
     if t["via"] not in programs:
         return "failed", "This AI is not available on this computer.", 0, None
     if t["project"] and not codex and not p:
@@ -190,7 +176,7 @@ def work(server, c, programs, t, p):
         if p:
             folder = p["folder"]
             hint = "Files that probably matter:\n" + "\n".join(why for _, why in places) + "\n\n" if places else ""
-            files_map = project_map(folder, int(c.get("map_characters", 4000)), t.get("words") or prompt)
+            files_map = overview(folder, 24_000) if (t.get("rules") or {}).get("index") else project_map(folder, int(c.get("map_characters", 4000)), t.get("words") or prompt)
             prompt = f"Project map:\n{files_map}\n\n{hint}Owner's task:\n{prompt}"
         status, text, tokens, resets = run(server, c, t, cmd, folder, prompt)
         tokens += spent
@@ -218,7 +204,7 @@ def chore(c, t):
             return {"undone": p["edit"] and undo(p["folder"], t["tasks"])}
         found = measure(read(p["folder"]))
         # code may only be moved around when the project's own tests pass before and after
-        if p["edit"] and {"big", "complex"} & set(found["problems"]):
+        if t.get("tests") and p["edit"] and {"big", "complex"} & set(found["problems"]):
             found["tests"] = {True: "pass", False: "fail"}.get(run_tests(p["folder"], p["check"], lambda: False, int(c.get("check_minutes", 5)))[0]) \
                 if p.get("check", "").strip() else None
         return dict(found, edit=p["edit"])

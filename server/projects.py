@@ -95,7 +95,7 @@ def save(project_id, repo, context):
 def overview():
     known = folders()
     return [dict(p, connected=p["repo"] in known, github=bool("/" in p["repo"] and github.name_of(p["repo"]))) for p in sql(
-        "SELECT p.id, p.name, p.repo, p.push, p.pull, p.version, COUNT(h.id) entries, COALESCE(MAX(h.created),p.created) last, "
+        "SELECT p.id, p.name, p.repo, p.push, p.pull, p.version, p.prep, p.measured, COUNT(h.id) entries, COALESCE(MAX(h.created),p.created) last, "
         "(SELECT MAX(id) FROM tasks WHERE project_id=p.id AND purpose IN ('ask','held')) draft "
         "FROM projects p LEFT JOIN history h ON h.project_id=p.id GROUP BY p.id ORDER BY last DESC")]
 

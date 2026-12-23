@@ -14,7 +14,7 @@ FUNCTION = re.compile(r"^[ \t]*(?:(?:export|default|public|private|protected|int
                       r"(?:(?:[\w.]+[ \t]*=[ \t]*(?:async[ \t]+)?)?(?:def|function|func|fn|fun)\b[ \t*]*(?:\([^)\n]*\)[ \t]*)?(\w+)|(?:const|let|var)[ \t]+(\w+)[ \t]*=[^\n]*=>[ \t]*\{|"
                       r"(?!(?:if|for|while|switch|catch|return|else|do|with|match)\b)(?:[\w<>\[\],.?]+[ \t]+)*(\w+)[ \t]*\([^;\n]*\)[^;=\n]*\{[ \t]*$)", re.M)
 DECISION = re.compile(r"\b(?:if|elif|for|while|case|when|catch|except|and|or)\b|&&|\|\||\?\?")
-NOISE = re.compile(r"\"\"\".*?\"\"\"|'''.*?'''|/\*.*?\*/|//[^\n]*|^[ \t]*#[^\n]*|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S | re.M)
+NOISE = re.compile(r"\"\"\".*?\"\"\"|'''.*?'''|/\*.*?\*/|//[^\n]*|^[ \t]*#[^\n]*|[ \t]#[ \t][^\n]*|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S | re.M)
 
 
 def tokens(characters):
@@ -64,31 +64,27 @@ def read(folder):
 
 def measure(files):
     """`files` gives (path, text). The result has only names and numbers, never content."""
-    sources, guides = {}, {}
-    for name, text in files:
+    sizes, guides, hard, inside = {}, {}, [], 0
+    for name, text in files:  # one file in memory at a time
         if name in GUIDES:
             guides[name] = text
         elif name[name.rfind("."):].lower() in SOURCE:
-            sources[name] = text
-    total = sum(map(len, sources.values()))
+            sizes[name] = len(text)
+            for function, size, decisions in () if TEST.search(name) else functions(text):
+                if decisions > BRANCHES:
+                    hard.append((name, function, decisions))
+                    inside += size
+    total, own = sum(sizes.values()), {n: size for n, size in sizes.items() if not TEST.search(n)}
     guide = next((g for g in GUIDES if len(guides.get(g, "").strip()) >= 200), None)
-    own = [n for n in sources if not TEST.search(n)]
     covers = share(sum(indexed(n, guides[guide]) for n in own), len(own)) if guide else 0
-    big = sorted(((n, tokens(len(sources[n]))) for n in own if len(sources[n]) > BIG), key=lambda x: -x[1])
-    hard, inside = [], 0
-    for n in own:
-        for name, size, decisions in functions(sources[n]):
-            if decisions > BRANCHES:
-                hard.append((n, name, decisions))
-                inside += size
-    code = sum(len(sources[n]) for n in own)
-    small, problems = total <= SMALL, []
+    big = sorted(((n, tokens(size)) for n, size in own.items() if size > BIG), key=lambda x: -x[1])
+    code, small, problems = sum(own.values()), total <= SMALL, []
     if not small:
-        big_share, hard_share = share(sum(len(sources[n]) for n, _ in big), code), share(inside, code)
+        big_share, hard_share = share(sum(size for size in own.values() if size > BIG), code), share(inside, code)
         problems = [p for p, wrong in (("guide", not guide), ("index", guide and covers < 80), ("guide_long", guide and len(guides[guide]) > LONG_GUIDE),
                                        ("big", big_share > 15), ("complex", hard_share > 20)) if wrong]
-    return {"ready": not problems, "small": small, "problems": problems, "files": len(sources), "tokens": tokens(total),
+    return {"ready": not problems, "small": small, "problems": problems, "files": len(sizes), "tokens": tokens(total),
             "guide": guide, "guide_tokens": tokens(len(guides[guide])) if guide else 0, "covers": covers,
             "big": big[:8], "big_count": len(big), "complex": sorted(hard, key=lambda x: -x[2])[:8], "complex_count": len(hard),
             # opening the file where a piece of code lives: large files hold more code, so they are opened more often
-            "typical": tokens(sum(len(sources[n]) ** 2 for n in own) / code) if code else 0}
+            "typical": tokens(sum(size ** 2 for size in own.values()) / code) if code else 0}

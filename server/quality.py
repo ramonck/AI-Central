@@ -63,7 +63,7 @@ def again(t, notes):
         return False
     # edits go back to the computer that has the files; saved ones made the old excerpts useless
     sql("UPDATE tasks SET status='queued', stage='do', rounds=rounds+1, notes=?, action=NULL, computer=CASE WHEN edit THEN "
-        "COALESCE(executor,computer) ELSE computer END, executor=NULL, files=CASE WHEN saved THEN NULL ELSE files END WHERE id=?",
+        "COALESCE(executor,computer) ELSE computer END, executor=NULL, files=CASE WHEN saved OR stage='apply' THEN NULL ELSE files END WHERE id=?",
         notes[:4000], t["id"])
     reassess()
     return True
@@ -82,6 +82,8 @@ def after_work(t, status, result, tell, problems="", diff=None, tested=False, un
     problems = str(problems or "")
     if status != "done":
         tell(CENTRAL, status, result)
+        if diff:  # the changes did not reach the files, but a correction can start from them
+            sql("UPDATE tasks SET patch=? WHERE id=?", diff, t["id"])
         if status == "failed" and problems and again(t, problems):
             return say(t["id"], CENTRAL, t["ai"], "fix", problems)
         if status == "failed" and t["rounds"] and t["result"] and (t["saved"] or not t["edit"]):  # the earlier work still counts
@@ -102,7 +104,7 @@ def after_work(t, status, result, tell, problems="", diff=None, tested=False, un
         tell(OWNER, "answer", result)
         return close(t, "done", result, t["verify"] or ("auto" if tested else None), t["notes"])
     # a simple task, or a medium one that passed the project's own tests, does not justify paying for a check
-    if t["cut"] or (t["purpose"] == "spec" and result.strip().startswith(NEED_CONTEXT)) or (not t["review"] and not t["criteria"] and (t["level"] == "simple" or (tested and t["level"] == "medium"))):
+    if t["cut"] or (t["purpose"] == "spec" and result.strip().startswith(NEED_CONTEXT)) or (not t["review"] and not t["criteria"] and (t["purpose"] == "tidy" or t["level"] == "simple" or (tested and t["level"] == "medium"))):
         tell(CENTRAL if unsaved else OWNER, "edits" if unsaved else "answer", diff if unsaved else result)
         return deliver(t, "auto" if tested else None)
     who = t["reviewer"] if t["review"] else checker(t)

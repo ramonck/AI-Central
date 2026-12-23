@@ -18,9 +18,12 @@ from urllib.parse import quote, urlsplit
 from core import Refused, lock, one, sql  # first: it finds the files shared with computer/
 from checks import broken
 from edits import Rejected, read_edits
-from project import excerpts, is_big, project_map, real_places, redact
+from project import excerpts, is_big, overview, project_map, real_places, redact
 from providers import NoRedirect
+from readiness import measure, read
+from rules import broken_rules
 
+CAN = ["measure", "rules"]
 HERE = "GitHub (server)"  # the parentheses keep any real computer from having this name
 API = "https://api.github.com"
 FILES = "codeload.github.com"
@@ -129,19 +132,23 @@ def offered():
 
 def announce():
     """Make a new project usable at once, without waiting for the next round."""
-    sql("INSERT INTO computers VALUES(?,?,'[]',?) ON CONFLICT(name) DO UPDATE SET projects=excluded.projects, beat=excluded.beat",
-        HERE, json.dumps(offered()), time.time())
+    sql("INSERT INTO computers(name,projects,vias,beat,can) VALUES(?,?,'[]',?,?) ON CONFLICT(name) DO UPDATE SET projects=excluded.projects, beat=excluded.beat",
+        HERE, json.dumps(offered()), time.time(), " ".join(CAN))
 
 
 def work():
     """One step on a repository: choose excerpts or deliver edits. True when there was something to do."""
+    import optimize
     from workers import next_task, report  # workers imports this file
     projects = offered()
     if not projects and not one("SELECT 1 FROM computers WHERE name=?", HERE):
         return False
-    t = next_task(HERE, projects, [])
+    t = next_task(HERE, projects, [], 1, CAN)
     if not t:
         return False
+    if t["via"] == "chore":
+        optimize.received(t["id"], look_over(t))
+        return True
     problems = ""
     try:
         status, text = do(t)
@@ -157,6 +164,18 @@ def work():
     return True
 
 
+def look_over(t):
+    """Measure a repository. Its tests cannot run here, so an optimization only writes the index."""
+    try:
+        project = next(p for p in sql("SELECT * FROM projects") if (name_of(p["repo"]) or "").lower() == t["project"])
+        with tempfile.TemporaryDirectory(prefix="skynet-") as temp:
+            folder, token, name = Path(temp) / "files", access(), name_of(project["repo"])
+            download(token, name, beginning(token, name, project)["sha"], folder, lambda: None)
+            return dict(measure(read(folder)), edit=bool(project["push"]))
+    except Exception as e:
+        return {"error": type(e).__name__}
+
+
 def do(t):
     from workers import heartbeat, locate
     task = one("SELECT * FROM tasks WHERE id=?", t["id"])
@@ -168,6 +187,8 @@ def do(t):
         folder = Path(temp) / "files"
         start = beginning(token, name, project)
         modes, left_out = download(token, name, start["sha"], folder, lambda: heartbeat(HERE, t["id"], "GitHub"))
+        if t.get("gather") and (t["rules"] or {}).get("index"):
+            return "gathered", overview(folder, EXCERPTS)
         if t.get("gather"):
             places = []
             if (t["locator"] or {}).get("via") == "api" and is_big(folder):
@@ -183,6 +204,14 @@ def do(t):
             wrong = name_here.endswith((".py", ".json")) and broken(name_here, content)
             if wrong and not (path in before and broken(name_here, before[path].decode("utf-8"))):
                 raise Rejected(f"{name_here} would be broken, {wrong}")
+        if t["rules"]:
+            for path, content in files.items():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, "utf-8")
+            changed = [path.relative_to(folder).as_posix() for path in files]
+            wrong = broken_rules(t["rules"], changed, lambda n: before[folder / n].decode("utf-8") if folder / n in before else None, folder)
+            if wrong:
+                raise Rejected(wrong)
         files = {path.relative_to(folder).as_posix(): content for path, content in files.items()}
         if left_out & set(files):
             raise Rejected("a file is too large or is a link")

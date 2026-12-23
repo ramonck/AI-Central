@@ -3,11 +3,12 @@ Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here,
 
 server/
 - `core.py`: settings, limits, `Refused`, database (tables in `open_db`; helpers `sql`, `one`, `insert`; `SECRET` lists the encrypted columns). `vault.py`: AES-256-GCM and the key
-- `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending, cap, price of an answer, use per AI
+- `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending, cap, `reserve`, use per AI
 - `orchestrator.py`: `choose` picks the AI, `guess_level`, `checker`, `locator`, `plan`, `reassess`
 - `tasks.py`: create, cancel, `full_prompt`, `finish`. `schedules.py`: daily and weekly
 - `quality.py`: after an answer: check (`judge`), correction (`again`), `question`: history first, then the owner
 - `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests; `advance` turns a finished spec draft into the request it was for. `history.py`: permanent record, `recall`
+- `optimize.py`: each repository is measured (free) and optimized before other work. `parallel.py`: divides a request among AIs; `held`: why a task must wait for another
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
 - `github.py`: access per person, repositories, and the server acting as a computer: reads a repository, delivers edits as a pull request
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
@@ -19,9 +20,9 @@ server/web/ (new files are served automatically; link them in `index.html`)
 - `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `check.js`: texts and outcome of the quality check. `connect.js`: connects an AI. `projects.js`, `projects.css`: folders, spec, history, chat (texts in `text_projects.js`). `channels.js`, `channels.css`: channels (texts in `text-channels.js`). `app.js`: refresh, forms, login. `style.css`
 
 computer/ (runs on the user's computer)
-- `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit (what changed, syntax, project tests)
+- `worker.py`: loop, config. `job.py`: one task: copy, work, checks, delivery. `run.py`: runs Claude Code or Codex. `copies.py`: a copy of the project per task, `undo`. `readiness.py`: is a repository ready for AI? `rules.py`: free checks of an optimization. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit (what changed, syntax, project tests)
 
-tests/: one file per area, `common.py` is the base. Run all: `python3 -m unittest discover tests`. Run one: `python3 -m unittest discover tests -p test_tasks.py`
+tests/: one file per area, `common.py` is the base. Run: `python3 -m unittest discover tests` (one: add `-p test_tasks.py`)
 
 Rules
 - No AI is mandatory: everything must work with any single one.

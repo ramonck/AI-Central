@@ -29,9 +29,9 @@ OFFLINE_AFTER = 120
 # Columns with private text. Triggers encrypt them on every write and `sql` decrypts them on read, so the rest of the code
 # sees normal text. In SQL never compare, search or measure these columns.
 SECRET = {
-    "tasks": ("prompt", "context", "result", "files", "patch", "action", "run", "notes", "criteria"),
+    "tasks": ("prompt", "context", "result", "files", "patch", "action", "run", "notes", "criteria", "rules"),
     "schedules": ("prompt",),
-    "projects": ("context", "spec"),
+    "projects": ("context", "spec", "ready"),
     "history": ("text",),
     "messages": ("text",),
     "github": ("token",),
@@ -85,6 +85,8 @@ def open_db(unlock=True):
       CREATE INDEX IF NOT EXISTS history_project ON history(project_id, id);
       CREATE TABLE IF NOT EXISTS tokens(name TEXT PRIMARY KEY, type TEXT, hash TEXT);
       CREATE TABLE IF NOT EXISTS computers(name TEXT PRIMARY KEY, projects TEXT, vias TEXT, beat REAL);
+      CREATE TABLE IF NOT EXISTS chores(id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER, project TEXT, what TEXT, tasks TEXT, tests INTEGER, sent REAL);
+      CREATE TABLE IF NOT EXISTS holds(id INTEGER PRIMARY KEY AUTOINCREMENT, dollars REAL, at REAL);
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS spending(month TEXT PRIMARY KEY, dollars REAL);
       CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, task INTEGER, at REAL, sender TEXT, receiver TEXT,
@@ -105,6 +107,9 @@ def open_db(unlock=True):
             ("tasks", "verify TEXT"), ("tasks", "notes TEXT"), ("tasks", "rounds INTEGER DEFAULT 0"), ("tasks", "recalled INTEGER DEFAULT 0"),
             ("tasks", "criteria TEXT"), ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0"),  # both also inside cost and tokens
             ("tasks", "project_id INTEGER"), ("tasks", "purpose TEXT"), ("tasks", "chat INTEGER DEFAULT 0"), ("tasks", "run TEXT"),
+            # several AIs on one request: the group, which part of how many, the tasks it needs first, and the free checks of an optimization
+            ("tasks", "grp INTEGER"), ("tasks", "part INTEGER"), ("tasks", "parts INTEGER"), ("tasks", "needs TEXT"), ("tasks", "rules TEXT"),
+            ("projects", "prep TEXT"), ("projects", "ready TEXT"), ("projects", "measured REAL"), ("computers", "slots INTEGER DEFAULT 1"), ("computers", "can TEXT DEFAULT ''"),
             ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"), ("ais", "price_in REAL"), ("ais", "price_out REAL")):
         if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
             sql(f"ALTER TABLE {table} ADD COLUMN {column}")
@@ -140,7 +145,7 @@ def protect():
                 changed += db.execute(f"{sealed} WHERE {in_the_open('')}").rowcount
             # the permanent record of a project writes itself, whatever path a task takes
             for name, body in (
-                    ("history_request", """AFTER INSERT ON tasks WHEN NEW.project_id IS NOT NULL AND COALESCE(NEW.purpose,'')!='build'
+                    ("history_request", """AFTER INSERT ON tasks WHEN NEW.project_id IS NOT NULL AND COALESCE(NEW.purpose,'') NOT IN ('build','tidy')
                       BEGIN INSERT INTO history(project_id,task_id,kind,author,text,created)
                       VALUES(NEW.project_id,NEW.id,'request',NEW.origin,NEW.prompt,NEW.created); END"""),
                     ("history_answer", """AFTER UPDATE OF status ON tasks WHEN NEW.project_id IS NOT NULL AND NEW.finished IS NOT NULL

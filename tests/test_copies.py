@@ -105,7 +105,7 @@ class Copies(unittest.TestCase):
         self.assertIn("kept", why)
         status, why = self.execute(block("test_a.py", "import a\n", "\n"), **move)
         self.assertIn("Do not change tests", why)
-        status, why = self.execute(block("b.py", "def kept(): pass\n", "def kept(): return 1\n"), rules={"only": ["AGENTS.md"]})
+        status, why = self.execute(block("b.py", "def kept(): pass\n", "def kept(): return 1\n"), rules={"index": "AGENTS.md"})
         self.assertIn("Change only AGENTS.md", why)
         fails = f'"{sys.executable}" -c "import b; assert b.kept() is None"'
         status, why = self.execute(block("b.py", "def kept(): pass\n", "def kept(): return 1\n"), fails, **move)

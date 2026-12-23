@@ -119,7 +119,7 @@ class GitHub(Base):
     def shop(self):
         github.connect(KEY)
         made = projects.create("Shop", "https://github.com/ana/shop.git")
-        core.sql("UPDATE projects SET spec='s', version=1 WHERE id=?", made)
+        core.sql("UPDATE projects SET spec='s', version=1, prep='ok' WHERE id=?", made)
         return made
 
     def edited(self, text=EDIT):
@@ -201,7 +201,7 @@ class GitHub(Base):
         self.shop()
         for text in (EDIT.replace("print('new')", "print('new'"), EDIT.replace("app.py", "../x.py"), EDIT.replace("app.py", ".github/workflows/x.yml"),
                      "<<<<<<< away\n=======\nx\n>>>>>>>\n"):
-            self.edited(text)
+            tasks.cancel_task(self.edited(text)["id"])
         self.assertEqual([p for m, p, _ in self.s["calls"] if m != "GET"], [])
 
     def test_folder_from_github_answers_for_the_repository(self):

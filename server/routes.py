@@ -13,6 +13,7 @@ import github
 import history
 import media
 import networks
+import optimize
 import projects
 import spec
 import studio
@@ -123,7 +124,7 @@ class WebHandler(Handler):
         if self.path == "/api/state":
             housekeeping()
             columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut,"\
-                      "project_id,purpose,chat,started,live,review,verify,notes,rounds,saved,check_cost,check_tokens,"\
+                      "project_id,purpose,grp,part,parts,chat,started,live,review,verify,notes,rounds,saved,check_cost,check_tokens,"\
                       "(SELECT MAX(id) FROM messages WHERE task=tasks.id) said,"\
                       "EXISTS(SELECT 1 FROM messages WHERE task=tasks.id AND cost IS NULL AND tokens>0) unpriced"
             start = datetime.now(TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
@@ -217,6 +218,8 @@ class WebHandler(Handler):
             return {"id": projects.create(d.get("name"), d.get("repo"), d.get("context", ""))}
         elif self.path == "/api/project/save":
             projects.save(d.get("id"), d.get("repo"), d.get("context", ""))
+        elif self.path == "/api/project/prepare":
+            optimize.act(d.get("what"), d.get("id"))
         elif self.path == "/api/project/delete":
             delete_project(d.get("id"))
         elif self.path == "/api/spec":
@@ -287,11 +290,14 @@ class WebHandler(Handler):
             return
         try:
             if self.path == "/worker/next":
-                return self.send(200, {"task": next_task(pc, d.get("projects"), d.get("vias"))})
+                return self.send(200, {"task": next_task(pc, d.get("projects"), d.get("vias"), d.get("slots"), d.get("can"))})
             if self.path == "/worker/beat":
                 return self.send(200, {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))})
             if self.path == "/worker/locate":
                 return self.send(200, {"places": locate(pc, d.get("id"), d.get("map"))})
+            if self.path == "/worker/chore":
+                optimize.received(d.get("id"), d.get("found"))
+                return self.send(200, {"ok": True})
             if self.path == "/worker/report":
                 report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),
                        d.get("problems"), d.get("diff"), d.get("tested"))
