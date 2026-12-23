@@ -28,13 +28,15 @@ SCENES = [
     ("Planeje a migração do site para o novo servidor", "hard", True, [
         ("1. Copiar os arquivos e o banco para o servidor novo.\n2. Testar com um endereço provisório.\n3. Trocar o DNS na madrugada de domingo.\n"
          "4. Manter o servidor antigo ligado por 7 dias.", 8300, 2400, 7),
-        ("Falta um passo: reduzir o TTL do DNS para 5 minutos um dia antes. Sem isso, parte dos clientes continua no servidor antigo por horas. "
-         "O resto está correto.", 6100, 420, 6)]),
+        ("FIX\nFalta reduzir o TTL do DNS para 5 minutos um dia antes. Sem isso, parte dos clientes continua no servidor antigo por horas.", 3100, 220, 6),
+        ("1. Copiar os arquivos e o banco para o servidor novo.\n2. Um dia antes, reduzir o TTL do DNS para 5 minutos.\n3. Testar com um endereço "
+         "provisório.\n4. Trocar o DNS na madrugada de domingo.\n5. Manter o servidor antigo ligado por 7 dias.", 3400, 1100, 7),
+        ("OK", 3200, 60, 4)]),
     ("Escreva o texto da página de preços, com três planos", "medium", True, [
         None,
         ("Básico, R$ 29: um site, suporte por e-mail.\nPro, R$ 79: cinco sites, suporte no mesmo dia, cópia diária.\nEmpresa, R$ 199: sites "
          "ilimitados, suporte por telefone, 99,9% no ar.\n\nEm todos: 14 dias grátis, sem cartão.", 3900, 1350, 8),
-        ("Dois ajustes: \"99,9% no ar\" é uma promessa, então confirme se o contrato garante isso. E diga se o preço é por mês. "
+        ("OK\nDois cuidados: \"99,9% no ar\" é uma promessa, então confirme se o contrato garante isso. E diga se o preço é por mês. "
          "Os planos estão claros e fáceis de comparar.", 2700, 380, 14)]),
 ]
 answers = []

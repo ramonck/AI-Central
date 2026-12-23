@@ -110,7 +110,7 @@ def run_tests(folder, command, beat, minutes=5):
     """Runs the command the owner wrote in config.json. Returns (passed, last lines). beat() is True when the task was cancelled."""
     args = shlex.split(command, posix=not WINDOWS)
     args[0] = shutil.which(args[0]) or args[0]
-    env = {k: v for k, v in os.environ.items() if k not in AI_KEYS}
+    env = {k: v for k, v in os.environ.items() if k not in AI_KEYS} | {"PYTHONDONTWRITEBYTECODE": "1"}
     with tempfile.TemporaryFile() as out:
         try:
             p = subprocess.Popen(args, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,

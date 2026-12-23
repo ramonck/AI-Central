@@ -49,6 +49,24 @@ Qué puede hacer cada IA:
 | Codex (ChatGPT) | sí | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 | API | sí, con lo que el modelo ya sabe | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 
+## Verificación de calidad
+
+Skynet verifica el trabajo antes de entregarlo. El esfuerzo acompaña a la tarea:
+
+| Tarea | Verificación |
+|---|---|
+| Cualquier cambio de archivos | Gratuita, en tu computadora: archivos que dejaron de ser válidos (Python y JSON) y las pruebas del proyecto, si defines `check` |
+| Simple | Sin verificación por IA |
+| Media | Una verificación corta por una IA barata, que se omite si las pruebas del proyecto pasaron |
+| Difícil | Verificación por una IA media |
+
+- Un problema devuelve el trabajo para corregirlo: una vez como máximo en tareas simples y medias, y dos en las difíciles. Si queda algún problema, la tarea lo avisa en vez de parecer lista.
+- Los cambios escritos por API se verifican antes de tocar un archivo. Claude Code y Codex guardan primero, y la verificación lee lo que cambió.
+- Con varias IA, otra verifica cuando no cuesta más. Con una sola, verifica su propio trabajo en una conversación nueva, lo que encuentra menos errores.
+- Si falta algo esencial, Skynet busca primero en los trabajos anteriores del mismo proyecto, sin gastar tokens. Solo después la tarea muestra "Te necesita".
+- La página muestra el costo de las verificaciones en cada tarea y en el mes.
+- La verificación reduce errores. No garantiza que no haya ninguno.
+
 ## Instalación
 
 ### 1. Servidor
@@ -115,18 +133,23 @@ En `config.json`, para cada proyecto:
 - `web`: Claude puede buscar en la web.
 - `share`: otras IA pueden recibir fragmentos de los archivos. Esos fragmentos van a la empresa dueña de la IA. Con `edit` también activo, pueden proponer cambios, que esta computadora comprueba y guarda.
 
+- `check`: el comando que prueba el proyecto, como `npm test`. Se ejecuta en tu computadora después de cada cambio, con el acceso de tu usuario, así que también ejecuta código que una IA acaba de cambiar. No lo pongas si no quieres eso.
+
 El servidor no puede cambiar estos permisos.
 
 ## Gastar menos tokens
 
 - Claude recibe un prompt corto, solo las herramientas necesarias y un mapa pequeño del proyecto. En una prueba, el contexto inicial bajó de 97.000 a unos 12.000 caracteres.
+- En proyectos de más de 100 KB, una IA más barata, cuando la hay, lee solo el mapa del proyecto e indica los archivos. La IA principal empieza por ellos.
+- El razonamiento se limita por nivel: esfuerzo bajo, medio o alto.
+- Dependencias, builds, registros, archivos de bloqueo y archivos minificados nunca se leen.
 - Al continuar una conversación, solo van el último pedido y la respuesta acortada.
 - Ten un `AGENTS.md` corto en cada proyecto.
 - Desactiva el uso extra de pago en tus cuentas de Claude y ChatGPT. Si está activo, pueden cobrar en lugar de avisar que se agotó el límite.
 
 ## Seguridad
 
-- Las IA no tienen terminal. Claude permanece en la carpeta del proyecto y no lee archivos `.env`, `.pem` ni `.key`.
+- Las IA no tienen terminal. Solo el comando `check` que tú definas se ejecuta solo. Claude permanece en la carpeta del proyecto y no lee archivos `.env`, `.pem` ni `.key`.
 - Los inicios de sesión de Claude y ChatGPT quedan en tus computadoras. Las claves de API quedan en el servidor, legibles solo por el servicio y root.
 - Los secretos en formatos comunes se eliminan de los resultados y fragmentos. El filtro no detecta todo, así que no guardes secretos en los proyectos.
 - Quien controle el servidor puede leer las tareas y crear otras, dentro de los límites de cada `config.json`.

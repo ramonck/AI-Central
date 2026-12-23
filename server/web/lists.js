@@ -24,12 +24,14 @@ function draw() {
             k.cut && t('cut'),
             k.tokens > 0 && k.tokens.toLocaleString(lang) + ' tokens',
             (k.cost > 0 || k.unpriced) && (k.unpriced ? t('no_price') : costText(k.ai, k.cost)),
+            checkCost(k),
             ago(k.created),
           ]
             .filter(Boolean)
             .join(', '),
         ),
       );
+      if (checkText(k)) s.append(el('small', k.verify === 'doubt' ? 'wait' : 'good', checkText(k)));
       if (k.status === 'running' && k.action) s.append(el('small', 'running', k.action));
       if (k.status === 'queued') s.append(el('small', k.waiting ? 'wait' : '', waitText(k)));
       b.append(s, el('span', 'state ' + k.status, k.cancel && k.status === 'running' ? t('cancelling') : t(k.status)));
@@ -44,8 +46,9 @@ function draw() {
         box.append(el('small', '', k.prompt));
         if (k.finished) {
           box.append(el('pre', '', results[k.id] ?? t('loading')));
+          box.append(...checkNotes(k));
           if (k.cut) box.append(el('p', 'warning', t('cut_help')));
-          const f = el('button', '', t(k.cut ? 'cut_continue' : 'follow_up'));
+          const f = el('button', '', t(k.cut ? 'cut_continue' : k.status === 'question' ? 'reply' : 'follow_up'));
           f.onclick = () => {
             parent = k.id;
             $('follow').hidden = false;
@@ -136,6 +139,7 @@ function draw() {
   $('ais').replaceChildren(
     ...rows,
     el('div', 'empty', t('month', d.month.subscription, d.month.tasks, d.month.tokens.toLocaleString(lang))),
+    ...(d.month.check_tokens ? [el('div', 'empty', t('c_month', count(d.month.check_tokens), money(d.month.check_cost)))] : []),
   );
   fillList(
     'computers',

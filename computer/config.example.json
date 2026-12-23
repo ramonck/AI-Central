@@ -5,7 +5,7 @@
   "map_characters": 4000,
   "excerpt_characters": 24000,
   "projects": {
-    "my-site": { "folder": "~/Projects/my-site", "edit": true, "web": false, "share": false },
+    "my-site": { "folder": "~/Projects/my-site", "edit": true, "web": false, "share": false, "check": "npm test" },
     "notes": { "folder": "~/Projects/notes", "edit": false, "web": true, "share": true }
   }
 }
