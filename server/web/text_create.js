@@ -33,7 +33,7 @@ e_repo_taken:'|Você já tem um repositório com esse nome. Escolha outro nome.|
 e_repo_name:'|Use só letras sem acento, números, pontos e hífens no nome.|Usa solo letras sin acento, números, puntos y guiones en el nombre.',
 e_repo_hidden:'|O repositório foi criado, mas a chave do GitHub não abre ele. Inclua o repositório na chave e depois escolha ele aqui.|El repositorio se creó, pero la clave de GitHub no lo abre. Inclúyelo en la clave y después elígelo aquí.',
 create_folder:'Skynet may change the files of this project, because this computer allows it.|A Skynet pode alterar os arquivos deste projeto, porque o computador permite.|Skynet puede cambiar los archivos de este proyecto, porque la computadora lo permite.',
-create_github:'Changes to the repository arrive as a pull request.|Mudanças no repositório chegam como pull request.|Los cambios en el repositorio llegan como pull request.',
+create_github:'Changes go to the repository by themselves, after they are checked.|As mudanças vão sozinhas para o repositório, depois de conferidas.|Los cambios van solos al repositorio, después de revisados.',
 own_project:'Or set the name and the repository yourself|Ou defina você o nome e o repositório|O define tú el nombre y el repositorio',
 quick:'Quick request, without the whole process|Pedido rápido, sem o processo completo|Pedido rápido, sin el proceso completo',
 repo_server:'Kept in Skynet|Guardado na Skynet|Guardado en Skynet',

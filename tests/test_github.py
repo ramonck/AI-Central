@@ -82,11 +82,17 @@ class FakeGitHub(BaseHTTPRequestHandler):
         if rest == "/pulls":
             s["branch"] = body["head"]
             return self.answer(201 if s["pulls"] else 403, {"number": 5, "html_url": "https://github.com/Ana/Shop/pull/5"})
+        if rest == "/pulls/5/merge":
+            return self.answer(200, {"merged": True}) if body["merge_method"] == s["method"] else self.answer(405)
+        if rest.startswith("/actions/runs"):
+            return self.answer(200, {"workflow_runs": s["runs"]})
+        if rest.endswith("/status"):
+            return self.answer(200, {"state": "pending"})
         if rest == "/pulls/5":
-            return self.answer(200, {"state": s["pull"], "html_url": "https://github.com/Ana/Shop/pull/5", "head": {"sha": "h1", "ref": s["branch"]}})
+            return self.answer(200, {"state": s["pull"], "mergeable_state": s["ready"], "html_url": "https://github.com/Ana/Shop/pull/5", "head": {"sha": s.get("head") or "h1", "ref": s["branch"]}})
         self.answer(404)
 
-    do_GET = do_POST = do_PATCH = handle_any
+    do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = handle_any
 
 
 def pack(files):
@@ -108,7 +114,7 @@ class GitHub(Base):
     def setUp(self):
         super().setUp()
         self.s = FakeGitHub.state
-        self.s.update(calls=[], private=True, push=True, pulls=True, pull="open", branch="", n=0)
+        self.s.update(calls=[], private=True, head=None, method="merge", runs=[], ready="clean", push=True, pulls=True, pull="open", branch="", n=0)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeGitHub)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.keep = github.API, github.open_files
@@ -247,6 +253,8 @@ class GitHub(Base):
                 self.assertNotIn(private, json.dumps(t))
             workers.report("mac", a, "done", EDIT, 10)
             self.assertEqual([m for m, _, _ in self.s["calls"] if m != "GET"], [])
+            self.assertEqual(self.task(a)["stage"], "review")
+            core.sql("UPDATE tasks SET status='queued', stage='apply', verify='ok' WHERE id=?", a)
             self.assertTrue(github.work())
             self.assertEqual(self.task(a)["status"], "done", self.task(a)["result"])
             self.assertIn("/pull/5", self.task(a)["result"])
@@ -279,6 +287,8 @@ class GitHub(Base):
         github.work()
         self.mac("claude")
         workers.report("mac", a, "done", EDIT.replace("print('old')", "print('other')"), 10)
+        self.mac("claude")
+        workers.report("mac", a, "done", "OK", 10)
         github.work()  # refuses them
         self.assertEqual((self.task(a)["status"], self.task(a)["files"]), ("queued", None))
         github.work()
@@ -435,6 +445,94 @@ class GitHub(Base):
         extras.change(idea, "ana/shop")
         extras.save_in(idea, "Ana/Shop")
         self.assertEqual((projects.by_id(idea)["push"], projects.others(projects.by_id(idea))), (1, []))
+
+    # ---- merged by itself
+
+    def sent(self, **task):
+        """A change that reached the pull request a while ago. Returns the project."""
+        made = projects.find("Shop")["id"] if projects.find("Shop") else self.shop()
+        _, a, _ = spec.request("Change what app.py will print", project="Shop", kind="code", edit=True, level="simple")
+        github.work()
+        values = dict(dict(status="queued", stage="apply", patch=EDIT, verify="ok"), **task)
+        core.sql(f"UPDATE tasks SET {','.join(k + '=?' for k in values)} WHERE id=?", *values.values(), a)
+        self.assertTrue(github.work())
+        self.assertEqual(self.task(a)["status"], "done", self.task(a)["result"])
+        return self.later(made)
+
+    def later(self, made, seconds=100):
+        due = json.loads(projects.by_id(made)["due"])
+        self.s["head"] = f"new{self.s['n']}"
+        core.sql("UPDATE projects SET due=? WHERE id=?", json.dumps([due[0], time.time() - seconds, 0, due[3]]), made)
+        return made
+
+    def merges(self):
+        return [b for m, p, b in self.s["calls"] if p.endswith("/merge")]
+
+    def last(self):
+        return core.sql("SELECT text FROM history ORDER BY id DESC LIMIT 1")[0]["text"]
+
+    def test_checked_change_is_merged(self):
+        made = self.sent()
+        self.assertTrue(extras.merge())
+        self.assertEqual(self.merges(), [{"sha": self.s["head"], "merge_method": m} for m in ("squash", "merge")])  # this one allows no squash
+        self.assertEqual(self.s["calls"][-1][0], "DELETE")
+        self.assertIn("Merged into the main branch: https://github.com/Ana/Shop/pull/5", self.last())
+        self.assertIsNone(projects.by_id(made)["due"])
+        self.assertFalse(extras.merge())
+
+    def test_what_nobody_checked_is_not_merged(self):
+        made = self.sent(verify=None, grp=1)  # a part of a divided request
+        self.assertFalse(extras.merge())
+        self.sent()  # another change does not vouch for that part
+        self.assertFalse(extras.merge())
+        self.sent(criteria="E1")  # the last task looks at the whole
+        self.assertTrue(extras.merge())
+        self.assertIsNone(projects.by_id(made)["due"])
+
+    def test_waits_before_merging(self):
+        made = self.sent()
+        for change in (lambda: self.later(made, 5), lambda: core.sql("UPDATE tasks SET status='queued'")):
+            change()
+            self.s["calls"].clear()
+            self.assertFalse(extras.merge())
+            self.assertEqual(self.s["calls"], [])
+            self.later(made)
+        core.sql("UPDATE tasks SET status='done'")
+        self.s.update(ready="unstable", runs=[{"status": "in_progress", "conclusion": None}])
+        self.assertFalse(extras.merge())
+        self.assertIsNotNone(projects.by_id(made)["due"])
+        self.s["calls"].clear()
+        self.assertFalse(extras.merge())  # does not ask again at once
+        self.assertEqual(self.s["calls"], [])
+
+    def test_does_not_merge_and_says_why(self):
+        for ready, runs, seconds, why in (("dirty", [], 100, "conflicts"), ("blocked", [], 4000, "asks for a review"),
+                                          ("unstable", [{"status": "completed", "conclusion": "failure"}], 100, "tests did not pass")):
+            made = self.later(self.sent(), seconds)
+            self.s.update(ready=ready, runs=runs)
+            self.assertFalse(extras.merge())
+            self.assertEqual(self.merges(), [])
+            self.assertIn("Not merged.", self.last())
+            self.assertIn(why, self.last())
+            self.assertIsNone(projects.by_id(made)["due"])
+
+    def test_what_the_owner_changed_is_left_alone(self):
+        for change in ({"head": "theirs"}, {"pull": "closed"}):
+            made = self.sent()
+            self.s.update(change)
+            self.assertFalse(extras.merge())
+            self.assertEqual((self.merges(), projects.by_id(made)["due"]), ([], None))
+            self.s["pull"] = "open"
+
+    def test_simple_change_is_checked_before_github(self):
+        self.shop()
+        self.only_plans("claude")
+        _, a, _ = spec.request("Change what it will print", project="Shop", kind="code", edit=True, level="simple")
+        github.work()
+        self.mac("claude")
+        workers.report("mac", a, "done", EDIT, 10)
+        self.assertFalse(github.work())
+        self.assertEqual(self.task(a)["stage"], "review")
 
     def creation(self, made, **more):
         values = dict(project_id=made, title="Plan A", type="document", status="done", result="# Plan", finished=time.time(), **more)

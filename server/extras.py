@@ -1,5 +1,5 @@
 """The repositories of a project. One saves the changes (projects.repo); the others are optional and only read: the server takes what matters
-of them to every AI, as text. What a creation makes goes back to the first one too, so that the next request starts from it."""
+of them to every AI, as text. What a creation makes goes back to the first one too, and what was checked is merged there, so that the next request starts from it."""
 import json
 import re
 import tempfile
@@ -15,6 +15,7 @@ from quality import close
 from stages import PAGES
 
 MOST = 5
+FIRST, LAST = 60, 3600  # seconds after the last change: before, the repository's own tests may not have started; after, they failed or need a person
 FREE, PAID = 40_000, 16_000  # characters for all of them together: an AI of a plan pays nothing per token
 
 
@@ -81,6 +82,76 @@ def gather():
     return True
 
 
+def note(project_id, start, sha, checked, whole=False):
+    """Changes went to the pull request. projects.due: [commit to merge or null, when, when last asked, does it have parts that nobody checked?]
+    The parts of a divided request are only checked by its last task, which looks at the `whole`: nothing is merged before that one."""
+    before = json.loads(projects.by_id(project_id)["due"] or "null") if start["branch"] else None
+    loose = not checked or bool(before and before[3] and not whole)
+    sql("UPDATE projects SET due=? WHERE id=?", json.dumps([None if loose else sha, time.time(), 0, loose]), project_id)
+
+
+def merge():
+    """Merge the pull requests whose changes were checked, when GitHub says that nothing is in the way. True when one was merged."""
+    now = time.time()
+    for p in sql("SELECT * FROM projects WHERE due IS NOT NULL AND push=1"):
+        sha, at, asked, _ = json.loads(p["due"])
+        if not sha or now - at < FIRST or now - asked < max(20, (now - at) / 20) or one(
+                "SELECT 1 FROM tasks WHERE project_id=? AND edit=1 AND status IN ('queued','running')", p["id"]):
+            continue
+        sql("UPDATE projects SET due=? WHERE id=?", json.dumps([sha, at, now, False]), p["id"])
+        token, name, address, wrong, done = github.access(), github.name_of(p["repo"]), "", "", False
+        try:
+            pull = github.call(token, f"/repos/{name}/pulls/{p['pull']}") if p["pull"] else {}
+            address, state = pull.get("html_url", ""), pull.get("mergeable_state")
+            if pull.get("state") != "open" or pull["head"]["sha"] != sha:  # the owner already decided, or added something
+                sql("UPDATE projects SET due=NULL WHERE id=?", p["id"])
+                continue
+            if state in ("clean", "has_hooks"):
+                done = join(token, name, p["pull"], sha)
+                wrong = "" if done else "GitHub did not accept the merge."
+            elif state == "dirty":
+                wrong = "It conflicts with newer changes in the main branch."
+            elif now - at > LAST or state == "unstable" and failed(token, name, sha):
+                wrong = "The repository's own tests did not pass, or it asks for a review."
+        except Refused as e:
+            wrong = str(e) if now - at > LAST else ""
+        if done or wrong:
+            with lock:
+                sql("UPDATE projects SET due=NULL WHERE id=?", p["id"])
+                history.remember(p["id"], "answer" if done else "failure", "Skynet", (
+                    "Merged into the main branch" if done else f"Not merged. {wrong} The changes are in the pull request") + f": {address}")
+        if done:
+            try:  # the branch has nothing more to say
+                github.call(token, f"/repos/{name}/git/refs/heads/{pull['head']['ref']}", method="DELETE")
+            except Refused:
+                pass
+            return True
+    return False
+
+
+def failed(token, name, sha):
+    """Did the repository's own tests end badly? GitHub's word for the pull request is the same while they still run."""
+    try:
+        runs = github.call(token, f"/repos/{name}/actions/runs?head_sha={sha}&per_page=50")["workflow_runs"]
+        others = github.call(token, f"/repos/{name}/commits/{sha}/status")["state"]
+    except (Refused, KeyError, TypeError):  # the key may not show them
+        return False
+    if any(r["status"] != "completed" for r in runs):
+        return False
+    return others in ("failure", "error") or any(r["conclusion"] in ("failure", "timed_out", "startup_failure") for r in runs)
+
+
+def join(token, name, number, sha):
+    """One commit when the repository allows it. `sha`: only exactly what was checked."""
+    for method in ("squash", "merge", "rebase"):
+        try:
+            return bool(github.call(token, f"/repos/{name}/pulls/{number}/merge", {"sha": sha, "merge_method": method}, "PUT").get("merged"))
+        except Refused as e:
+            if e.code != "github_silent":
+                raise
+    return False
+
+
 def keep():
     """Take the newest finished document or page of a creation to the project's repository, in the same pull request as its other changes.
     Only when that repository is private: nobody asked for this text to be published. True when there was one."""
@@ -95,8 +166,11 @@ def keep():
         if name and c["result"] and github.look(name)["private"]:
             token, title = github.access(), re.sub(r"[^\w]+", "-", c["title"] or "").strip("-").lower()[:50]
             path = f"docs/skynet/{c['id']}-{title or 'result'}." + ("html" if c["type"] in PAGES else "md")
-            address = github.deliver(token, name, project, github.beginning(token, name, project), {path: c["result"]}, set(), "")
-            history.remember(project["id"], "decision", "", f"Saved in the repository: {path}\n{address}")
+            start = github.beginning(token, name, project)
+            address, sha = github.deliver(token, name, project, start, {path: c["result"]}, set(), "")
+            if c["status"] == "done":  # with open points, it waits in the pull request for the next change that is checked
+                note(project["id"], start, sha, True)
+            history.remember(project["id"], "answer", "Skynet", f"Saved in the repository: {path}\n{address}")
     except Refused as e:
         history.remember(project["id"], "failure", "", f"The result was not saved in the repository. {e}")
     return True
@@ -104,7 +178,7 @@ def keep():
 
 def work():
     """In one loop, because both write to the same branch."""
-    return github.work() or keep()
+    return github.work() or keep() or merge()
 
 
 ACTIONS = {
