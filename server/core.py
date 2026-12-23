@@ -4,6 +4,7 @@ import hmac
 import os
 import re
 import sqlite3
+import sys
 import threading
 import time
 from pathlib import Path
@@ -12,6 +13,8 @@ from zoneinfo import ZoneInfo
 import vault
 
 HERE = Path(__file__).resolve().parent
+if not (HERE / "edits.py").exists():  # shared with the computers; the installer copies them here
+    sys.path.append(str(HERE.parent / "computer"))
 DB_PATH = Path(os.environ.get("SKYNET_DB", HERE / "data" / "central.db"))
 TZ = ZoneInfo(os.environ.get("SKYNET_TZ", "UTC"))
 
@@ -31,6 +34,7 @@ SECRET = {
     "projects": ("context", "spec"),
     "history": ("text",),
     "messages": ("text",),
+    "github": ("token",),
     "channels": ("idea", "story", "style", "characters"),
     "episodes": ("script", "notes", "problem", "links"),
     "accounts": ("keys",),
@@ -77,6 +81,7 @@ def open_db(unlock=True):
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, repo TEXT, context TEXT, spec TEXT, version INTEGER DEFAULT 0, created REAL);
       CREATE TABLE IF NOT EXISTS history(
         id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER, task_id INTEGER, kind TEXT, author TEXT, text TEXT, created REAL);
+      CREATE TABLE IF NOT EXISTS github(login TEXT, token TEXT);
       CREATE INDEX IF NOT EXISTS history_project ON history(project_id, id);
       CREATE TABLE IF NOT EXISTS tokens(name TEXT PRIMARY KEY, type TEXT, hash TEXT);
       CREATE TABLE IF NOT EXISTS computers(name TEXT PRIMARY KEY, projects TEXT, vias TEXT, beat REAL);
@@ -100,7 +105,7 @@ def open_db(unlock=True):
             ("tasks", "verify TEXT"), ("tasks", "notes TEXT"), ("tasks", "rounds INTEGER DEFAULT 0"), ("tasks", "recalled INTEGER DEFAULT 0"),
             ("tasks", "criteria TEXT"), ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0"),  # both also inside cost and tokens
             ("tasks", "project_id INTEGER"), ("tasks", "purpose TEXT"), ("tasks", "chat INTEGER DEFAULT 0"), ("tasks", "run TEXT"),
-            ("ais", "price_in REAL"), ("ais", "price_out REAL")):
+            ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"), ("ais", "price_in REAL"), ("ais", "price_out REAL")):
         if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
             sql(f"ALTER TABLE {table} ADD COLUMN {column}")
     if not one("SELECT 1 FROM settings WHERE key='seeded'"):

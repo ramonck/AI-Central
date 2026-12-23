@@ -11,6 +11,7 @@ from pathlib import Path
 
 import api
 import core
+import github
 import projects
 import spec
 from orchestrator import reassess
@@ -57,14 +58,22 @@ def answer(name, *_):
     return (scene[0], *api.charge(name, usage, True, ai["price_in"], ai["price_out"]), False)
 
 
+def fake_files(_token, _name, _sha, folder, _beat):
+    """Stands in for github.download."""
+    folder.mkdir()
+    (folder / "README.md").write_text("# Loja de café\nPreços, avaliações dos clientes e plano de migração do site.", "utf-8")
+    return set(), set()
+
+
 def play():
     for prompt, level, review, script in SCENES:
         answers[:] = script
         create_task(prompt, PROJECT, level=level, review=review, urgent=True)  # do not wait for the computer that is off
-        while core.one("SELECT 1 FROM tasks WHERE status='queued' AND project IS NULL"):
+        while core.one("SELECT 1 FROM tasks WHERE status='queued' AND project!='loja'"):
             time.sleep(2 * PACE)
             reassess()
             spec.advance()
+            github.work()
             api.work_api()
 
 
@@ -82,6 +91,9 @@ def main():
     next_task("notebook", [{"name": "loja", "edit": True}], ["claude"])
     core.sql("UPDATE computers SET beat=1")  # this computer is off, so its task explains why it waits
     core.sql("UPDATE ais SET kinds='code' WHERE name='Claude'")
+    github.look = lambda address: {"name": github.name_of(address), "private": True, "push": True}
+    github.beginning = lambda *_: {"sha": "0", "branch": None, "main": "main"}
+    github.download = fake_files
     shop = projects.create(PROJECT, "https://github.com/exemplo/loja-de-cafe", "Loja on-line de café especial. Público: iniciantes. Tom simples e direto.")
     spec.accept(shop, "# Objetivo\nVender café especial para quem está começando.\n\n# Requisitos\n- Comprar em até 3 passos\n- Aceitar Pix e cartão\n\n"
                        "# Critérios de aceite\n- A página abre em menos de 2 segundos\n- Toda compra gera um e-mail de confirmação")

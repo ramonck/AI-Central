@@ -15,6 +15,7 @@ import threading
 import time
 from http.server import ThreadingHTTPServer
 
+import github
 import posts
 from api import work_api
 from core import VALID_NAME, decrypted_copy, digest, hash_password, open_db, setting, sql
@@ -66,8 +67,8 @@ def main():
             server = ThreadingHTTPServer(("127.0.0.1", port), handler)
             server.daemon_threads = True
             threading.Thread(target=server.serve_forever).start()
-        threading.Thread(target=engine, daemon=True).start()
-        threading.Thread(target=posts.engine, daemon=True).start()  # apart, because a video takes minutes
+        for loop in (engine, github.loop, posts.engine):
+            threading.Thread(target=loop, daemon=True).start()  # apart, because files and videos take minutes
         print("Skynet is running.", flush=True)
     elif cmd == ["password"]:
         password = ask_secret("Web password (at least 12 characters): ")

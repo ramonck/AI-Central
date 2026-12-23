@@ -43,6 +43,17 @@ def list_files(folder):
     return sorted((n for n in names if not hidden(n)), key=lambda n: (n.count("/"), n))
 
 
+def github_name(folder):
+    """'owner/name' when the folder comes from GitHub. Only the name leaves this computer: an address can hold a password."""
+    git = shutil.which("git") if (folder / ".git").exists() else None
+    try:
+        out = git and subprocess.run([git, "remote", "get-url", "origin"], cwd=folder, capture_output=True, timeout=10).stdout.decode("utf-8", "replace")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"(?:^|[/@.])github\.com[:/]([A-Za-z0-9-]+/[A-Za-z0-9._-]+?)(?:\.git)?/?\s*$", out or "")
+    return m[1] if m else None
+
+
 def key_words(task):
     return {w[:6] for w in re.findall(r"\w{4,}", task.lower())}
 
