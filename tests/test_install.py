@@ -73,10 +73,11 @@ class Install(common.Base):
 
     def test_life_cycle(self):
         out = self.install(answers=("http://example.com", "good-token", "y", self.url, "wrong", "y", self.url, "good-token",
-                                    str(self.temp / "missing"), str(Path.home()), str(self.temp / "My site"), "n", "n", "n", ""))
-        for text in ("must start with https", "rejected this token", "existing project folder", "Skynet is running", "Worker running. AIs: claude", "My-site", "Installed"):
-            self.assertIn(text, out)
+                                    str(Path.home()), str(self.temp / "My site")))
+        for text in ("must start with https", "rejected this token", "No folder was added", "Skynet is running", "Worker running. AIs: claude", "Projects: -", "Installed"):
+            self.assertIn(text, out)  # the folder is asked once, so the second one was not read
         self.assertNotIn("good-token", out)
+        self.assertIn("My-site", self.install("folders", answers=(str(self.temp / "My site"), "n", "n", "n", "")))
         if not b.WINDOWS:
             self.assertEqual(b.CONFIG.stat().st_mode & 0o777, 0o600)
 

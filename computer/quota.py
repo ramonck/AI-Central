@@ -94,6 +94,11 @@ def muse_plan(program):
     return bool(e.get("allowance")) or e.get("reason") == "server_sent_no_usage"  # the second: before the first use in a new window
 
 
+def no_muse_plan(program):
+    """Signed in, with an account that has no Muse Code plan: signing in again changes nothing."""
+    return (muse_usage(program) or {}).get("reason") == "no_allowance"
+
+
 def muse(program):
     now, found = (muse_usage(program) or {}).get("allowance") or {}, {}
     for key, span in (("window", "five_hour"), ("weekly", "seven_day")):

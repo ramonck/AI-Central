@@ -116,21 +116,50 @@ class Install(unittest.TestCase):
 
 
 class Questions(unittest.TestCase):
-    def run_with(self, call, **fakes):
+    def run_with(self, call, *arguments, **fakes):
         import install
         with mock.patch.multiple(install, **fakes), contextlib.redirect_stdout(io.StringIO()):
-            return getattr(install, call)()
+            return getattr(install, call)(*arguments)
 
-    def test_a_failed_sign_in_can_be_repeated(self):
-        results, tried = iter([False, False, True]), []
-        self.run_with("connect_ais", NAMES={"claude": "Claude"}, find=lambda name: "claude", signed_in=lambda *_: False, yes=lambda *_: True,
-                      sign_in=lambda *a: tried.append(a) or next(results))
-        self.assertEqual(len(tried), 3)
+    def test_a_failed_sign_in_is_offered_once_more(self):
+        tried, asked = [], []
+        self.run_with("connect_ais", NAMES={"claude": "Claude"}, find=lambda name: "claude", no_plan=lambda *_: False, signed_in=lambda *_: False,
+                      yes=lambda key, *_: asked.append(key) or True, sign_in=lambda *a: tried.append(a))
+        self.assertEqual((asked, len(tried)), (["have", "retry"], 2))
+
+    def test_an_account_without_a_plan_is_told_so_and_left(self):
+        for known, browser in ([True], 0), ([False, True, True], 1):  # signed in before, or just now
+            said, tried, known = [], [], iter(known)
+            self.run_with("connect_ais", NAMES={"muse": "Muse Code"}, find=lambda name: "muse", no_plan=lambda *_: next(known), signed_in=lambda *_: False,
+                          yes=lambda key, *_: said.append(key) or True, say=lambda key, *_: said.append(key) or key, sign_in=lambda *a: tried.append(a))
+            self.assertEqual((said.count("no_plan"), "retry" in said, len(tried)), (1, False, browser))
+
+    def test_the_folder_window_opens_once(self):
+        for chosen in "", str(Path.home()), str(Path.home() / "Documents"), str(common.ROOT):
+            opened, c = [], {"projects": {}}
+            self.run_with("ask_project", c, pick_folder=lambda: opened.append(1) or chosen, yes=lambda *_: False)
+            self.assertEqual((len(opened), len(c["projects"])), (1, chosen == str(common.ROOT)))
+
+    def test_a_chosen_folder_survives_a_closed_window(self):
+        def closed(*_):
+            raise EOFError
+        for before in {}, {"site": {"folder": common.ROOT.as_posix(), "edit": True, "web": True, "share": True}}:
+            c, written = {"projects": dict(before)}, []
+            with self.assertRaises(EOFError):
+                self.run_with("ask_project", c, pick_folder=lambda: str(common.ROOT), yes=closed, CONFIG=common.ROOT / "README.md", write=lambda c: written.append(json.dumps(c)))
+            (project,) = json.loads(written[0])["projects"].values()
+            self.assertEqual((project["folder"], project["edit"]), (common.ROOT.as_posix(), bool(before)))  # what was allowed before stays
+
+    def test_muse_asks_about_its_own_plan_before_the_browser(self):
+        asked = []
+        self.run_with("connect_ais", NAMES={"claude": "Claude", "muse": "Muse Code"}, find=lambda name: None, only_app=lambda _: False,
+                      yes=lambda key, *_: asked.append(key), install_program=lambda _: self.fail("installed"))
+        self.assertEqual(asked, ["have", "have_muse"])
 
     def test_online_before_the_last_question(self):
         saved, asked = [], []
         self.run_with("setup", settings=lambda: {"server": "https://example.test"}, hello=lambda _: True, ask_connection=lambda c: c.update(token="t"),
-                      save=lambda c: saved.append(dict(c)), connect_ais=lambda: asked.append(len(saved)), ask_projects=lambda p: None,
+                      save=lambda c: saved.append(dict(c)), connect_ais=lambda: asked.append(len(saved)), ask_project=lambda p: None,
                       add_icon=lambda: None, open_page=lambda: None)
         self.assertEqual((asked, saved[0]["token"], len(saved)), ([1], "t", 2))
 

@@ -85,9 +85,10 @@ class Muse(unittest.TestCase):
         used = {"window": {"usedPercent": 40, "resetsAtMs": RESET * 1000, "windowDurationMins": 300}, "weekly": {"usedPercent": 12.5, "resetsAtMs": RESET * 1000}}
         for answer, plan, limits in (({"allowance": used, "reason": None}, True, {"five_hour": [0.4, RESET], "seven_day": [0.125, RESET]}),
                                      ({"allowance": None, "reason": "server_sent_no_usage"}, True, {}),
-                                     ({"allowance": None, "reason": "api_key"}, False, {}), (None, False, {})):
+                                     ({"allowance": None, "reason": "api_key"}, False, {}), ({"allowance": None, "reason": "no_allowance"}, False, {}), (None, False, {})):
             with mock.patch.object(quota, "talk", return_value=answer):
                 self.assertEqual((quota.muse_plan("muse"), quota.muse("muse")), (plan, limits))
+                self.assertEqual(quota.no_muse_plan("muse"), (answer or {}).get("reason") == "no_allowance")
 
 
 class OnTheServer(Base):

@@ -268,8 +268,8 @@ Open the address shown by `sudo tailscale serve status`. Then turn Tailscale off
 
 1. On that computer, paste [the same line](#on-your-computer-with-one-line). It finds your Skynet on your Tailscale network. For another address, copy the line from the page, in Settings, "Connect a computer".
 2. Your Skynet page opens. If its code is the same as in the installer window, click "Yes, connect". There is no token to copy.
-3. Sign in to your subscriptions in the browser. Muse Code must use its subscription: with an API key it would charge per use, so Skynet does not use it.
-4. Choose the project folders. To add more later, open `install.py` in `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`) as in "Uninstall" above, with `folders` instead of `uninstall`.
+3. Sign in to your subscriptions in the browser. Muse Code must use its own subscription, which is not the paid plan of the Muse app: with an API key it would charge per use, so Skynet does not use it.
+4. Choose a project folder. To add others later, open `install.py` in `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`) as in "Uninstall" above, with `folders` instead of `uninstall`.
 
 It then runs without a window and starts by itself when you log in. The commands `stop`, `start`, `status`, `log` and `uninstall` also work.
 
