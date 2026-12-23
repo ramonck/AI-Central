@@ -26,8 +26,8 @@
 /* each block names the places where it appears; without data-in it appears in all */
 #app[data-view='work'] [data-in]:not([data-in~='work']), #app[data-view='new'] [data-in]:not([data-in~='new']),
 #app[data-view='channels'] [data-in]:not([data-in~='channels']), #app[data-view='team'] [data-in]:not([data-in~='team']),
-#app[data-view='account'] [data-in]:not([data-in~='account']) { display: none !important }
-#app[data-view='new'] #columns, #app[data-view='channels'] #columns { grid-template-columns: minmax(0, 760px) }
+#app[data-view='account'] [data-in]:not([data-in~='account']), #app[data-view='moving'] [data-in]:not([data-in~='moving']) { display: none !important }
+#app[data-view='new'] #columns, #app[data-view='channels'] #columns, #app[data-view='moving'] #columns { grid-template-columns: minmax(0, 760px) }
 #app[data-view='team'] section:has(> #ais) > h2 { margin-top: 0 }
 @media (max-width: 1179px) { #connect[data-in~='work'] { order: 0 } #app[data-view='work'] #projects { order: 0 } #app[data-view='team'] #side { order: 3 } }
 @media (max-width: 859px) {

@@ -1,11 +1,11 @@
 // Understands the export files of Claude and ChatGPT. Runs in the browser, so only what the person picks reaches the server.
 const MAX_CHAT = 20000,
-  words = (parts) => parts.filter((p) => typeof p === 'string' && p.trim()).join('\n').trim();
+  joinText = (parts) => parts.filter((p) => typeof p === 'string' && p.trim()).join('\n').trim();
 function claudeTurns(c) {
   return c.chat_messages.map((m) => {
     const blocks = Array.isArray(m.content) ? m.content.filter((b) => b?.type === 'text').map((b) => b.text) : [],
       files = [...(m.attachments || []), ...(m.files || [])].map((f) => f?.file_name).filter(Boolean);
-    return { who: m.sender === 'human' ? 'Owner' : 'Answer', text: words([words(blocks) || m.text, files.length && `[${files.join(', ')}]`]) };
+    return { who: m.sender === 'human' ? 'Owner' : 'Answer', text: joinText([joinText(blocks) || m.text, files.length && `[${files.join(', ')}]`]) };
   });
 }
 function chatgptTurns(c) {
@@ -23,7 +23,7 @@ function chatgptTurns(c) {
       role = m?.author?.role;
     if (!['user', 'assistant'].includes(role) || m.metadata?.is_visually_hidden_from_conversation) continue;
     if (!['text', 'multimodal_text'].includes(m.content?.content_type) || (m.recipient && m.recipient !== 'all')) continue;
-    turns.unshift({ who: role === 'user' ? 'Owner' : 'Answer', text: words(m.content.parts || []) });
+    turns.unshift({ who: role === 'user' ? 'Owner' : 'Answer', text: joinText(m.content.parts || []) });
   }
   return turns;
 }

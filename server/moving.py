@@ -49,14 +49,17 @@ def bring(project_id, source, chats):
                 or type(c.get("at")) not in (int, float) or not 0 <= c["at"] <= now + 86400:
             raise Refused("bad_request", "Invalid conversations.")
     with lock:
-        brought = {(r["author"], round(r["created"], 3)) for r in sql("SELECT author, created FROM history WHERE project_id=? AND kind='brought'", project_id)}
+        # the date alone is not enough: some exports lack it
+        same = lambda author, at, text: (author, round(at, 3), text.strip().partition("\n")[0])
+        brought = {same(r["author"], r["created"], r["text"]) for r in sql("SELECT * FROM history WHERE project_id=? AND kind='brought'", project_id)}
         for c in chats:
-            if (source, round(c["at"], 3)) in brought:
+            text = redact(c["text"].strip())
+            if same(source, c["at"], text) in brought:
                 continue
             if len(brought) >= MAX_BROUGHT:
                 raise Refused("brought_full", f"A project takes up to {MAX_BROUGHT} conversations.")
-            brought.add((source, round(c["at"], 3)))
-            insert("INSERT INTO history(project_id,kind,author,text,created) VALUES(?,'brought',?,?,?)", project_id, source, redact(c["text"].strip()), c["at"])
+            brought.add(same(source, c["at"], text))
+            insert("INSERT INTO history(project_id,kind,author,text,created) VALUES(?,'brought',?,?,?)", project_id, source, text, c["at"])
             added += 1
     return {"added": added, "repeated": len(chats) - added}
 

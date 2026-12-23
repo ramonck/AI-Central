@@ -153,7 +153,7 @@ class WebHandler(SignIn, Handler):
             return self.send(200, {"presets": [{"name": k, "label": label, "key_page": page, "model": model, "local": url.startswith("http:")}
                                                for k, (label, url, page, model) in PRESETS.items()]})
         if self.path == "/api/news":
-            return self.send(200, push.news())
+            return self.send(200, dict(push.news(), lang=people.me()["lang"] or "en"))
         if self.path == "/api/about":
             return self.send(200, {"text": moving.about(), "push_key": push.public_key()})
         m = re.fullmatch(r"/api/take/(\d{1,12})", self.path)

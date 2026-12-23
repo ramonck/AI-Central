@@ -39,6 +39,7 @@ function drawNav() {
     placeButton('chat', t('chat'), busy.has('chat') && t('running'), 'running'),
     placeButton('channels', t('where_channels')),
     placeButton('team', t('where_team')),
+    placeButton('moving', t('where_moving')),
   );
   $('me').textContent = $('me').title = data.me.name;
   for (const [id, at] of [['addProject', 'new'], ['me', 'account']])

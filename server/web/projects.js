@@ -4,7 +4,7 @@ let place = null, // an open project's id, 'chat', 'new', 'channels', 'team', 'a
   loadingPanel = false;
 try {
   const v = localStorage.getItem('place');
-  place = ['chat', 'channels', 'team', 'account'].includes(v) ? v : Number(v) || null;
+  place = ['chat', 'channels', 'team', 'account', 'moving'].includes(v) ? v : Number(v) || null;
 } catch {}
 const here = () => data.projects.find((p) => p.id === place);
 const isHere = (k) => (place === 'chat' ? !k.project_id : k.project_id === place);
@@ -81,6 +81,7 @@ function drawProjects() {
     p.repo + (p.github ? (p.push || offered(p) ? '' : ` (${t('read_only_tag')})`) : isAddress(p.repo) ? ` (${t('only_address')})` : p.connected ? '' : ` (${t('not_connected')})`);
   $('projectPull').hidden = !(p.github && p.pull);
   if (p.pull) $('projectPull').href = `${p.repo}/pull/${Number(p.pull)}`;
+  $('takeProject').href = '/api/take/' + p.id;
   $('historyCount').textContent = `(${p.entries})`;
   const now = [p.id, p.version, p.entries, p.draft, lang].join();
   if (shown.now !== now) loadPanel(p, now);

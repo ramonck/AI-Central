@@ -79,6 +79,20 @@ Skynet verifica el trabajo antes de entregarlo. El esfuerzo acompaña a la tarea
 - La página muestra el costo de las verificaciones en cada tarea y en el mes.
 - La verificación reduce errores. No garantiza que no haya ninguno.
 
+## Si vienes de otra IA
+
+Abre "Vengo de otra IA" en el menú lateral. No empiezas de cero:
+
+- **Conversaciones:** pide a Claude o a ChatGPT la exportación de tus datos y elige el .zip en la página. Se lee en tu dispositivo, y solo las conversaciones que elijas van a tu servidor, cifradas, al historial de un proyecto. De las largas vienen el comienzo y el final. Hasta 300 por proyecto.
+- **Sobre ti:** copia una pregunta lista, envíala a tu IA anterior y pega la respuesta. Cada pedido la lleva consigo, con cualquier IA. Hasta 3.000 caracteres, porque gasta tokens cada vez.
+- **Irse es igual de fácil:** "Descargar todo", dentro del contexto de un proyecto, te da el contexto, la especificación y todo el historial en un archivo de texto.
+
+## En el teléfono
+
+Abre la página en el teléfono y añádela a la pantalla de inicio. Luego toca tu nombre y activa los avisos: Skynet te avisa cuando algo está listo, no funcionó, se publicó o te necesita, aunque la página esté cerrada. En iPhone y iPad solo funciona desde la pantalla de inicio (iOS 16.4 o posterior).
+
+Por Apple, Google, Mozilla o Microsoft pasa una señal vacía. El teléfono pregunta entonces a tu servidor qué pasó; fuera de la red privada, solo dice que hay novedades.
+
 ## Varias personas
 
 Un servidor atiende hasta 50 personas, y cada una tiene sus propias cosas.
