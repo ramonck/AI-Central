@@ -6,6 +6,7 @@ import time
 
 from core import KINDS, LEVELS, OFFLINE_AFTER, Refused, one, sql
 from costs import cap, spent
+from talk import CENTRAL, say
 from team import CLAUDE_MODELS, ais, has_key, known_ai
 
 WAIT = 60 * int(os.environ.get("CENTRAL_WAIT_MINUTES", 60))  # wait for a computer before paying per use
@@ -135,3 +136,4 @@ def reassess():
         column = "reviewer" if reviewing else "ai"
         if new != t[column]:
             sql(f"UPDATE tasks SET {column}=? WHERE id=? AND status='queued'", new, t["id"])
+            say(t["id"], CENTRAL, new, "switch", t[column], model_for(new, "medium" if reviewing else t["level"]))

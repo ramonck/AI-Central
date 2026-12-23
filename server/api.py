@@ -5,8 +5,9 @@ import urllib.error
 import urllib.request
 
 from core import Refused, lock, one, sql
-from costs import cap, month, spent
+from costs import cap, month, price, record_usage, spent
 from orchestrator import reassess
+from talk import CENTRAL, say
 from tasks import finish, full_prompt
 
 # Any service with an OpenAI-style chat completions endpoint works; these are shortcuts.
@@ -40,15 +41,15 @@ def ask_api(name, prompt):
         with urllib.request.urlopen(urllib.request.Request(ai["url"], json.dumps(body).encode(), headers), timeout=240) as r:
             data = json.loads(r.read(5_000_000))
         text, usage = data["choices"][0]["message"]["content"], data.get("usage") or {}
-        cost, tokens = float(usage.get("cost") or 0), int(usage.get("total_tokens") or 0)
+        cost, tokens = price(ai, usage)
     except urllib.error.HTTPError as e:
         why = {400: "request refused; check the model name", 401: "key rejected", 402: "no credits or key limit reached",
                404: "model not found", 429: "limit reached or too many requests"}.get(e.code, f"error {e.code}")
         raise Unavailable("api", f"{name}: {why}.")
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         raise Unavailable("api", f"{name} did not answer properly.")
-    cost = cost if ai["paid"] else 0
-    sql("INSERT INTO spending VALUES(?,?) ON CONFLICT(month) DO UPDATE SET dollars=dollars+excluded.dollars", month(), cost)
+    sql("INSERT INTO spending VALUES(?,?) ON CONFLICT(month) DO UPDATE SET dollars=dollars+excluded.dollars", month(), cost or 0)
+    record_usage(name, tokens, cost)
     return text or "", cost, tokens
 
 
@@ -61,17 +62,18 @@ def work_api():
                 "AND (t.project IS NULL OR t.files IS NOT NULL OR t.stage='review') ORDER BY t.id LIMIT 1", now)
         if not t:
             return False
-        sql("UPDATE tasks SET status='running', executor=NULL, started=?, beat=?, action='' WHERE id=?", now, now + 300, t["id"])
+        sql("UPDATE tasks SET status='running', executor=NULL, started=?, beat=?, action='', live=0 WHERE id=?", now, now + 300, t["id"])
     reviewing = t["stage"] == "review"
     name = t["reviewer"] if reviewing else t["ai"]
     try:
         text, cost, tokens = ask_api(name, full_prompt(t))
-        sql("UPDATE tasks SET cost=cost+?, tokens=tokens+? WHERE id=?", cost, tokens, t["id"])
-        finish(t["id"], "escalate" if ESCALATE in text[:60] and not reviewing else "done", text)
+        sql("UPDATE tasks SET cost=cost+?, tokens=tokens+? WHERE id=?", cost or 0, tokens, t["id"])
+        finish(t["id"], "escalate" if ESCALATE in text[:60] and not reviewing else "done", text, tokens, cost)
     except Unavailable as e:
         with lock:
             sql("UPDATE ais SET paused_until=? WHERE name=?", time.time() + 900, name)
             sql("UPDATE tasks SET status='queued' WHERE id=? AND status='running' AND cancel=0", t["id"])
+            say(t["id"], name, CENTRAL, "unavailable", str(e))
             reassess()
             after = one("SELECT * FROM tasks WHERE id=?", t["id"])
             if after["status"] == "queued" and (after["reviewer"] if reviewing else after["ai"]) == name:  # nobody else can take it

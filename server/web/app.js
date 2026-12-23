@@ -13,13 +13,15 @@ async function refresh() {
   clearTimeout(timer);
   try {
     data = await api('/api/state');
+    data.got = performance.now();
     show(true);
     $('notice').textContent = '';
-    const { now, ...rest } = data,
+    const { now, got, ...rest } = data,
       key = JSON.stringify(rest) + Math.floor(now / 60) + lang;
     if (key !== last && !document.activeElement?.closest('.actions select')) {
       last = key;
       draw();
+      await syncTalk();
     }
   } catch (e) {
     if (!$('login').hidden) return;
@@ -27,6 +29,7 @@ async function refresh() {
   }
   timer = setTimeout(refresh, document.hidden ? 30000 : 3000);
 }
+const price = (id) => ($(id).value === '' ? null : Number($(id).value));
 const request = () => ({
   edit: $('edit').checked,
   prompt: $('prompt').value,
@@ -88,6 +91,8 @@ $('addAi').onsubmit = async (e) => {
       priority: Number($('aiPriority').value),
       provider: $('aiProvider').value,
       paid: !$('aiFlat').checked,
+      price_in: price('aiPriceIn'),
+      price_out: price('aiPriceOut'),
       kinds: [...document.querySelectorAll('.kinds:checked')].map((k) => k.value),
     });
     $('addAi').reset();
@@ -117,7 +122,10 @@ $('lang').onchange = () => {
     localStorage.setItem('lang', lang);
   } catch {}
   translate();
-  if (data) draw();
+  if (data) {
+    draw();
+    syncTalk();
+  }
   preview();
 };
 document.addEventListener('visibilitychange', () => {

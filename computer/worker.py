@@ -62,6 +62,9 @@ class Server:
             return json.load(f)
 
 
+USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+
+
 def kill(p):
     if p.poll() is not None:
         return
@@ -117,13 +120,13 @@ def run(server, c, t, cmd, folder, prompt):
     env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY")}
     p = subprocess.Popen(cmd, cwd=folder, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          text=True, encoding="utf-8", errors="replace", **({} if WINDOWS else {"start_new_session": True}))
-    state, over = {"action": "", "stop": None}, threading.Event()
+    state, over = {"action": "", "stop": None, "tokens": {}}, threading.Event()
     deadline = time.time() + 60 * int(c.get("max_minutes", 30))
 
     def watch():
         while not over.wait(5):
             try:
-                if server.call("beat", {"id": t["id"], "action": state["action"]})["cancel"]:
+                if server.call("beat", {"id": t["id"], "action": state["action"], "tokens": sum(list(state["tokens"].values()))})["cancel"]:
                     state["stop"] = "cancelled"
             except (OSError, ValueError):
                 pass  # briefly offline: keep working
@@ -150,6 +153,8 @@ def run(server, c, t, cmd, folder, prompt):
                 continue
             kind = e.get("type")
             if kind == "assistant":  # Claude Code
+                m = e.get("message", {})  # one message may arrive in several events with the same usage
+                state["tokens"][m.get("id")] = sum(int((m.get("usage") or {}).get(k) or 0) for k in USAGE)
                 for block in e.get("message", {}).get("content", []):
                     if block.get("type") == "tool_use":
                         state["action"] = describe(block)
@@ -159,7 +164,7 @@ def run(server, c, t, cmd, folder, prompt):
                     resets = info.get("resetsAt")
             elif kind == "result":
                 final, failed, u = e.get("result"), bool(e.get("is_error")), e.get("usage") or {}
-                tokens = sum(int(u.get(k) or 0) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+                tokens = sum(int(u.get(k) or 0) for k in USAGE)
             elif kind in ("item.started", "item.completed"):  # Codex
                 item = e.get("item") or {}
                 if item.get("type") in ("command_execution", "file_change", "mcp_tool_call"):
