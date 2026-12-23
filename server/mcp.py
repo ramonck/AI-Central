@@ -89,7 +89,8 @@ def use_tool(name, a):
         pages = max(1, -(-len(text) // PAGE))
         page = a.get("page") if type(a.get("page")) is int else 1
         page = min(max(page, 1), pages)
-        return f"Task #{t['id']} {t['status']}{checked} (page {page} of {pages}{", cut off by the provider" if t["cut"] else ""})\n\n{text[(page - 1) * PAGE:page * PAGE]}"
+        cut = ", cut off by the provider" if t["cut"] else ""
+        return f"Task #{t['id']} {t['status']}{checked} (page {page} of {pages}{cut})\n\n{text[(page - 1) * PAGE:page * PAGE]}"
     if name == "change":
         if a.get("action") in ("enable", "disable"):
             enable_ai(a.get("name"), a["action"] == "enable")

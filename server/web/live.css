@@ -29,3 +29,4 @@
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 #demo{margin:0 0 14px;padding:8px 14px;border:1px solid var(--orange);border-radius:10px;color:var(--orange);font-size:14px}
 #shares .event{padding:0 16px 12px}#shares .share+.event{padding-top:4px}
+.kind{border-top:1px solid var(--line);padding:12px 16px 2px;font-size:13px;color:var(--soft)}.share:first-child{border-top:0}.quota{padding:0 16px 8px;font-size:13px;color:var(--soft)}.quota.warn{color:var(--orange)}

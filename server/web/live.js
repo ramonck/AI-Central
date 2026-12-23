@@ -3,12 +3,13 @@ const HUES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', 
 let watched = null,
   talk = { id: null, said: null, messages: [] },
   wide = new Set();
-const money = (v) =>
-  'US$ ' +
-  v.toLocaleString(
-    lang,
-    v > 0 && v < 0.01 ? { maximumSignificantDigits: 2 } : { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 3 : 2 },
-  );
+/** Spending is kept in dollars, as providers charge it. The page in Portuguese shows reais, once the rate is known. */
+const inReais = () => lang === 'pt' && !!data?.dollar;
+const money = (dollars) => {
+  const v = inReais() ? dollars * data.dollar.brl : dollars,
+    digits = v > 0 && v < 0.01 ? { maximumSignificantDigits: 2 } : { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 3 : 2 };
+  return (inReais() ? 'R$ ' : 'US$ ') + v.toLocaleString(lang, digits);
+};
 const count = (n) => n.toLocaleString(lang, { notation: n >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 });
 const clockTime = (s) =>
   new Date(s * 1000).toLocaleString(lang, {
@@ -38,11 +39,11 @@ const initials = (n) =>
         .join('')
         .slice(0, 2)
         .toUpperCase();
-/** Cost of one AI's work: included, estimated, exact or unknown. */
+/** Money only for pay per use: estimated, exact or unknown. Null for a monthly plan or a free AI, where only tokens matter. */
 function costText(name, cost) {
   const a = data.ais.find((x) => x.name === name);
   if (cost == null) return t('no_price');
-  return a && !a.paid && !cost ? t('subscription') : (a?.price_in != null ? '≈ ' : '') + money(cost);
+  return a && !a.paid && !cost ? null : (a?.price_in != null ? '≈ ' : '') + money(cost);
 }
 function waitText(k) {
   const w = k.waiting;
@@ -53,7 +54,8 @@ function waitText(k) {
 }
 function drawCosts() {
   $('demo').hidden = !data.demo;
-  const c = data.costs,
+  const { paid, included } = data.costs,
+    sum = (list, key) => list.reduce((n, a) => n + a[key], 0),
     live = data.tasks.reduce((n, k) => n + (k.status === 'running' ? k.live || 0 : 0), 0);
   const tile = (label, value, note) => {
     const x = el('div', 'tile');
@@ -69,31 +71,52 @@ function drawCosts() {
     m.append(i);
     return m;
   };
-  const month = tile(t('this_month'), money(data.spent), t('of_cap', money(data.cap))),
+  const month = tile(
+      t('this_month'),
+      money(data.spent),
+      t('of_cap', money(data.cap) + (inReais() ? ` (US$ ${data.cap.toLocaleString(lang)})` : '')),
+    ),
     used = data.cap ? data.spent / data.cap : 1,
     bar = meter(used);
   if (used >= 0.8) bar.classList.add('high');
   month.append(bar);
   $('tiles').replaceChildren(
-    tile(t('today'), money(c.today.cost), t('free_calls', c.today.calls)),
+    tile(t('today'), money(sum(paid, 'cost_today')), t('free_calls', sum(paid, 'calls_today'))),
     month,
-    tile(t('tokens_today'), count(c.today.tokens + live), live ? '+' + count(live) + ' ' + t('now') : ''),
+    tile(
+      t('plan_today'),
+      count(sum(included, 'tokens_today') + live) + ' tokens',
+      live ? '+' + count(live) + ' ' + t('now') : t('already_paid'),
+    ),
   );
-  const top = Math.max(1, ...c.ais.map((a) => a.tokens));
-  const rows = c.ais.slice(0, 8).map((a) => {
+  const share = (name, part, text) => {
     const x = el('div', 'share'),
       n = el('span');
-    n.append(paint(el('i', 'dot'), a.ai), a.ai);
-    x.append(
-      n,
-      meter(a.tokens / top, hue(a.ai)),
-      el('span', '', count(a.tokens) + ' tokens, ' + (a.unpriced === a.calls ? t('no_price') : costText(a.ai, a.cost))),
-    );
+    n.append(paint(el('i', 'dot'), name), name);
+    x.append(n, part == null ? el('span') : meter(part, hue(name)), el('span', '', text));
     return x;
-  });
-  if (c.month.unpriced) rows.push(el('div', 'event warn', t('unpriced', c.month.unpriced)));
-  if (data.ais.some((a) => a.price_in != null)) rows.push(el('div', 'event', t('estimate')));
-  $('shares').replaceChildren(...rows);
+  };
+  const rows = [],
+    notes = [],
+    top = Math.max(1e-9, ...paid.map((a) => a.cost)),
+    unpriced = sum(paid, 'unpriced');
+  if (paid.length) rows.push(el('div', 'kind', t('by_use')));
+  for (const a of paid.slice(0, 8))
+    rows.push(share(a.ai, a.cost / top, a.cost || !a.unpriced ? costText(a.ai, a.cost) : `${t('no_price')}, ${count(a.tokens)} tokens`));
+  if (unpriced) rows.push(el('div', 'event warn', t('unpriced', unpriced)));
+  if (included.length) rows.push(el('div', 'kind', t('by_plan')));
+  for (const a of included.slice(0, 8)) {
+    rows.push(share(a.ai, a.quota.length ? Math.max(...a.quota.map((q) => q.used)) : null, count(a.tokens) + ' tokens'));
+    for (const q of a.quota) {
+      const span = t(TEXT['q_' + q.span] ? 'q_' + q.span : 'q_plan');
+      rows.push(el('div', 'quota' + (q.used >= 0.8 ? ' warn' : ''), t('quota_used', Math.round(q.used * 100), span, clockTime(q.resets))));
+    }
+  }
+  if (paid.some((a) => a.cost) && data.ais.some((a) => a.paid && a.price_in != null)) notes.push(t('estimate'));
+  if (inReais())
+    notes.push(t('rate', data.dollar.brl.toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 4 }), data.dollar.date));
+  else if (lang === 'pt') notes.push(t('no_rate'));
+  $('shares').replaceChildren(...rows, ...notes.map((n) => el('div', 'event', n)));
 }
 function svg(tag, attrs, text) {
   const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -257,7 +280,11 @@ function drawTalk() {
   });
   if (!messages.length) feed.append(el('div', 'event', t('no_talk')));
   if (working) {
-    const body = line(working, null, t(reviewing ? 'reviewing_now' : k.stage === 'apply' ? 'applying_now' : k.rounds ? 'fixing_now' : 'working_now', k.executor)),
+    const body = line(
+        working,
+        null,
+        t(reviewing ? 'reviewing_now' : k.stage === 'apply' ? 'applying_now' : k.rounds ? 'fixing_now' : 'working_now', k.executor),
+      ),
       b = el('div', 'bubble typing'),
       since = el('span');
     since.dataset.since = k.started;
@@ -267,11 +294,12 @@ function drawTalk() {
   } else if (k.status === 'queued') feed.append(el('div', 'event' + (k.waiting ? ' warn' : ''), waitText(k)));
   const unknown = messages.some((m) => m.tokens > 0 && m.cost == null),
     guess = messages.some((m) => m.cost && data.ais.find((a) => a.name === m.sender)?.price_in != null);
-  const total = el(
-    'div',
-    'total',
-    `${t('total')}: ${count(k.tokens + (running ? k.live || 0 : 0))} tokens, ${guess ? '≈ ' : ''}${money(k.cost)}${unknown ? ' + ' + t('no_price') : ''}`,
-  );
+  const parts = [
+      count(k.tokens + (running ? k.live || 0 : 0)) + ' tokens',
+      k.cost > 0 && (guess ? '≈ ' : '') + money(k.cost),
+      unknown && t('no_price'),
+    ],
+    total = el('div', 'total', t('total') + ': ' + parts.filter(Boolean).join(', '));
   box.replaceChildren(head, drawMap(k, messages, working), steps, feed, total);
   feed.scrollTop = stick ? feed.scrollHeight : scroll;
   tick();

@@ -8,12 +8,9 @@ One private web page for all your AIs. You describe a task, and the orchestrator
 
 It works with a single AI or with many. None is mandatory.
 
-```
-Web page > server (queue, schedule, orchestrator) > your computer: Claude Code, Codex (ChatGPT)
-                                                  > APIs: DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok, Ollama, others
-```
+**Set it up:** [what the server needs](#what-the-server-needs) · [how it fits together](#how-it-fits-together) · [the steps, with links](#the-steps)
 
-- **Small server:** Python only, no dependencies. It used about 60 MB of memory in tests.
+- **Small server:** Python only, no dependencies. It used 30 to 46 MB of memory in tests.
 - **Schedules:** daily or weekly tasks, showing in advance which AIs will work.
 - **Reviews:** a second AI can check the result.
 - **Languages:** English, Portuguese and Spanish.
@@ -23,6 +20,8 @@ Web page > server (queue, schedule, orchestrator) > your computer: Claude Code, 
 ![Live costs and the conversation between the AIs, with invented data](docs/live.png)
 
 The page shows, live, what each AI says to the others, the step each task is in, why a task is waiting, and the cost and tokens of each AI. The image uses invented data. To see it on your machine without any account: `python3 server/demo.py`.
+
+**Money appears only for pay-per-use AIs**, such as OpenRouter and other API keys. Monthly plans, such as Claude and ChatGPT, show tokens and, when Claude Code reports it, the share of the quota used. They never count as spending. Providers charge in dollars; the page in Portuguese shows reais, converted with the daily selling rate of the Central Bank of Brazil (PTAX), without card taxes.
 
 When a provider does not report the cost, fill in its prices when adding the AI and the page shows an estimate, marked with ≈, that also counts towards the cap. Without prices it says "cost not reported".
 
@@ -94,9 +93,66 @@ One server serves up to 50 people, and each has their own things.
 
 ## Install
 
+### What the server needs
+
+A small cloud server (VPS), a mini PC or an old computer that stays on.
+
+| | Minimum | Good to know |
+|---|---|---|
+| System | Debian 11+ or Ubuntu 22.04+, with systemd | The installer uses `apt` and systemd |
+| Processor | 1 core | 2 cores make channel videos faster. No graphics card needed |
+| Memory | 1 GB | Skynet used 30 MB idle and 46 MB with API tasks running. Making a video added up to 170 MB. The service never passes 800 MB |
+| Disk | 10 GB | Skynet itself takes under 1 MB. The rest is for the system, ffmpeg, history, videos and temporary copies of repositories (up to 400 MB each) |
+| Software | Python 3.9+ | Already in these systems. The installer adds ffmpeg, used only by channels |
+| Network | Internet access, going out | No port to open on the router or firewall: Tailscale makes the private connection |
+
+The AIs do not run on this server, so it can be small. The exception is [Ollama](https://docs.ollama.com/linux) on the same machine: then the model you choose decides the memory, usually 8 GB or more.
+
+Just want to look? `python3 server/demo.py` opens the page with invented data on your own computer, with nothing to install besides Python.
+
+### How it fits together
+
+```mermaid
+flowchart TB
+  assistant["MCP assistant<br/>(optional)"]
+  subgraph devices["Your phone and computers"]
+    page["Web page"]
+  end
+  subgraph pc["Your computer (optional)"]
+    worker["Skynet worker"] --> clis["Claude Code, Codex"] --> folders["Your project folders"]
+  end
+  subgraph server["Your server"]
+    web["Page and computers<br/>port 8788, private"] --> core["Queue, schedule,<br/>orchestrator"] --> db[("Encrypted<br/>history")]
+  end
+  subgraph out["Internet services"]
+    apis["AIs by API: DeepSeek,<br/>Qwen, Gemini, others"]
+    github["GitHub"]
+    social["YouTube, Instagram,<br/>TikTok (channels)"]
+  end
+  page == "Tailscale" ==> web
+  worker == "Tailscale: asks for tasks" ==> web
+  assistant -. "Funnel, port 8787, token" .-> core
+  core -- "HTTPS" --> out
+```
+
+Thick lines are private, inside your Tailscale network. Your computer always calls the server, never the other way round. The dotted line exists only if you turn on the assistant.
+
+### The steps
+
+| Step | Where | Links |
+|---|---|---|
+| 1. [Install the server](#1-server) and copy the history key | Server | [install.sh](server/install.sh) |
+| 2. [Open the page in private](#2-private-access) | Server, phone, computer | [Download Tailscale](https://tailscale.com/download) · [tailscale serve](https://tailscale.com/docs/reference/tailscale-cli/serve) |
+| 3. [Connect at least one AI](#3-connect-at-least-one-ai): a key by API... | Web page | Keys: [DeepSeek](https://platform.deepseek.com/api_keys) · [Gemini](https://aistudio.google.com/apikey) · [OpenRouter](https://openrouter.ai/keys) |
+| ...or a subscription you already pay for | Your computer | [Claude Code](https://code.claude.com/docs/en/quickstart) · [Codex](https://developers.openai.com/codex/quickstart?setup=cli) · [Python](https://www.python.org/downloads/) |
+| 4. [Start a project](#projects) from a GitHub repository | Web page | [Your repositories](https://github.com/settings/repositories) |
+| 5. Optional: [channels that post by themselves](#channels-that-post-by-themselves) | Web page | [Gemini key](https://aistudio.google.com/apikey) |
+| 6. Optional: [talk through an assistant](#4-optional-talk-through-an-assistant) | Server | [tailscale funnel](https://tailscale.com/docs/reference/tailscale-cli/funnel) |
+| 7. Optional: [invite other people](#several-people) | Web page | [Share the machine in Tailscale](https://login.tailscale.com/admin/machines) |
+
 ### 1. Server
 
-You need Debian 11+ or Ubuntu 22.04+ with 1 GB of memory, or any machine that stays on.
+On a machine that meets the [requirements](#what-the-server-needs):
 
 ```
 git clone https://github.com/ramonck/AI-Central.git skynet
@@ -105,6 +161,8 @@ sudo bash install.sh
 ```
 
 It asks for the password of the web page. To choose the time zone: `sudo SKYNET_TZ=America/New_York bash install.sh`
+
+**Then keep a copy of the history key** in a password manager. Without it, nobody can recover the project history: `sudo cat /etc/skynet/history.key`
 
 ### 2. Private access
 

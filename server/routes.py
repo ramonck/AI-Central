@@ -16,10 +16,11 @@ import spec
 import studio
 from api import test_api
 from core import Gone, HERE, Refused, TZ, acting, one, setting, sql
-from costs import cap, costs, spent
+from costs import cap, costs, record_quota, spent
 from mcp import answer_mcp
 from orchestrator import computers, explain, plan
 from providers import PRESETS
+from rates import rate
 from schedules import change_schedule, list_schedules
 from signin import SignIn
 from tasks import cancel_task, delete_project, find_task, housekeeping, new_chat
@@ -140,7 +141,7 @@ class WebHandler(SignIn, Handler):
                 "now": time.time(), "computers": [c for c in computers() if c["name"] != github.HERE], "ais": ais(), "schedules": schedules,
                 "tasks": tasks, "costs": costs(), "me": people.me(), "projects": projects.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
-                "demo": setting("demo") == "1", "spent": spent(), "cap": cap(),
+                "demo": setting("demo") == "1", "spent": spent(), "cap": cap(), "dollar": rate(),
                 "channels": channels.state(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
         m = re.fullmatch(r"/api/talk/(\d{1,12})", self.path)
         if m:
@@ -289,6 +290,7 @@ class WebHandler(SignIn, Handler):
         if self.path == "/worker/locate":
             return {"places": locate(pc, d.get("id"), d.get("map"))}
         if self.path == "/worker/report":
+            record_quota("claude", d.get("quota"))
             report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),
                    d.get("problems"), d.get("diff"), d.get("tested"))
             return {"ok": True}
