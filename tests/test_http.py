@@ -52,7 +52,7 @@ class Http(Server):
         self.assertEqual(self.call(self.connector, "POST", "/mcp", {}, Authorization="Bearer muse-token", Origin="https://bad.example")[0], 403)
 
     def test_a_page_made_by_an_ai_stays_isolated(self):
-        core.sql("INSERT INTO creations(project_id,type,status,stage,runs,prototype,result,evals) VALUES(1,'app','running','check',3,'<p>old</p>','<p>made</p>','[]')")
+        core.sql("INSERT INTO creations(id,project_id,type,status,stage,runs,prototype,result,evals) VALUES(1,1,'app','running','check',3,'<p>old</p>','<p>made</p>','[]')")
         self.assertEqual(self.call(self.web, "GET", "/made/1/page")[0], 401)  # never without login
         cookie = self.call(self.web, "POST", "/api/login", {"name": "Ana", "password": "a long password"}, **self.page())[2].split(";")[0]
         k = http.client.HTTPConnection("127.0.0.1", self.web, timeout=10)
