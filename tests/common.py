@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TEMP = tempfile.TemporaryDirectory()
 os.environ["SKYNET_DB"] = str(Path(TEMP.name) / "test.db")
+os.environ["SKYNET_KEY"] = str(Path(TEMP.name) / "history.key")
 sys.path[:0] = [str(ROOT / "server"), str(ROOT / "computer")]
 import core  # noqa: E402
 import routes  # noqa: E402
@@ -22,7 +23,7 @@ PROJECTS = [{"name": "site", "edit": True}, {"name": "notes", "edit": False},
 class Base(unittest.TestCase):
     def setUp(self):
         core.open_db()
-        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers"):
+        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "projects", "history"):
             core.sql("DELETE FROM " + table)
         core.db.close()
         core.open_db()

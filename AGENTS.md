@@ -2,16 +2,17 @@
 Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here, open only that one; use `grep -n "def name"` for the rest. READMEs are for people: skip them unless you change them.
 
 server/
-- `core.py`: settings, limits, `Refused`, database (tables in `open_db`; helpers `sql`, `one`, `insert`)
+- `core.py`: settings, limits, `Refused`, database (tables in `open_db`; helpers `sql`, `one`, `insert`; `SECRET` lists the encrypted columns). `vault.py`: AES-256-GCM and the key
 - `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending and cap
 - `orchestrator.py`: `choose` picks the AI, `guess_level`, `plan`, `reassess`
 - `tasks.py`: create, cancel, `full_prompt`, `finish`. `schedules.py`: daily and weekly
+- `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests; spec draft, approve. `history.py`: permanent record, `recall`
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
 - `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`, login
 - `central.py`: start, engine loop, commands. `install.sh`: systemd
 
 server/web/ (new files are served automatically; link them in `index.html`)
-- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `connect.js`: connects an AI. `app.js`: refresh, forms, login. `style.css`
+- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `connect.js`: connects an AI. `projects.js`: folders, spec, history, chat. `app.js`: refresh, forms, login. `style.css`, `projects.css`
 
 computer/ (runs on the user's computer)
 - `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal
@@ -22,5 +23,6 @@ Rules
 - No AI is mandatory: everything must work with any single one.
 - Port 8787 serves only `/mcp`; port 8788 stays private. The server can never widen a computer's permissions.
 - Page content goes in through `textContent`; no inline scripts or styles (blocked by CSP).
+- New column or table with private text: add it to `core.SECRET`. Never use it in SQL conditions.
 - Text in `TOOLS` and in prompts costs tokens in every use: keep it short.
 - New source file: add it here (a test checks). Keep files under 16 KB; split by subject.

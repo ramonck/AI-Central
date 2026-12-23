@@ -8,14 +8,17 @@ from datetime import datetime
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 
+import history
+import projects
+import spec
 from api import test_api
 from core import HERE, Refused, TZ, digest, hash_password, lock, one, setting, sql, token_owner
 from costs import cap, spent
 from mcp import answer_mcp
 from orchestrator import computers, explain, plan
 from providers import PRESETS
-from schedules import change_schedule, create_schedule, list_schedules
-from tasks import cancel_task, create_task, find_task, housekeeping
+from schedules import change_schedule, list_schedules
+from tasks import cancel_task, delete_project, find_task, housekeeping, new_chat
 from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
 from workers import heartbeat, next_task, report
 
@@ -113,21 +116,32 @@ class WebHandler(Handler):
             return self.fail(401, "login", "log in first")
         if self.path == "/api/state":
             housekeeping()
-            columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut"
+            columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut,project_id,purpose,chat"
             start = datetime.now(TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
             m = one("SELECT COUNT(*) n, COALESCE(SUM(cost=0),0) s, COALESCE(SUM(tokens),0) t FROM tasks WHERE status='done' AND created>=?", start)
             schedules = [dict(s, plan=s["plan"] and explain(s["plan"])) for s in list_schedules()]
             return self.send(200, {
                 "now": time.time(), "computers": computers(), "ais": ais(), "schedules": schedules,
-                "tasks": [dict(t) for t in sql(f"SELECT {columns} FROM tasks ORDER BY id DESC LIMIT 60")],
+                "tasks": [dict(t) for t in sql(f"SELECT {columns} FROM tasks WHERE chat<2 ORDER BY id DESC LIMIT 60")],
+                "projects": projects.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"]},
                 "spent": spent(), "cap": cap(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
         if self.path == "/api/providers":  # names only: a saved key never leaves the server
             return self.send(200, {"presets": [{"name": k, "label": label, "key_page": page, "model": model, "local": url.startswith("http:")}
                                                for k, (label, url, page, model) in PRESETS.items()]})
+        m = re.fullmatch(r"/api/(project|history)/(\d{1,12})(?:\?before=(\d{1,12}))?", self.path)
+        if m:
+            try:
+                return self.send(200, history.entry(int(m[2])) if m[1] == "history" else self.project(int(m[2]), int(m[3] or 0)))
+            except Refused as e:
+                return self.fail(404, e.code, str(e))
         m = re.fullmatch(r"/api/task/(\d{1,12})", self.path)
-        row = m and one("SELECT result FROM tasks WHERE id=?", int(m[1]))
+        row = m and one("SELECT result FROM tasks WHERE id=? AND chat<2", int(m[1]))
         self.send(200, {"result": row["result"]}) if row else self.fail(404, "not_found", "not found")
+
+    def project(self, project_id, before):
+        entries = history.timeline(project_id, before)
+        return {"history": entries} if before else dict(projects.by_id(project_id), history=entries, draft=spec.pending(project_id))
 
     def do_POST(self):
         if self.path.startswith("/worker/"):
@@ -152,12 +166,13 @@ class WebHandler(Handler):
         options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}
         if self.path == "/api/task":
             if d.get("frequency"):
-                p, _ = create_schedule(d.get("prompt"), d["frequency"], d.get("hour"), d.get("day"), **options)
+                options.update(frequency=d["frequency"], hour=d.get("hour"), day=d.get("day"))
             else:
-                _, p = create_task(d.get("prompt"), parent=d.get("parent"), **options)
-            return explain(p)
+                options.update(parent=d.get("parent"), spec=d.get("spec"), **({} if options.get("project") else {"chat": True}))
+            made, _, p = spec.request(d.get("prompt"), **options)
+            return dict(explain(p), made=made)
         if self.path == "/api/plan":
-            return explain(plan(options.pop("project", None), options.pop("kind", "text"), str(d.get("prompt", "")), **options))
+            return explain(plan(projects.folder(options.pop("project", None), options.get("edit", False)), options.pop("kind", "text"), str(d.get("prompt", "")), **options))
         if self.path == "/api/cancel":
             cancel_task(find_task(d.get("id"))["id"])
         elif self.path == "/api/ai":
@@ -173,6 +188,19 @@ class WebHandler(Handler):
             pin_model(d.get("name"), d.get("model"))
         elif self.path == "/api/ai/remove":
             remove_ai(d.get("name"))
+        elif self.path == "/api/project":
+            return {"id": projects.create(d.get("name"), d.get("repo"), d.get("context", ""))}
+        elif self.path == "/api/project/save":
+            projects.save(d.get("id"), d.get("repo"), d.get("context", ""))
+        elif self.path == "/api/project/delete":
+            delete_project(d.get("id"))
+        elif self.path == "/api/spec":
+            p = spec.approve(d.get("id"), d.get("text"), d.get("task"))
+            return {"ok": True, "plan": p and explain(p)}
+        elif self.path == "/api/spec/discard":
+            spec.discard(d.get("id"))
+        elif self.path == "/api/chat/new":
+            new_chat()
         elif self.path == "/api/schedule":
             change_schedule(d.get("id"), d.get("action"))
         elif self.path == "/api/logout":

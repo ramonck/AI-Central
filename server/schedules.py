@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from core import DAYS, Refused, TZ, insert, lock, one, sql
 from orchestrator import plan
+from projects import ensure, folder
 from tasks import check, create_task
 
 MAX_SCHEDULES = 50
@@ -27,8 +28,10 @@ def create_schedule(prompt, frequency, hour, day=None, project=None, kind="text"
     if frequency not in ("daily", "weekly") or not isinstance(hour, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", hour) \
             or (frequency == "weekly" and day not in DAYS):
         raise Refused("bad_schedule", "Use daily or weekly, a time such as 08:30 and, for weekly, a weekday.")
-    check(project, prompt, edit, computer)
-    p = plan(project, kind, prompt, ai, review, level, computer, edit=edit)
+    if project:
+        ensure(project)
+    check(folder(project, edit), prompt, edit, computer)
+    p = plan(folder(project), kind, prompt, ai, review, level, computer, edit=edit)
     with lock:
         if one("SELECT COUNT(*) n FROM schedules")["n"] >= MAX_SCHEDULES:
             raise Refused("queue_full", "There are too many schedules.")
@@ -59,7 +62,7 @@ def list_schedules():
     for s in sql("SELECT * FROM schedules ORDER BY enabled DESC, next"):
         item = dict(s, plan=None, problem=None)
         try:
-            item["plan"] = plan(s["project"], s["kind"], s["prompt"], s["ai"], bool(s["review"]), s["level"], s["computer"],
+            item["plan"] = plan(folder(s["project"]), s["kind"], s["prompt"], s["ai"], bool(s["review"]), s["level"], s["computer"],
                                 edit=bool(s["edit"]))
         except Refused as e:
             item["problem"] = {"code": e.code, "error": str(e)}
@@ -78,6 +81,6 @@ def run_schedules():
             create_task(s["prompt"], s["project"], s["kind"], s["level"], s["ai"], bool(s["review"]), bool(s["edit"]),
                         s["computer"], origin="schedule", schedule=s["id"])
         except Refused as e:
-            sql("INSERT INTO tasks(project,prompt,edit,origin,status,created,finished,kind,ai,schedule,result) "
-                "VALUES(?,?,?,'schedule','failed',?,?,?,?,?,?)", s["project"], s["prompt"], s["edit"], now, now, s["kind"], s["ai"],
+            sql("INSERT INTO tasks(project_id,project,prompt,edit,origin,status,created,finished,kind,ai,schedule,result) "
+                "VALUES((SELECT id FROM projects WHERE name=?),?,?,?,'schedule','failed',?,?,?,?,?,?)", s["project"], s["project"], s["prompt"], s["edit"], now, now, s["kind"], s["ai"],
                 s["id"], "Did not run: " + str(e))

@@ -3,11 +3,18 @@ import time
 
 from core import LEVELS, OFFLINE_AFTER, Refused, insert, lock, one, sql
 from orchestrator import computers, plan, reassess
+from projects import by_id, context_for, ensure, folder
 
 MAX_QUEUE = 20
 MAX_PROMPT = 20_000
 MAX_RESULT = 200_000
-KEEP_DAYS = 30
+KEEP_DAYS = 30  # tasks only: the history of a project stays until the project is deleted
+CHAT_SECONDS = 86400  # a chat outside a project is erased after this, or by "new chat"
+DRAFT = """Do not do the request yet. First write this project's complete spec, updated to cover it: goal, requirements, out of scope, \
+acceptance criteria that can be checked, open questions. Keep what is still valid. At most 60 lines of Markdown, in the language of the \
+request. Reply only with the spec.
+
+"""
 
 
 def check(project, prompt, edit, computer):
@@ -33,28 +40,38 @@ def check(project, prompt, edit, computer):
 
 
 def create_task(prompt, project=None, kind="text", level=None, ai=None, review=False, edit=False, computer=None,
-                urgent=False, origin="web", schedule=None, parent=None):
-    project, computer, context = project or None, computer or None, None
+                urgent=False, origin="web", schedule=None, parent=None, purpose=None, run=None, chat=False):
+    """`purpose`: 'spec' writes a spec, 'build' runs what an approved spec was waiting for (`run`). `chat` continues the open chat."""
+    row = ensure(project) if project else None
+    project, computer, context = folder(project, edit), computer or None, ""
     check(project, prompt, edit, computer)
+    if row:
+        context = context_for(row, prompt, past=parent is None)
+    elif chat and parent is None:
+        context = chat_context()
     if parent is not None:  # follow-up: carry a short, capped context instead of the whole history
         before = find_task(parent)
         answer = before["result"] or ""
         answer = answer[-5000:] if before["cut"] else answer[:5000]  # to go on from a cut answer, its end is what matters
-        context = f"Earlier request:\n{before['prompt'][:1500]}\n\nEarlier answer:\n{answer}\n\nNew request:\n"
+        context += f"Earlier request:\n{before['prompt'][:1500]}\n\nEarlier answer:\n{answer}\n\nNew request:\n"
+    elif context:
+        context += "Request:\n"
+    if purpose == "spec":
+        context = DRAFT + (context or "Request:\n")
     p = plan(project, kind, prompt, ai, review, level, computer, urgent, edit)
     with lock:
         if one("SELECT COUNT(*) n FROM tasks WHERE status='queued'")["n"] >= MAX_QUEUE:
             raise Refused("queue_full", "The queue is full.")
         task_id = insert(
-            "INSERT INTO tasks(project,prompt,context,edit,computer,origin,status,created,kind,level,ai,pinned,review,reviewer,urgent,schedule) "
-            "VALUES(?,?,?,?,?,?,'queued',?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO tasks(project,prompt,context,edit,computer,origin,status,created,kind,level,ai,pinned,review,reviewer,urgent,schedule,"
+            "project_id,purpose,run,chat) VALUES(?,?,?,?,?,?,'queued',?,?,?,?,?,?,?,?,?,?,?,?,?)",
             project, prompt.strip(), context, int(edit), computer, origin, time.time(), kind, p["level"], p["ai"], int(bool(ai)),
-            int(review), p["reviewer"], int(urgent), schedule)
+            int(review), p["reviewer"], int(urgent), schedule, row and row["id"], purpose, run, int(not row and not schedule))
         return task_id, p
 
 
 def find_task(task_id):
-    row = one("SELECT * FROM tasks WHERE id=?", task_id) if type(task_id) is int else None
+    row = one("SELECT * FROM tasks WHERE id=? AND chat<2", task_id) if type(task_id) is int else None
     if not row:
         raise Refused("no_task", "Task not found.")
     return row
@@ -105,3 +122,42 @@ def housekeeping():
         for t in sql("SELECT id FROM tasks WHERE status='running' AND beat<?", now - OFFLINE_AFTER):
             finish(t["id"], "failed", "The computer stopped responding. Check the project before trying again.")
         sql("DELETE FROM tasks WHERE finished<?", now - KEEP_DAYS * 86400)
+        sql("UPDATE tasks SET chat=2 WHERE chat=1 AND finished<?", now - CHAT_SECONDS)
+        erase([t["id"] for t in sql("SELECT id FROM tasks WHERE chat=2 AND status NOT IN ('queued','running')")])
+
+
+def chat_context():
+    """The open chat, newest messages first until the room ends."""
+    parts, room = [], 6000
+    for t in sql("SELECT prompt, result FROM tasks WHERE chat=1 AND origin='web' AND status='done' ORDER BY id DESC LIMIT 20"):
+        text = f"Owner: {t['prompt'][:1500]}\nAnswer: {(t['result'] or '')[:2500]}"
+        if len(text) > room:
+            break
+        parts.insert(0, text)
+        room -= len(text)
+    return "Chat so far:\n" + "\n\n".join(parts) + "\n\n" if parts else ""
+
+
+def new_chat():
+    with lock:
+        for t in sql("SELECT id FROM tasks WHERE chat=1"):
+            cancel_task(t["id"])
+        sql("UPDATE tasks SET chat=2 WHERE chat=1")
+        housekeeping()
+
+
+def erase(ids):
+    """Remove every text of these tasks. The rows stay for a while, only with numbers, so that the costs add up."""
+    for i in ids:
+        sql("UPDATE tasks SET chat=3, prompt='', context=NULL, result=NULL, files=NULL, patch=NULL, action=NULL, run=NULL WHERE id=?", i)
+
+
+def delete_project(project_id):
+    """Erases the project, its history and its schedules for good. The repository is not touched."""
+    row = by_id(project_id)
+    with lock:
+        erase([t["id"] for t in sql("SELECT id FROM tasks WHERE project_id=?", project_id)])
+        sql("DELETE FROM tasks WHERE project_id=?", project_id)  # a computer still working on one is told to stop
+        sql("DELETE FROM history WHERE project_id=?", project_id)
+        sql("DELETE FROM schedules WHERE project=?", row["name"])
+        sql("DELETE FROM projects WHERE id=?", project_id)
