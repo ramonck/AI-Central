@@ -8,12 +8,9 @@ Uma página web privada para todas as suas IAs. Você descreve a tarefa, e o orq
 
 Funciona com uma IA só ou com várias. Nenhuma é obrigatória.
 
-```
-Página web > servidor (fila, agenda, orquestrador) > seu computador: Claude Code, Codex (ChatGPT)
-                                                   > APIs: DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok, Ollama, outras
-```
+**Como montar:** [o que o servidor precisa ter](#o-que-o-servidor-precisa-ter) · [como as partes se encaixam](#como-as-partes-se-encaixam) · [as etapas, com links](#as-etapas)
 
-- **Servidor leve:** só Python, sem dependências. Usou cerca de 60 MB de memória nos testes.
+- **Servidor leve:** só Python, sem dependências. Usou de 30 a 46 MB de memória nos testes.
 - **Agenda:** tarefas diárias ou semanais, mostrando antes quais IAs vão trabalhar.
 - **Revisão:** uma segunda IA pode conferir o resultado.
 - **Idiomas:** inglês, português e espanhol.
@@ -80,9 +77,65 @@ O Skynet verifica o trabalho antes de entregar. O esforço acompanha a tarefa:
 
 ## Instalação
 
+### O que o servidor precisa ter
+
+Um servidor pequeno na nuvem (VPS), um mini PC ou um computador antigo que fique ligado.
+
+| | Mínimo | Bom saber |
+|---|---|---|
+| Sistema | Debian 11+ ou Ubuntu 22.04+, com systemd | O instalador usa `apt` e systemd |
+| Processador | 1 núcleo | Com 2 núcleos, os vídeos dos canais ficam prontos mais rápido. Não precisa de placa de vídeo |
+| Memória | 1 GB | O Skynet usou 30 MB parado e 46 MB com tarefas por API em andamento. Montar um vídeo somou até 170 MB. O serviço nunca passa de 800 MB |
+| Disco | 10 GB | O Skynet ocupa menos de 1 MB. O resto é para o sistema, o ffmpeg, o histórico, os vídeos e as cópias temporárias de repositórios (até 400 MB cada) |
+| Programas | Python 3.9+ | Já vem nesses sistemas. O instalador adiciona o ffmpeg, usado só pelos canais |
+| Rede | Acesso à internet, de saída | Nenhuma porta para abrir no roteador ou no firewall: o Tailscale faz a conexão privada |
+
+As IAs não rodam nesse servidor, por isso ele pode ser pequeno. A exceção é o [Ollama](https://docs.ollama.com/linux) na mesma máquina: aí quem define a memória é o modelo escolhido, em geral 8 GB ou mais.
+
+Só quer dar uma olhada? `python3 server/demo.py` abre a página com dados inventados no seu próprio computador, sem instalar nada além do Python.
+
+### Como as partes se encaixam
+
+```mermaid
+flowchart TB
+  assistant["Assistente MCP<br/>(opcional)"]
+  subgraph devices["Seu celular e computadores"]
+    page["Página web"]
+  end
+  subgraph pc["Seu computador (opcional)"]
+    worker["Programa do Skynet"] --> clis["Claude Code, Codex"] --> folders["Pastas dos seus projetos"]
+  end
+  subgraph server["Seu servidor"]
+    web["Página e computadores<br/>porta 8788, privada"] --> core["Fila, agenda,<br/>orquestrador"] --> db[("Histórico<br/>criptografado")]
+  end
+  subgraph out["Serviços na internet"]
+    apis["IAs por API: DeepSeek,<br/>Qwen, Gemini, outras"]
+    github["GitHub"]
+    social["YouTube, Instagram,<br/>TikTok (canais)"]
+  end
+  page == "Tailscale" ==> web
+  worker == "Tailscale: pede tarefas" ==> web
+  assistant -. "Funnel, porta 8787, token" .-> core
+  core -- "HTTPS" --> out
+```
+
+As linhas grossas são privadas, dentro da sua rede Tailscale. É sempre o seu computador que chama o servidor, nunca o contrário. A linha pontilhada só existe se você ligar o assistente.
+
+### As etapas
+
+| Etapa | Onde | Links |
+|---|---|---|
+| 1. [Instalar o servidor](#1-servidor) e copiar a chave do histórico | Servidor | [install.sh](../server/install.sh) |
+| 2. [Abrir a página de forma privada](#2-acesso-privado) | Servidor, celular, computador | [Baixar o Tailscale](https://tailscale.com/download) · [tailscale serve](https://tailscale.com/docs/reference/tailscale-cli/serve) |
+| 3. [Conectar pelo menos uma IA](#3-conecte-pelo-menos-uma-ia): uma chave de API... | Página web | Chaves: [DeepSeek](https://platform.deepseek.com/api_keys) · [Gemini](https://aistudio.google.com/apikey) · [OpenRouter](https://openrouter.ai/keys) |
+| ...ou uma assinatura que você já paga | Seu computador | [Claude Code](https://code.claude.com/docs/en/quickstart) · [Codex](https://developers.openai.com/codex/quickstart?setup=cli) · [Python](https://www.python.org/downloads/) |
+| 4. [Começar um projeto](#projetos) a partir de um repositório do GitHub | Página web | [Seus repositórios](https://github.com/settings/repositories) |
+| 5. Opcional: [canais que publicam sozinhos](#canais-que-publicam-sozinhos) | Página web | [Chave do Gemini](https://aistudio.google.com/apikey) |
+| 6. Opcional: [pedir por um assistente](#4-opcional-pedir-por-um-assistente) | Servidor | [tailscale funnel](https://tailscale.com/docs/reference/tailscale-cli/funnel) |
+
 ### 1. Servidor
 
-Use Debian 11+ ou Ubuntu 22.04+ com 1 GB de memória, ou qualquer máquina que fique ligada.
+Em uma máquina que atenda aos [requisitos](#o-que-o-servidor-precisa-ter):
 
 ```
 git clone https://github.com/ramonck/AI-Central.git skynet
@@ -91,6 +144,8 @@ sudo bash install.sh
 ```
 
 Ele pede a senha da página web. Para escolher o fuso: `sudo SKYNET_TZ=America/Sao_Paulo bash install.sh`
+
+**Depois, guarde uma cópia da chave do histórico** em um gerenciador de senhas. Sem ela, ninguém recupera o histórico dos projetos: `sudo cat /etc/skynet/history.key`
 
 ### 2. Acesso privado
 
