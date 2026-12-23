@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from checks import broken, changes, run_tests, snapshot, syntax
-from commands import ANSWERS, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, get_pictures, message, muse_command, picture_files
+from commands import ANSWERS, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, codex_search, get_pictures, message, muse_command, picture_files
 from copies import Copy, undo
 from edits import FORMAT, MAX_RESULT, save_edits
 from project import excerpts, is_big, overview, project_map, real_places, redact
@@ -176,7 +176,7 @@ def work(server, c, programs, t, p):
             instructions = Path(temp) / "instructions.md"
             instructions.write_text(system, "utf-8")
             cmd = codex_command(programs["codex"], c["codex_off"], instructions, t["web"], t["level"], picture_files(temp, pictures),
-                                c.get("codex_web") if t["web"] else None)
+                                codex_search(programs["codex"], temp) if t["web"] else None)
         else:
             cmd = claude_command(programs["claude"], t["edit"], p.get("web") is True if p else t["web"], t.get("model"), bool(p), t["level"], pictures=bool(pictures))
         if p:

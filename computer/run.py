@@ -78,7 +78,8 @@ def run(server, c, t, cmd, folder, prompt):
                 if item.get("type") == "agent_message":
                     final = item.get("text")
                 elif item.get("type") == "web_search":
-                    state["action"], state["searched"] = "WebSearch", True
+                    state["action"] = "WebSearch"
+                    state["searched"] |= kind == "item.completed" and (item.get("action") or {}).get("type", "search") != "other"
             elif kind == "turn.completed":
                 u = e.get("usage") or {}
                 tokens += int(u.get("input_tokens") or 0) + int(u.get("output_tokens") or 0)

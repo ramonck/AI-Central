@@ -106,18 +106,23 @@ def codex_refuses(program, off):
     return next((line.strip() for line in r.stderr.splitlines() if re.match(r"\s*error\b", line, re.I)), "")
 
 
-def codex_web_model(program):
-    """The best model that searches the web by itself, or None for the usual one. The newest models only search by running code,
-    in a host that Skynet keeps off, and then they answer without having searched."""
+def codex_search(program, folder):
+    """The newest models search the web only by running code, in a host that Skynet keeps off, and then answer without having searched.
+    This is Codex's own list of models, saved asking for the search as a plain tool. None when there is nothing to change."""
     try:
         out = subprocess.run([program, "debug", "models"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout
-        able = [m for m in json.loads(out)["models"] if m.get("visibility") == "list" and m.get("web_search_tool_type") and m.get("tool_mode") in (None, "direct")]
-        return min(able, key=lambda m: m["priority"])["slug"] if able else None
+        found = json.loads(out)
+        changed = [m for m in found["models"] if m.get("tool_mode") not in (None, "direct")]
+        for m in changed:  # the first alone is refused by the service
+            m.update(tool_mode="direct", use_responses_lite=False)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
         return None
+    path = Path(folder) / "models.json"
+    path.write_text(json.dumps(found), "utf-8")
+    return path if changed else None
 
 
-def codex_command(program, off, instructions, web, level, pictures=(), model=None):
+def codex_command(program, off, instructions, web, level, pictures=(), models=None):
     a = [program, "exec"]
     for feature in off:
         a += ["--disable", feature]
@@ -130,8 +135,8 @@ def codex_command(program, off, instructions, web, level, pictures=(), model=Non
                     "skills.include_instructions=false", "include_permissions_instructions=false", "include_environment_context=false",
                     "include_apps_instructions=false"):
         a += ["-c", setting]
-    if model:
-        a += ["-m", model]
+    if models:
+        a += ["-c", "model_catalog_json=" + json.dumps(str(models))]
     for path in pictures:
         a += ["--image=" + str(path)]
     return a + ["-"]

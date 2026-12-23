@@ -16,7 +16,7 @@ from pathlib import Path
 
 from browser import find_browser, test_page
 from checks import RUNNING, kill
-from commands import codex_features, codex_refuses, codex_web_model, muse_ready
+from commands import codex_features, codex_refuses, muse_ready
 from job import chore, execute
 from programs import find, signed_out
 from project import git_program, github_name, missing_for_edits, redact
@@ -99,8 +99,6 @@ def main():
             if refused:
                 print("Note: ChatGPT will not be used, because this Codex version refuses an option Skynet needs. Update the ChatGPT app or Codex.", refused)
                 del programs["codex"]
-            else:
-                c["codex_web"] = codex_web_model(programs["codex"])
     if "muse" in programs and not (muse_ready(programs["muse"]) and muse_plan(programs["muse"])):
         print("Note: Muse Code will not be used. This account has no Muse Code plan: https://dev.meta.ai/docs/muse-code/subscriptions" if no_muse_plan(programs["muse"]) else
               "Note: Muse Code will not be used. It needs a recent version, signed in with a subscription (muse login), not an API key.")

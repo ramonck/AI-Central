@@ -97,24 +97,24 @@ class Worker(unittest.TestCase):
             self.assertIn("agents", refuses("Error: unknown configuration field `agents.enabled` for -c/--config.\n"))
         self.assertEqual(commands.codex_refuses(str(Path(d, "gone")), []), "FileNotFoundError")
 
-    def test_codex_searches_with_a_model_that_can(self):
-        models = [{"slug": "newest", "priority": 1, "visibility": "list", "web_search_tool_type": "text", "tool_mode": "code_mode_only"},
-                  {"slug": "secret", "priority": 2, "visibility": "hide", "web_search_tool_type": "text"},
-                  {"slug": "older", "priority": 9, "visibility": "list", "web_search_tool_type": "text"},
-                  {"slug": "good", "priority": 5, "visibility": "list", "web_search_tool_type": "text", "tool_mode": None}]
-
-        def pick(text):
-            with mock.patch.object(commands.subprocess, "run", lambda cmd, **k: mock.Mock(stdout=text)):
-                return commands.codex_web_model("codex")
-        self.assertEqual(pick(json.dumps({"models": models})), "good")
-        for nothing in (json.dumps({"models": models[:2]}), "", "[]", "error: unrecognized subcommand"):
-            self.assertIsNone(pick(nothing))
-        with_model = commands.codex_command("codex", [], "i.md", True, "simple", (), "good")
-        self.assertEqual(with_model[with_model.index("-m") + 1], "good")
+    def test_codex_searches_with_its_terminal_off(self):
+        models = [{"slug": "newest", "tool_mode": "code_mode_only", "use_responses_lite": True}, {"slug": "older", "use_responses_lite": True}]
+        with tempfile.TemporaryDirectory() as d:
+            def look(text):
+                with mock.patch.object(commands.subprocess, "run", lambda cmd, **k: mock.Mock(stdout=text)):
+                    return commands.codex_search("codex", d)
+            path = look(json.dumps({"models": models}))
+            self.assertEqual(json.loads(path.read_text("utf-8"))["models"], [{"slug": "newest", "tool_mode": "direct", "use_responses_lite": False}, models[1]])
+            for nothing in (json.dumps({"models": models[1:]}), "", "[]", "error: unrecognized subcommand"):
+                self.assertIsNone(look(nothing))
+            command = commands.codex_command("codex", commands.CODEX_OFF, "i.md", True, "simple", (), path)
+        self.assertIn("model_catalog_json=" + json.dumps(str(path)), command)
+        self.assertEqual(command[command.index("code_mode_host") - 1], "--disable")
 
     def test_an_answer_without_the_search_is_not_done(self):
         answer = {"type": "item.completed", "item": {"type": "agent_message", "text": "Python 3.9"}}
-        search = {"type": "item.completed", "item": {"type": "web_search", "query": "python"}}
+        search = {"type": "item.completed", "item": {"type": "web_search", "query": "python", "action": {"type": "search"}}}
+        begun = {"type": "item.started", "item": {"type": "web_search", "query": "", "action": {"type": "other"}}}
 
         def ask(web, *events):
             code = "import sys; sys.stdin.read(); print(sys.argv[1])"
@@ -122,7 +122,7 @@ class Worker(unittest.TestCase):
             return run.run(None, {}, t, [sys.executable, "-c", code, "\n".join(map(json.dumps, events))], None, "x")
         self.assertEqual(ask(True, search, answer)[:2], ("done", "Python 3.9"))
         self.assertEqual(ask(False, answer)[:2], ("done", "Python 3.9"))
-        status, text = ask(True, answer)[:2]
+        status, text = ask(True, begun, answer)[:2]
         self.assertEqual(status, "failed")
         self.assertIn("without searching", text)
         self.assertIn("Python 3.9", text)
