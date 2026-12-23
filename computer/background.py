@@ -26,9 +26,9 @@ DESKTOP = Path.home() / ".config/autostart" / f"{LABEL}.desktop"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
-def lock():
+def lock(folder=HOME):
     """The running copy holds this lock, and the system frees it even after a crash. Returns None if another copy has it."""
-    f = open(HOME / "lock", "a+")
+    f = open(folder / "lock", "a+")
     try:
         if WINDOWS:
             import msvcrt
@@ -79,12 +79,12 @@ def run():
     """Keep the worker alive until the file `stop` appears. A worker that fails is tried again every minute."""
     stop, log = HERE / "stop", HERE / "log.txt"
     stop.unlink(missing_ok=True)
-    held = lock()
+    held = lock(HERE)
     for _ in range(20):  # `status` holds the lock for an instant
         if held:
             break
         time.sleep(0.25)
-        held = lock()
+        held = lock(HERE)
     if not held:
         return
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
