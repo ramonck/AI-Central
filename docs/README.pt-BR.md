@@ -10,7 +10,7 @@ Funciona com uma IA só ou com várias. Nenhuma é obrigatória.
 
 **Como montar:** [o que o servidor precisa ter](#o-que-o-servidor-precisa-ter) · [como as partes se encaixam](#como-as-partes-se-encaixam) · [as etapas, com links](#as-etapas)
 
-- **Servidor leve:** só Python, sem dependências. Nos testes, usou 33 MB de memória com uma pessoa e 61 MB com 50 contas.
+- **Servidor leve:** só Python, sem dependências. Nos testes, usou 34 MB de memória com uma pessoa e 66 MB com 50 contas.
 - **Arquivos no pedido:** fotos, PDF, Word, Excel, PowerPoint e texto, até 25 MB cada, pelo botão, arrastando ou colando, também no celular. A IA recebe só o texto que importa para o pedido, e imagens vão só para uma IA que provou que enxerga. Os arquivos ficam criptografados, são só de quem anexou e são apagados junto com a tarefa (30 dias) ou com o agendamento que os usa.
 - **Agenda:** tarefas diárias ou semanais, mostrando antes quais IAs vão trabalhar.
 - **Revisão:** uma segunda IA pode conferir o resultado.
@@ -152,7 +152,7 @@ Um servidor pequeno na nuvem (VPS), um mini PC ou um computador antigo que fique
 |---|---|---|
 | Sistema | Debian 11+ ou Ubuntu 22.04+, com systemd | O instalador usa `apt` e systemd |
 | Processador | 1 núcleo | Com 2 núcleos, os vídeos dos canais ficam prontos mais rápido. Não precisa de placa de vídeo |
-| Memória | 1 GB | Parado, o Skynet usou 33 MB com uma pessoa e 61 MB com 50 contas. Textos, arquivos e vídeos grandes são lidos do disco em partes. Montar um vídeo somou até 170 MB, um de cada vez. O serviço nunca passa de 800 MB |
+| Memória | 1 GB | Parado, o Skynet usou 34 MB com uma pessoa e 66 MB com 50 contas, e 79 MB com 49 delas fazendo tarefas. Textos, arquivos e vídeos grandes são lidos do disco em partes. Montar um vídeo somou até 170 MB, um de cada vez. O serviço nunca passa de 800 MB |
 | Disco | 10 GB | O Skynet ocupa menos de 1 MB. O resto é para o sistema, o ffmpeg, o histórico, os vídeos e as cópias temporárias de repositórios (até 400 MB cada) |
 | Programas | Python 3.9+ | Já vem nesses sistemas. O instalador adiciona o ffmpeg, usado só pelos canais |
 | Rede | Acesso à internet, de saída | Nenhuma porta para abrir no roteador ou no firewall: o Tailscale faz a conexão privada |

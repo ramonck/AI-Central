@@ -10,7 +10,7 @@ Funciona con una sola IA o con varias. Ninguna es obligatoria.
 
 **Cómo montarlo:** [qué necesita el servidor](#qué-necesita-el-servidor) · [cómo encajan las partes](#cómo-encajan-las-partes) · [los pasos, con enlaces](#los-pasos)
 
-- **Servidor ligero:** solo Python, sin dependencias. En las pruebas usó 33 MB de memoria con una persona y 61 MB con 50 cuentas.
+- **Servidor ligero:** solo Python, sin dependencias. En las pruebas usó 34 MB de memoria con una persona y 66 MB con 50 cuentas.
 - **Archivos en el pedido:** fotos, PDF, Word, Excel, PowerPoint y texto, hasta 25 MB cada uno, con el botón, arrastrando o pegando, también en el teléfono. La IA recibe solo el texto que importa para el pedido, y las imágenes van solo a una IA que demostró que ve. Los archivos se cifran, son solo de quien los adjuntó y se borran con su tarea (30 días) o con la agenda que los usa.
 - **Agenda:** tareas diarias o semanales, mostrando antes qué IA trabajarán.
 - **Revisión:** una segunda IA puede comprobar el resultado.
@@ -152,7 +152,7 @@ Un servidor pequeño en la nube (VPS), un mini PC o una computadora vieja que qu
 |---|---|---|
 | Sistema | Debian 11+ o Ubuntu 22.04+, con systemd | El instalador usa `apt` y systemd |
 | Procesador | 1 núcleo | Con 2 núcleos, los videos de los canales se hacen más rápido. No necesita tarjeta gráfica |
-| Memoria | 1 GB | En reposo, Skynet usó 33 MB con una persona y 61 MB con 50 cuentas. Los textos, archivos y videos grandes se leen del disco por partes. Hacer un video sumó hasta 170 MB, uno a la vez. El servicio nunca pasa de 800 MB |
+| Memoria | 1 GB | En reposo, Skynet usó 34 MB con una persona y 66 MB con 50 cuentas, y 79 MB con 49 de ellas haciendo tareas. Los textos, archivos y videos grandes se leen del disco por partes. Hacer un video sumó hasta 170 MB, uno a la vez. El servicio nunca pasa de 800 MB |
 | Disco | 10 GB | Skynet ocupa menos de 1 MB. El resto es para el sistema, ffmpeg, el historial, los videos y las copias temporales de repositorios (hasta 400 MB cada una) |
 | Programas | Python 3.9+ | Ya viene en estos sistemas. El instalador añade ffmpeg, que solo usan los canales |
 | Red | Acceso a internet, de salida | Ningún puerto que abrir en el router o el firewall: Tailscale hace la conexión privada |
