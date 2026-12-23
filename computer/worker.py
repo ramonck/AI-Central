@@ -21,12 +21,11 @@ from pathlib import Path
 from browser import find_browser, test_page
 from checks import AI_KEYS, changes, kill, run_tests, snapshot, syntax
 from commands import ESCALATE, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, codex_features
-from edits import FORMAT, Rejected, apply_edits
+from edits import FORMAT, MAX_RESULT, save_edits
 from project import describe, excerpts, github_name, is_big, project_map, real_places, redact
 
 HERE = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
-MAX_RESULT = 200_000
 QUOTA = re.compile(r"(hit|reached) your (?:\w+ ){0,3}limit|usage limit|out of (?:extra )?(?:usage|credits)", re.I)
 
 
@@ -161,13 +160,6 @@ def work(server, c, programs, t):
             status, text, _, _ = save_edits(c["projects"][t["project"]]["folder"], text)
         text = redact(text)[:MAX_RESULT]
     return status, text, tokens, resets
-
-
-def save_edits(folder, text):
-    try:
-        return "done", redact(apply_edits(folder, text))[:MAX_RESULT], 0, None
-    except Rejected as e:
-        return "rejected", f"No file was changed: {e}.", 0, None
 
 
 def run(server, c, t, cmd, folder, prompt):
