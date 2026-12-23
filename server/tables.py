@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS history(
   id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER, task_id INTEGER, kind TEXT, author TEXT, text TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS github(login TEXT, token TEXT);
 CREATE INDEX IF NOT EXISTS history_project ON history(project_id, id);
+CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, key TEXT, place TEXT, kind TEXT, size INTEGER, chars INTEGER,
+  pictures INTEGER, part INTEGER, created REAL);
+CREATE TABLE IF NOT EXISTS attached(file INTEGER, task INTEGER, schedule INTEGER, creation INTEGER);
+CREATE INDEX IF NOT EXISTS attached_task ON attached(task);
+CREATE TABLE IF NOT EXISTS vision(ai TEXT PRIMARY KEY, model TEXT, sees INTEGER);
 CREATE TABLE IF NOT EXISTS tokens(name TEXT PRIMARY KEY, type TEXT, hash TEXT);
 CREATE TABLE IF NOT EXISTS computers(name TEXT PRIMARY KEY, projects TEXT, vias TEXT, beat REAL);
 CREATE TABLE IF NOT EXISTS chores(id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER, project TEXT, what TEXT, tasks TEXT, tests INTEGER, sent REAL);
@@ -54,6 +59,6 @@ COLUMNS = (  # added after the first version
     # see parallel.py
     ("tasks", "grp INTEGER"), ("tasks", "part INTEGER"), ("tasks", "parts INTEGER"), ("tasks", "needs TEXT"), ("tasks", "rules TEXT"),
     ("projects", "prep TEXT"), ("projects", "ready TEXT"), ("projects", "measured REAL"), ("computers", "slots INTEGER DEFAULT 1"), ("computers", "can TEXT DEFAULT ''"),
-    ("creations", "parts TEXT"), ("tasks", "creation INTEGER"), ("tasks", "step TEXT"),  # a stage of a creation
+    ("creations", "parts TEXT"), ("tasks", "pictures INTEGER DEFAULT 0"), ("tasks", "creation INTEGER"), ("tasks", "step TEXT"),  # a stage of a creation
     ("tasks", "shared INTEGER"), ("tasks", "delivered INTEGER DEFAULT 0"),  # a request in a project of another person
     ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"), ("ais", "price_in REAL"), ("ais", "price_out REAL"))

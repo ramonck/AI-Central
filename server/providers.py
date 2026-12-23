@@ -36,6 +36,7 @@ MAX_SECONDS = 600
 # status: (code the page translates, message)
 WHY = {400: ("api_model", "request refused; check the model name"), 401: ("api_key", "key rejected"), 403: ("api_key", "key without permission"),
        402: ("api_credit", "no credits or key limit reached"), 404: ("api_model", "model not found"),
+       415: ("api_model", "request refused"), 422: ("api_model", "request refused; check the model name"),
        429: ("api_limit", "limit reached or too many requests")}
 
 
@@ -110,8 +111,10 @@ def list_models(url, key):
     return sorted(set(names), key=str.lower)[:1000] or None
 
 
-def chat(provider, url, key, model, system, prompt, level="medium"):
-    """Returns (text, cut, usage). cut: the provider stopped before the end."""
+def chat(provider, url, key, model, system, prompt, level="medium", pictures=()):
+    """Returns (text, cut, usage). cut: the provider stopped before the end. pictures: [(type, base64)]."""
+    if pictures:
+        prompt = [{"type": "image_url", "image_url": {"url": f"data:{kind};base64,{data}"}} for kind, data in pictures] + [{"type": "text", "text": prompt}]
     messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
     limit = "max_completion_tokens" if provider in ("openai", "kimi", "kimi-china") else "max_tokens"
     extra = {limit: OUTPUT_TOKENS[level]}

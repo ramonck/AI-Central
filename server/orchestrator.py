@@ -4,6 +4,7 @@ import os
 import re
 import time
 
+import vision
 from balance import full_until, strains
 from core import KINDS, LEVELS, OFFLINE_AFTER, Refused, one, sql
 from costs import cap, spent
@@ -34,19 +35,32 @@ def computers():
              "vias": json.loads(c["vias"]), "slots": c["slots"] or 1, "can": (c["can"] or "").split()} for c in sql("SELECT * FROM computers ORDER BY name")]
 
 
+def blind(ai=None):
+    if any(ai is None or a["name"] == ai["name"] for a in vision.unknown()):
+        raise Refused("vision_wait", "Finding out which of your AIs can see pictures. Try again in a few seconds.")
+    raise Refused("no_vision", "None of your connected AIs can see pictures. Connect one that can, such as Gemini, OpenAI or Claude on your computer, "
+                  "or remove the picture.")
+
+
 def choose(kind, level, project=None, computer=None, ai=None, exclude=None, urgent=False, created=None, edit=False,
-           skip=(), keep=None):
+           skip=(), keep=None, see=False):
     """Pick from whatever is available, one AI or many. Order: ready and already paid for, then waiting
-    for one of those, then pay per use. `skip`: already failed at this task. `keep`: has it now, and stays unless another is clearly better."""
+    for one of those, then pay per use. `skip`: already failed at this task. `keep`: has it now, and stays unless another is clearly better.
+    `see`: the request has pictures, so only an AI that sees them can do it."""
     now, pcs = time.time(), [c for c in computers() if computer in (None, c["name"])]
     if project:
         pcs = [c for c in pcs if any(p["name"] == project for p in c["projects"])]
     shared = project and any(p.get("patch") if edit else p["share"] for c in pcs for p in c["projects"] if p["name"] == project)
 
+    def runs(a, c):
+        return a["via"] in c["vias"] and (not see or vision.handed(a["via"], c["vias"]))
+
     def usable(a):
         """Can this AI ever do it with the current setup?"""
+        if see and not (a["sees"] if a["via"] == "api" else any(runs(a, c) for c in pcs)):
+            return False
         if a["via"] == "claude" or not project or shared:  # other AIs only see excerpts, and only of shared projects
-            return has_key(a) if a["via"] == "api" else any(a["via"] in c["vias"] for c in pcs)
+            return has_key(a) if a["via"] == "api" else any(runs(a, c) for c in pcs)
         return False
 
     if ai:
@@ -55,10 +69,17 @@ def choose(kind, level, project=None, computer=None, ai=None, exclude=None, urge
             raise Refused("ai_disabled", f"{ai} is disabled.")
         if row["via"] == "api" and not has_key(row):
             raise Refused("no_key", "The key of this provider is missing on the server.")
+        row = next(a for a in ais() if a["name"] == row["name"])
+        if see and not usable(row) and (row["sees"] is not None or row["via"] != "api"):
+            raise Refused("ai_blind", f"{ai} cannot see pictures. Choose another AI or leave it on automatic.")
+        if see and not usable(row):
+            blind(row)
         if project and not usable(row):
             raise Refused("needs_share", f"{ai} cannot open this project. AIs other than Claude need a project marked as shared.")
         return ai
     able = [a for a in ais() if a["enabled"] and a["name"] != exclude and a["name"] not in skip and (exclude or kind in a["kinds"]) and usable(a)]
+    if see and not able and not skip:
+        blind()
     back = {a["name"]: max(a["paused_until"], full_until(a, level)) for a in able}
     funded, strain = [a for a in able if back[a["name"]] < now], strains(level)
 
@@ -73,7 +94,7 @@ def choose(kind, level, project=None, computer=None, ai=None, exclude=None, urge
         return round(10 * (strain.get(a["name"], 0) + worse)) - (a["name"] == keep), bool(worse)
 
     def ready(a):
-        needs = [c for c in pcs if c["online"] and (a["via"] == "api" or a["via"] in c["vias"])]
+        needs = [c for c in pcs if c["online"] and (a["via"] == "api" or runs(a, c))]
         return bool(needs) or (a["via"] == "api" and not project)
 
     included = sorted((a for a in funded if not a["paid"]), key=turn if project else lambda a: (*fit(a), *turn(a)))
@@ -138,11 +159,11 @@ def locator(t):
     return min(able, key=lambda a: (a["paid"], a["priority"])) if able else None
 
 
-def plan(project, kind, prompt="", ai=None, review=False, level=None, computer=None, urgent=False, edit=False):
+def plan(project, kind, prompt="", ai=None, review=False, level=None, computer=None, urgent=False, edit=False, see=False):
     if kind not in KINDS or (level and level not in LEVELS) or not isinstance(review, bool) or not isinstance(urgent, bool):
         raise Refused("bad_request", "Invalid kind, level, review or urgent.")
     level = level or guess_level(prompt, kind)
-    who = choose(kind, level, project, computer, ai, urgent=urgent, edit=edit)
+    who = choose(kind, level, project, computer, ai, urgent=urgent, edit=edit, see=see)
     return {"ai": who, "reviewer": choose(kind, "medium", exclude=who, urgent=urgent) if review else None, "level": level}
 
 
@@ -183,7 +204,7 @@ def reassess():
                 new = choose(t["kind"], "medium", exclude=t["ai"], urgent=bool(t["urgent"]), created=t["created"], keep=t["reviewer"])
             else:
                 new = choose(t["kind"], t["level"], t["project"], t["computer"], urgent=bool(t["urgent"]), created=t["created"],
-                             edit=bool(t["edit"]), skip=gave_up(t), keep=t["ai"])
+                             edit=bool(t["edit"]), skip=gave_up(t), keep=t["ai"], see=bool(t["pictures"]))
         except Refused:
             continue
         column = "reviewer" if reviewing else "ai"

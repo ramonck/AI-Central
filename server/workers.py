@@ -1,10 +1,12 @@
 """What the computers call: next task, heartbeat, report."""
 import json
 import time
+from itertools import islice
 
 import github
 import optimize
 from api import ask_api
+from attachments import pictures_for
 from balance import full_until
 from core import Refused, VALID_NAME, lock, one, sql
 from costs import record_quota, record_usage
@@ -13,6 +15,7 @@ from parallel import held
 from talk import CENTRAL, say
 from team import PLANS, known_ai
 from tasks import finish, full_prompt, housekeeping
+from vision import handed
 
 def next_task(pc, projects, vias, slots=1, can=()):
     """Record that a computer is alive and hand it the next task it can do.
@@ -32,7 +35,7 @@ def next_task(pc, projects, vias, slots=1, can=()):
 def pick_task(pc, projects, vias, slots, can):
     housekeeping()
     slots, can = slots if type(slots) is int and 1 <= slots <= 8 else 1, [w for w in ("measure", "undo", "rules") if isinstance(can, (list, tuple)) and w in can]
-    vias = [v for v in PLANS if isinstance(vias, list) and v in vias]
+    vias = [v for v in (*PLANS, "pictures") if isinstance(vias, list) and v in vias]  # pictures: this version of the worker can hand them to the AI
     clean = [{"name": p["name"], "edit": p.get("edit") is True, "share": p.get("share") is True,
               "patch": p.get("patch") is True} for p in projects
              if VALID_NAME.match(str(p.get("name", ""))) or github.name_of(p.get("name"))]
@@ -63,6 +66,9 @@ def pick_task(pc, projects, vias, slots, can):
             level = check_level(t) if reviewing else t["level"]
             if not ai or (ai["via"] not in vias and not gather) or full_until(ai, level) > time.time():
                 continue
+            see = 0 if reviewing or gather else t["pictures"]
+            if see and not handed(ai["via"], vias):
+                continue
             if project and ai["via"] != "claude" and project not in (patchable if t["edit"] else shared):
                 continue
             if project and (project not in allowed or (t["edit"] and not allowed[project]) or t["computer"] not in (None, pc)):
@@ -72,7 +78,7 @@ def pick_task(pc, projects, vias, slots, can):
             finder = locator(t) if project and t["files"] is None else None
             if finder and finder["via"] == "claude":
                 finder = {"via": "claude", "model": model_for(finder["name"], "simple")} if "claude" in vias else None
-            return {"id": t["id"], "via": ai["via"], "locator": finder and {"via": finder["via"], "model": finder["model"]}, "gather": gather,
+            return {"id": t["id"], "via": ai["via"], "locator": finder and {"via": finder["via"], "model": finder["model"]}, "gather": gather, "pictures": bool(see),
                     "project": project, "prompt": full_prompt(t), "words": t["prompt"], "rules": rules, "edit": bool(t["edit"]) and not reviewing,
                     "level": level, "model": model_for(name, level), "web": not project and not reviewing and t["kind"] == "research"}
     return None
@@ -104,6 +110,13 @@ def locate(pc, task_id, files_map):
     sql("UPDATE tasks SET cost=cost+?, tokens=tokens+? WHERE id=?", cost or 0, tokens, task_id)
     say(task_id, finder["name"], t["ai"], "locate", text, None, tokens, cost, time.time() - began)
     return text[:3000]
+
+
+def picture(pc, task_id, n):
+    """Picture number n of the task this computer is doing now, and of no other. None after the last."""
+    t = one("SELECT * FROM tasks WHERE id=? AND executor=? AND status='running' AND stage='do'", task_id, pc)
+    found = next(islice(pictures_for(task_id), whole(n), None), None) if t and t["pictures"] else None
+    return found and {"type": found[0], "data": found[1]}
 
 
 def whole(n):

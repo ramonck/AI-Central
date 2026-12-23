@@ -4,6 +4,7 @@ import re
 import time
 
 import history
+from attachments import text_for
 from core import lock, one, sql
 from orchestrator import ASK, WAIT, checker, is_shared, reassess
 from talk import CENTRAL, OWNER, say
@@ -38,7 +39,8 @@ def check_prompt(t):
     spec = one("SELECT spec FROM projects WHERE id=?", t["project_id"]) if t["project_id"] and t["purpose"] != "spec" and trusted else None
     if spec and spec["spec"]:
         rules += f"\n\nPROJECT SPEC (judge only the parts this request touches):\n{clip(spec['spec'], 6000)}"
-    return f"{CHECK}\n\nREQUEST:\n{SPEC_ONLY if t['purpose'] == 'spec' else ''}{clip(t['prompt'], 6000)}{rules}\n\nWORK:\n{clip(t['result'], 60_000 if t['criteria'] else 12_000)}{changes}"
+    given = "\n\n" + text_for(t, 8000).strip() if trusted else ""
+    return f"{CHECK}\n\nREQUEST:\n{SPEC_ONLY if t['purpose'] == 'spec' else ''}{clip(t['prompt'], 6000)}{rules}{given}\n\nWORK:\n{clip(t['result'], 60_000 if t['criteria'] else 12_000)}{changes}"
 
 
 def fix_prompt(t):

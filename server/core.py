@@ -42,6 +42,7 @@ SECRET = {
     "channels": ("idea", "story", "style", "characters"),
     "episodes": ("script", "notes", "problem", "links"),
     "accounts": ("keys",),
+    "files": ("name", "key"),
     "about": ("text",),
     "devices": ("address",),
 }

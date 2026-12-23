@@ -81,7 +81,7 @@ def main():
     if not programs and not browser and not any(p["share"] for p in c["projects"].values()):
         sys.exit("Nothing to do here: install Claude Code, Codex or Muse Code and log in, or mark a project as shared for API AIs.")
     server, warned, c["reader"] = Server(c), False, Reader(programs, c.get("codex_off"))
-    hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": list(programs),
+    hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": [*programs, *(["pictures"] if {"claude", "codex"} & set(programs) else [])],
              "browser": bool(browser), "slots": c["parallel"], "can": CAN}
     places = threading.Semaphore(c["parallel"])
     print(f"Worker running. AIs: {', '.join(programs) or 'none (API AIs only)'}. Projects: {', '.join(c['projects']) or 'none'}. Ctrl+C to stop.", flush=True)

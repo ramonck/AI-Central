@@ -8,6 +8,7 @@ from costs import cap, spent
 from orchestrator import WAIT, check_level, choose, computers, gave_up
 from parallel import held
 from team import known_ai
+from vision import handed
 
 
 def waiting(t):
@@ -28,7 +29,7 @@ def waiting(t):
         if ai["paid"] and spent() >= cap():
             return {"code": "cap", "ai": name}
         return {"code": "turn", "ai": name} if one("SELECT COUNT(*) n FROM tasks WHERE status='running' AND executor IS NULL")["n"] >= AT_ONCE else None
-    able = [c for c in computers() if (applying or ai["via"] == "api" or ai["via"] in c["vias"]) and (reviewing or t["computer"] in (None, c["name"]))
+    able = [c for c in computers() if (applying or ai["via"] == "api" or ai["via"] in c["vias"] and (reviewing or not t["pictures"] or handed(ai["via"], c["vias"]))) and (reviewing or t["computer"] in (None, c["name"]))
             and (not project or any(p["name"] == project and (p["edit"] or not t["edit"]) for p in c["projects"]))]
     if not able:
         return {"code": "no_computer", "ai": name}
@@ -40,7 +41,8 @@ def waiting(t):
     if not applying and not ai["paid"] and (t["review"] if reviewing else not t["pinned"]):  # after WAIT, choose() may hand it to a pay-per-use AI
         try:
             other = choose(t["kind"], "medium" if reviewing else t["level"], project, None if reviewing else t["computer"],
-                           exclude=t["ai"] if reviewing else None, urgent=True, edit=bool(t["edit"]) and not reviewing, skip=() if reviewing else gave_up(t))
+                           exclude=t["ai"] if reviewing else None, urgent=True, edit=bool(t["edit"]) and not reviewing, skip=() if reviewing else gave_up(t),
+                           see=bool(t["pictures"]) and not reviewing)
             if known_ai(other)["paid"]:
                 out.update(then=other, until=t["created"] + WAIT)
         except Refused:

@@ -1,11 +1,15 @@
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import common  # noqa: F401
 import commands
+import job
 import project
+import worker
 
 
 class Worker(unittest.TestCase):
@@ -37,6 +41,26 @@ class Worker(unittest.TestCase):
         self.assertIn("def charge", e)
         for bad in ("abcdef123456", "OUTSIDE", "TOPSECRET", "nothing here"):
             self.assertNotIn(bad, e)
+
+    def test_pictures_reach_each_tool_without_opening_anything(self):
+        class Server:
+            def call(self, route, d, timeout=0):
+                return {"picture": {"type": "image/png", "data": "AAEC"} if d["n"] < 2 else None}
+        seen = []
+
+        def run(server, c, t, cmd, folder, prompt):
+            seen.append((cmd, prompt, [Path(a[8:]).read_bytes() for a in cmd if a.startswith("--image=")]))
+            return "done", "ok", 1, None
+        t = {"id": 1, "project": None, "edit": False, "web": False, "level": "simple", "prompt": "x", "pictures": True}
+        c = {"projects": {}, "codex_off": commands.CODEX_OFF}
+        with mock.patch.object(job, "run", run):
+            for via in ("claude", "codex"):
+                self.assertEqual(job.work(Server(), c, {"claude": "claude", "codex": "codex"}, dict(t, via=via), None)[0], "done")
+        content = json.loads(seen[0][1])["message"]["content"]
+        self.assertEqual([p["type"] for p in content], ["image", "image", "text"])
+        self.assertIn("stream-json", seen[0][0][seen[0][0].index("--input-format") + 1])
+        self.assertEqual(seen[0][0][seen[0][0].index("--tools") + 1], "")
+        self.assertEqual((seen[1][1], seen[1][2]), ("x", [b"\0\1\2"] * 2))
 
     def test_no_terminal(self):
         a = commands.claude_command("claude", True, False)

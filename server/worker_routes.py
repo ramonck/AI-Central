@@ -3,7 +3,7 @@ import creation
 import optimize
 from core import Gone, Refused, acting
 from costs import record_quota, record_quotas
-from workers import heartbeat, locate, next_task, report
+from workers import heartbeat, locate, next_task, picture, report
 
 REPORT = ("result", "tokens", "resets", "problems", "diff", "tested", "untouched", "limit")
 
@@ -36,6 +36,8 @@ class Computers:
             return creation.act("/ran", d)
         if self.path == "/worker/beat":
             return {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))}
+        if self.path == "/worker/picture":
+            return {"picture": picture(pc, d.get("id"), d.get("n"))}
         if self.path == "/worker/locate":
             return {"places": locate(pc, d.get("id"), d.get("map"))}
         if self.path == "/worker/chore":

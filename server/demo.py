@@ -112,6 +112,7 @@ def main():
     save_ai("Qwen", "qwen-demo", ["text", "code"], "simple", 3, "demo", True, None, 0.2, 0.6)
     save_ai("DeepSeek", "deepseek-demo", ["text", "code"], "hard", 2, "demo", True, None, 0.4, 1.6)
     save_ai("Kimi", "kimi-demo", ["text", "research"], "medium", 1, "demo", True, None, 0.5, 2)
+    core.sql("INSERT INTO vision VALUES('Kimi','kimi-demo',1),('DeepSeek','deepseek-demo',0),('Qwen','qwen-demo',0)")
     next_task("notebook", [{"name": "loja", "edit": True}], ["claude"])
     core.sql("UPDATE computers SET beat=1")  # this computer is off, so its task explains why it waits
     core.sql("UPDATE ais SET kinds='code' WHERE name='Claude'")

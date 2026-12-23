@@ -11,6 +11,7 @@ Funciona com uma IA só ou com várias. Nenhuma é obrigatória.
 **Como montar:** [o que o servidor precisa ter](#o-que-o-servidor-precisa-ter) · [como as partes se encaixam](#como-as-partes-se-encaixam) · [as etapas, com links](#as-etapas)
 
 - **Servidor leve:** só Python, sem dependências. Nos testes, usou 33 MB de memória com uma pessoa e 61 MB com 50 contas.
+- **Arquivos no pedido:** fotos, PDF, Word, Excel, PowerPoint e texto, até 25 MB cada, pelo botão, arrastando ou colando, também no celular. A IA recebe só o texto que importa para o pedido, e imagens vão só para uma IA que provou que enxerga. Os arquivos ficam criptografados, são só de quem anexou e são apagados junto com a tarefa (30 dias) ou com o agendamento que os usa.
 - **Agenda:** tarefas diárias ou semanais, mostrando antes quais IAs vão trabalhar.
 - **Revisão:** uma segunda IA pode conferir o resultado.
 - **Idiomas:** inglês, português e espanhol.

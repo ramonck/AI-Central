@@ -2,6 +2,7 @@
 import time
 from datetime import datetime
 
+import attachments
 import balance
 import channels
 import created
@@ -30,7 +31,9 @@ def state():
             "COALESCE(SUM(tokens),0) t, COALESCE(SUM(check_tokens),0) ct, COALESCE(SUM(check_cost),0) cc FROM tasks WHERE status='done' AND created>=?", start)
     schedules = [dict(s, plan=s["plan"] and explain(s["plan"])) for s in list_schedules()]
     tasks = [dict(t) for t in sql(f"SELECT {columns} FROM tasks WHERE chat<2 ORDER BY id DESC LIMIT 60")]
+    given = attachments.named("task", [t["id"] for t in tasks])
     for t in tasks:
+        t["attached"] = given.get(t["id"], [])
         t["waiting"] = waiting(find_task(t["id"])) if t["status"] == "queued" else None
     return {
         "now": time.time(), "computers": [c for c in computers() if c["name"] != github.HERE], "ais": ais(), "schedules": schedules,

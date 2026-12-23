@@ -3,6 +3,7 @@ import json
 import re
 from http.server import BaseHTTPRequestHandler
 
+import attachments
 import created
 import creation
 import balance
@@ -30,6 +31,7 @@ from tasks import cancel_task, delete_project, find_task, new_chat
 from team import connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
 from pages import SANDBOX
 from state import state
+from uploads import Uploads
 from worker_routes import Computers
 
 
@@ -106,10 +108,10 @@ TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".s
 PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'self'; manifest-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-OPTIONS = ("project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
+OPTIONS = ("attached", "project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
 
 
-class WebHandler(Computers, SignIn, Handler):
+class WebHandler(Uploads, Computers, SignIn, Handler):
     def do_GET(self):
         file = PAGES.get("index.html" if self.path == "/" else self.path[1:])
         if file:
@@ -142,6 +144,9 @@ class WebHandler(Computers, SignIn, Handler):
         if self.path == "/api/providers":  # names only: a saved key never leaves the server
             return self.send(200, {"presets": [{"name": k, "label": label, "key_page": page, "model": model, "local": url.startswith("http:")}
                                                for k, (label, url, page, model) in PRESETS.items()]})
+        m = re.fullmatch(r"/api/file/(\d{1,12})", self.path)
+        if m:
+            return self.send_attached(int(m[1]))
         if self.path == "/api/news":
             return self.send(200, dict(push.news(), lang=people.me()["lang"] or "en"))
         if self.path == "/api/about":
@@ -186,16 +191,18 @@ class WebHandler(Computers, SignIn, Handler):
         who = self.signed_in()
         if not who:
             return self.fail(401, "login", "log in first")
-        d = self.read_json(100_000)
+        d = {} if self.path == "/api/file" else self.read_json(100_000)
         if d is None:
             return
         try:
             with acting(who):
-                reply = self.act(d)
+                reply = self.receive() if self.path == "/api/file" else self.act(d)
         except Refused as e:
             return self.fail(400, e.code, str(e))
         except Gone:
             return self.fail(401, "login", "log in first")
+        except OSError:  # the upload stopped halfway
+            return self.fail(400, "bad_request", "the upload stopped")
         self.send(200, reply)
 
     def act(self, d):
@@ -211,6 +218,7 @@ class WebHandler(Computers, SignIn, Handler):
             made, _, p = spec.request(d.get("prompt"), **options)
             return dict(explain(p), made=made)
         if self.path == "/api/plan":
+            options["see"] = any(f["pictures"] for f in attachments.carried(options.pop("attached", None), d.get("parent")))
             return explain(plan(projects.folder(options.pop("project", None), options.get("edit", False)), options.pop("kind", "text"), str(d.get("prompt", "")), **options))
         if self.path == "/api/cancel":
             cancel_task(find_task(d.get("id"))["id"])
@@ -249,6 +257,8 @@ class WebHandler(Computers, SignIn, Handler):
             return {"login": github.connect(d.get("token"))}
         elif self.path == "/api/github/forget":
             github.disconnect()
+        elif self.path == "/api/file/remove":
+            attachments.forget(d.get("id"))
         elif self.path == "/api/chat/new":
             new_chat()
         elif self.path == "/api/schedule":

@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from checks import broken, changes, run_tests, snapshot, syntax
-from commands import ANSWERS, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, muse_command
+from commands import ANSWERS, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, get_pictures, message, muse_command, picture_files
 from copies import Copy, undo
 from edits import FORMAT, MAX_RESULT, save_edits
 from project import excerpts, is_big, overview, project_map, real_places, redact
@@ -166,6 +166,7 @@ def work(server, c, programs, t, p):
     with tempfile.TemporaryDirectory(prefix="skynet-") as temp:  # without a project, work in an empty folder
         folder = Path(temp) / "work"
         folder.mkdir()
+        pictures = get_pictures(server, t)
         system, prompt = WITHOUT_PROJECT + (FORMAT if t["edit"] else ""), t["prompt"]
         if t["via"] == "muse":
             question, prompt = Path(temp) / "question.md", ""
@@ -174,14 +175,16 @@ def work(server, c, programs, t, p):
         elif blind:
             instructions = Path(temp) / "instructions.md"
             instructions.write_text(system, "utf-8")
-            cmd = codex_command(programs["codex"], c["codex_off"], instructions, t["web"], t["level"])
+            cmd = codex_command(programs["codex"], c["codex_off"], instructions, t["web"], t["level"], picture_files(temp, pictures))
         else:
-            cmd = claude_command(programs["claude"], t["edit"], p.get("web") is True if p else t["web"], t.get("model"), bool(p), t["level"])
+            cmd = claude_command(programs["claude"], t["edit"], p.get("web") is True if p else t["web"], t.get("model"), bool(p), t["level"], pictures=bool(pictures))
         if p:
             folder = p["folder"]
             hint = "Files that probably matter:\n" + "\n".join(why for _, why in places) + "\n\n" if places else ""
             files_map = overview(folder, 24_000) if (t.get("rules") or {}).get("index") else project_map(folder, int(c.get("map_characters", 4000)), t.get("words") or prompt)
             prompt = f"Project map:\n{files_map}\n\n{hint}Owner's task:\n{prompt}"
+        if pictures and not blind:
+            prompt = message(prompt, pictures)
         status, text, tokens, resets = run(server, c, t, cmd, folder, prompt)
         tokens += spent
     if blind and status == "done":
