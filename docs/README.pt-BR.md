@@ -207,7 +207,7 @@ As linhas grossas são privadas, dentro da sua rede Tailscale. É sempre o seu c
 Em uma máquina que atenda aos [requisitos](#o-que-o-servidor-precisa-ter):
 
 ```
-git clone https://github.com/ramonck/AI-Central.git skynet
+git clone https://github.com/ramonck/Skynet.git skynet
 cd skynet/server
 sudo bash install.sh
 ```
@@ -233,7 +233,7 @@ Abra o endereço mostrado por `sudo tailscale serve status`. Depois desligue o T
 
 1. Instale o [Python 3.9+](https://www.python.org/downloads/) (no Windows, não use o da Microsoft Store) e o [Claude Code](https://claude.com/claude-code), o [Codex](https://developers.openai.com/codex), o [Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions) ou mais de um. Entre na conta uma vez. O Muse Code precisa entrar com a assinatura (`muse login`): com uma chave de API ele cobraria por uso, então o Skynet não o usa.
 2. Na página, em "Computadores", digite um nome e crie o token. Ele aparece uma vez só.
-3. [Baixe este repositório](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), descompacte e abra a pasta `computer`.
+3. [Baixe este repositório](https://github.com/ramonck/Skynet/archive/refs/heads/main.zip), descompacte e abra a pasta `computer`.
 4. Windows: dê dois cliques em `install.py`. Mac ou Linux: rode `python3 install.py` nessa pasta.
 5. Responda às perguntas: endereço, token e pastas dos projetos.
 
