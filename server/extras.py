@@ -15,7 +15,8 @@ from quality import close
 from stages import PAGES
 
 MOST = 5
-FIRST, LAST = 60, 3600  # seconds after the last change: before, the repository's own tests may not have started; after, they failed or need a person
+# seconds after the last change: nothing is merged before FIRST; without a sign of tests, not before QUIET, because they may start late; after LAST, a person is needed
+FIRST, QUIET, LAST = 60, 600, 3600
 FREE, PAID = 40_000, 16_000  # characters for all of them together: an AI of a plan pays nothing per token
 
 
@@ -106,12 +107,13 @@ def merge():
             if pull.get("state") != "open" or pull["head"]["sha"] != sha:  # the owner already decided, or added something
                 sql("UPDATE projects SET due=NULL WHERE id=?", p["id"])
                 continue
-            if state in ("clean", "has_hooks"):
+            ran = tests(token, name, sha) if state in ("clean", "has_hooks", "unstable") else None
+            if state in ("clean", "has_hooks") and (ran == "passed" or ran is None and now - at >= QUIET):
                 done = join(token, name, p["pull"], sha)
                 wrong = "" if done else "GitHub did not accept the merge."
             elif state == "dirty":
                 wrong = "It conflicts with newer changes in the main branch."
-            elif now - at > LAST or state == "unstable" and failed(token, name, sha):
+            elif now - at > LAST or ran == "failed":
                 wrong = "The repository's own tests did not pass, or it asks for a review."
         except Refused as e:
             wrong = str(e) if now - at > LAST else ""
@@ -129,16 +131,22 @@ def merge():
     return False
 
 
-def failed(token, name, sha):
-    """Did the repository's own tests end badly? GitHub's word for the pull request is the same while they still run."""
-    try:
-        runs = github.call(token, f"/repos/{name}/actions/runs?head_sha={sha}&per_page=50")["workflow_runs"]
-        others = github.call(token, f"/repos/{name}/commits/{sha}/status")["state"]
-    except (Refused, KeyError, TypeError):  # the key may not show them
-        return False
-    if any(r["status"] != "completed" for r in runs):
-        return False
-    return others in ("failure", "error") or any(r["conclusion"] in ("failure", "timed_out", "startup_failure") for r in runs)
+def tests(token, name, sha):
+    """How the repository's own tests stand for this commit: failed, running, passed, or None when there is no sign of any."""
+    def read(path):
+        try:
+            return github.call(token, f"/repos/{name}/{path}")
+        except Refused as e:
+            if e.code != "github_unseen":
+                raise
+            return {}  # the key may not show them
+    runs, others = read(f"actions/runs?head_sha={sha}&per_page=100").get("workflow_runs", []), read(f"commits/{sha}/status")
+    ends, state = {r["conclusion"] for r in runs}, others.get("state") if others.get("total_count") else None  # GitHub says "pending" when there are none
+    if any(r["status"] != "completed" for r in runs) or state == "pending" or "action_required" in ends:
+        return "running"
+    if state in ("failure", "error") or ends & {"failure", "timed_out", "startup_failure"}:
+        return "failed"
+    return "passed" if state == "success" or "success" in ends else None
 
 
 def join(token, name, number, sha):

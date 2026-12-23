@@ -87,7 +87,7 @@ class FakeGitHub(BaseHTTPRequestHandler):
         if rest.startswith("/actions/runs"):
             return self.answer(200, {"workflow_runs": s["runs"]})
         if rest.endswith("/status"):
-            return self.answer(200, {"state": "pending"})
+            return self.answer(200, {"state": s["status"] or "pending", "total_count": int(bool(s["status"]))})
         if rest == "/pulls/5":
             return self.answer(200, {"state": s["pull"], "mergeable_state": s["ready"], "html_url": "https://github.com/Ana/Shop/pull/5", "head": {"sha": s.get("head") or "h1", "ref": s["branch"]}})
         self.answer(404)
@@ -110,11 +110,14 @@ def pack(files):
     return out.getvalue()
 
 
+PASSED = {"status": "completed", "conclusion": "success"}
+
+
 class GitHub(Base):
     def setUp(self):
         super().setUp()
         self.s = FakeGitHub.state
-        self.s.update(calls=[], private=True, head=None, method="merge", runs=[], ready="clean", push=True, pulls=True, pull="open", branch="", n=0)
+        self.s.update(calls=[], private=True, head=None, method="merge", runs=[PASSED], status=None, ready="clean", push=True, pulls=True, pull="open", branch="", n=0)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeGitHub)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.keep = github.API, github.open_files
@@ -504,6 +507,18 @@ class GitHub(Base):
         self.s["calls"].clear()
         self.assertFalse(extras.merge())  # does not ask again at once
         self.assertEqual(self.s["calls"], [])
+
+    def test_tests_that_start_late(self):
+        """GitHub calls a pull request clean while no test has started."""
+        going = {"status": "queued", "conclusion": None}
+        for runs, status, seconds, merged in (([], None, 100, False), ([], None, 700, True), ([going], None, 700, False), ([PASSED, going], None, 700, False),
+                                              ([], "pending", 700, False), ([], "success", 100, True),
+                                              ([{"status": "completed", "conclusion": "action_required"}], None, 700, False)):
+            with self.subTest(runs=runs, status=status, seconds=seconds):
+                made = self.later(self.sent(), seconds)
+                self.s.update(runs=runs, status=status)
+                self.assertEqual(extras.merge(), merged)
+                self.assertEqual(projects.by_id(made)["due"] is None, merged)  # not merged: it asks again later
 
     def test_does_not_merge_and_says_why(self):
         for ready, runs, seconds, why in (("dirty", [], 100, "conflicts"), ("blocked", [], 4000, "asks for a review"),
