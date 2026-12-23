@@ -22,6 +22,7 @@ import parallel
 import people
 import posts
 import rates
+import sharing
 from api import start_api
 from core import Gone, Refused, SECRET, VALID_NAME, acting, connection, is_open, lock, sql
 from media import MediaHandler
@@ -46,6 +47,7 @@ def engine():
     optimize.advance()
     parallel.advance()
     creation.advance()
+    sharing.deliver()
     reassess()
     start_api()
 

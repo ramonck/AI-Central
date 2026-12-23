@@ -78,7 +78,7 @@ function draw() {
   );
   if (focus) document.querySelector(`[data-id="${focus}"]`)?.focus();
   const timed = d.schedules.filter(scheduledHere);
-  $('schedulesBox').hidden = place === 'chat' && !timed.length;
+  $('schedulesBox').hidden = (place === 'chat' || !!inShared()) && !timed.length;
   fillList(
     'schedules',
     timed.map((s) =>

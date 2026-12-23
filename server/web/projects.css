@@ -27,3 +27,6 @@
 #ready tr > :first-child { text-align: left; padding-left: 0; color: var(--soft) }
 #ready tr > :last-child { font-weight: 600 }
 #ready .actions { margin-top: 10px }
+#shareForm { border: 0; padding: 0; background: none; align-items: end }
+#guests { background: var(--bg); margin-bottom: 14px }
+#sharedPanel > button { margin-top: 10px }
