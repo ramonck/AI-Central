@@ -2,6 +2,7 @@
 import json
 import re
 
+import attachments
 from core import Refused, one, sql
 from pages import runnable
 from stages import PAGES
@@ -44,7 +45,8 @@ def overview():
     rows = sql(f"SELECT {LIGHT}, prototype IS NOT NULL prototyped, tests IS NOT NULL tested, research_ask, prototype_ask, cost, tokens, "
                "(SELECT cost FROM tasks WHERE id=creations.task) now_cost, (SELECT tokens FROM tasks WHERE id=creations.task) now_tokens "
                "FROM creations ORDER BY id DESC LIMIT 40")
-    return [dict(r, request=r["request"][:300], wait=json.loads(r["wait"]) if r["wait"] else None, cost=r["cost"] + (r["now_cost"] or 0),
+    given = attachments.named("creation", [r["id"] for r in rows])
+    return [dict(r, attached=given.get(r["id"], []), request=r["request"][:300], wait=json.loads(r["wait"]) if r["wait"] else None, cost=r["cost"] + (r["now_cost"] or 0),
                  tokens=r["tokens"] + (r["now_tokens"] or 0)) for r in rows]
 
 

@@ -27,8 +27,9 @@ PROJECTS = [{"name": "site", "edit": True}, {"name": "notes", "edit": False},
 class Base(unittest.TestCase):
     def setUp(self):
         core.open_db()
-        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "messages", "usage", "quotas", "channels", "episodes", "accounts", "projects", "history", "chores", "holds", "github", "creations", "about", "devices"):
+        for table in ("tasks", "ais", "schedules", "tokens", "computers", "settings", "spending", "providers", "messages", "usage", "quotas", "channels", "episodes", "accounts", "projects", "history", "chores", "holds", "github", "files", "attached", "vision", "creations", "about", "devices"):
             core.sql("DELETE FROM " + table)
+        core.sql("DELETE FROM sqlite_sequence")  # ids start at 1 in every test
         core.db.close()
         core.open_db()
         for p in people.everyone()[1:] if people._db else ():

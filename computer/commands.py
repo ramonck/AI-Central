@@ -1,7 +1,11 @@
-"""Prompts, command lines and permissions of Claude Code and Codex."""
+"""Prompts, command lines and permissions of Claude Code, Codex and Muse Code."""
+import base64
 import json
+import re
 import subprocess
+from pathlib import Path
 
+ANSWERS = ("codex", "muse")  # they open no files: they get excerpts and answer with the edits
 ESCALATE, ASK = "NEED_STRONGER_MODEL", "NEED_ANSWER"
 EFFORT = {"simple": "low", "medium": "medium", "hard": "high"}  # limits the thinking, which is paid as output
 
@@ -28,8 +32,12 @@ browser_use_external in_app_browser computer_use image_generation goals tool_sug
 workspace_dependencies model_catalog_lookup model_catalog_in_context""".split()
 CODEX_REQUIRED = {"shell_tool", "unified_exec", "code_mode_host"}
 
+# Muse Code with no tool at all: it can only answer. It starts no connector either, because the folder is never marked as trusted.
+MUSE_OFF = ["--preset", "empty", "--disable-shell", "--disable-write", "--disable-web-tools", "--disable-reminders", "--disable-request-user-input",
+            "--no-foreign-personal-context", "--no-session-log", "--approval-mode", "never", "--contributor-mode", "off"]  # off: Meta does not train on it
 
-def claude_command(program, edit, web, model=None, project=True, level="medium", system=None):
+
+def claude_command(program, edit, web, model=None, project=True, level="medium", system=None, pictures=False):
     tools = (["Read", "Glob", "Grep"] if project else []) + (["Edit", "Write"] if edit else []) + (["WebSearch"] if web else [])
     a = [program, "-p", "--output-format", "stream-json", "--verbose",
          "--tools", ",".join(tools),      # no terminal: for the model it does not exist
@@ -39,11 +47,38 @@ def claude_command(program, edit, web, model=None, project=True, level="medium",
          "--effort", EFFORT.get(level, "high"),
          "--disallowedTools", *UNREADABLE,
          "--system-prompt", system or (WITH_PROJECT.replace("\n", " ") if project else WITHOUT_PROJECT)]
+    if pictures:  # they go inside the message, so no tool or folder is opened for them
+        a += ["--input-format", "stream-json"]
     if model:
         a += ["--model", model]
     if web:
         a += ["--allowedTools", "WebSearch"]
     return a
+
+
+def message(prompt, pictures):
+    """The prompt with its pictures, as Claude Code reads it with --input-format stream-json."""
+    parts = [{"type": "image", "source": {"type": "base64", "media_type": p["type"], "data": p["data"]}} for p in pictures]
+    return json.dumps({"type": "user", "message": {"role": "user", "content": [*parts, {"type": "text", "text": prompt}]}}) + "\n"
+
+
+def get_pictures(server, t):
+    """The photos of this task. They stay in memory, or in the task's own temporary folder for Codex."""
+    found = []
+    while t.get("pictures") and len(found) < 20:
+        p = server.call("picture", {"id": t["id"], "n": len(found)}, 120)["picture"]
+        if not p:
+            break
+        found.append(p)
+    return found
+
+
+def picture_files(folder, pictures):
+    """Codex reads pictures only from files."""
+    files = [Path(folder) / (str(i) + "." + p["type"].split("/")[-1]) for i, p in enumerate(pictures)]
+    for path, p in zip(files, pictures):
+        path.write_bytes(base64.b64decode(p["data"]))
+    return files
 
 
 def codex_features(program):
@@ -56,7 +91,7 @@ def codex_features(program):
     return [f for f in CODEX_OFF if f in known] if CODEX_REQUIRED <= known else None
 
 
-def codex_command(program, off, instructions, web, level):
+def codex_command(program, off, instructions, web, level, pictures=()):
     a = [program, "exec"]
     for feature in off:
         a += ["--disable", feature]
@@ -66,4 +101,27 @@ def codex_command(program, off, instructions, web, level):
                     "skills.include_instructions=false", "include_permissions_instructions=false", "include_environment_context=false",
                     "include_apps_instructions=false"):
         a += ["-c", setting]
+    for path in pictures:
+        a += ["--image=" + str(path)]
     return a + ["-"]
+
+
+def codex_limits_command(program, off):
+    """Only answers how much of the plan is used. No task runs here, and its terminal stays off all the same."""
+    return [program, "app-server", *(x for feature in off for x in ("--disable", feature))]
+
+
+def muse_ready(program):
+    """Muse Code is only used when this version lets us take all its tools away."""
+    try:
+        out = subprocess.run([program, "exec", "--help"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return {f for f in MUSE_OFF if f.startswith("--")} | {"--prompt-file", "--config"} <= set(re.findall(r"--[a-z-]+", out))
+
+
+def muse_command(program, instructions, prompt_file, level):
+    def text(value):  # through cmd.exe on Windows, < and > would be redirections
+        return json.dumps(value).replace("<", "\\u003c").replace(">", "\\u003e")
+    return [program, "exec", "--json", *MUSE_OFF, "--reasoning-effort", EFFORT.get(level, "high"), "-c", "run.system_prompt=" + text(instructions),
+            "-c", 'skills.activation.default="off"', "--prompt-file", str(prompt_file)]

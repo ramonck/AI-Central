@@ -40,6 +40,7 @@ const request = () => ({
   review: $('review').checked,
   urgent: $('urgent').checked,
   spec: $('respec').checked,
+  attached: withNew.now(),
 });
 let planTimer; // the plan costs nothing: the server decides with fixed rules
 function preview() {
@@ -52,13 +53,14 @@ function preview() {
     try {
       $('plan').textContent = planText(await api('/api/plan', request()));
     } catch (e) {
-      $('plan').textContent = why(e);
+      $('plan').textContent = ['no_vision', 'vision_wait'].includes(e.code) ? '' : why(e); // said next to the files
     }
   }, 500);
 }
 function unfollow() {
   parent = null;
   $('follow').hidden = true;
+  withNew.clear();
 }
 $('new').oninput = () => {
   $('hourBox').hidden = !$('frequency').value;
@@ -69,9 +71,11 @@ $('new').onsubmit = async (e) => {
   e.preventDefault();
   $('newError').textContent = '';
   try {
+    const attached = await withNew.ids();
     const shared = inShared();
-    await api(shared ? '/api/shared/ask' : '/api/task', { ...(shared && { id: shared.id }), ...request(), frequency: $('frequency').value, day: $('day').value, hour: $('hour').value, parent });
+    await api(shared ? '/api/shared/ask' : '/api/task', { ...(shared && { id: shared.id }), ...request(), attached, frequency: $('frequency').value, day: $('day').value, hour: $('hour').value, parent });
     $('prompt').value = '';
+    withNew.clear();
     $('edit').checked = $('urgent').checked = $('respec').checked = false;
     $('frequency').value = '';
     $('new').oninput();
@@ -88,6 +92,7 @@ function setLanguage(to) {
     localStorage.setItem('lang', lang);
   } catch {}
   translate();
+  attachers.forEach((a) => a.label());
   drawTheme();
   drawConnect();
   drawLogin();

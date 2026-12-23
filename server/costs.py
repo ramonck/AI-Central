@@ -3,6 +3,7 @@ import time
 from datetime import datetime
 
 from core import TZ, insert, lock, one, setting, sql
+from team import PLANS
 
 
 def month():
@@ -64,11 +65,17 @@ def record_usage(ai, tokens, cost):
 
 
 def record_quota(via, quota):
-    """Share of each limit of a monthly plan already used, when the program says it. quota: {span: [share from 0 to 1, when it resets]}."""
+    """From a program on a computer. Share of each limit of a monthly plan already used, when the program says it. quota: {span: [share from 0 to 1, when it resets]}."""
     ai = one("SELECT name FROM ais WHERE via=?", via)
     for span, value in list(quota.items())[:10] if ai and isinstance(quota, dict) else ():
         if isinstance(value, list) and len(value) == 2 and all(type(v) in (int, float) for v in value) and 0 <= value[0] <= 10:
-            sql("INSERT OR REPLACE INTO quotas VALUES(?,?,?,?)", ai["name"], str(span)[:40], min(value[0], 1), value[1])
+            sql("INSERT OR REPLACE INTO quotas(ai,span,used,resets,seen) VALUES(?,?,?,?,?)", ai["name"], str(span)[:40], min(value[0], 1), value[1], time.time())
+
+
+def record_quotas(quotas):
+    """What a computer read from its programs since its last call. Older workers send nothing."""
+    for via in PLANS:
+        record_quota(via, quotas.get(via) if isinstance(quotas, dict) else None)
 
 
 def costs():

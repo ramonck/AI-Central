@@ -1,7 +1,9 @@
 """Sharing a project: off by default, only what was shared, and on the guest's own side."""
 import unittest
+from io import BytesIO
 
 import common  # noqa: F401  (first: sets the paths)
+import attachments
 import core
 import people
 import projects
@@ -80,6 +82,18 @@ class Sharing(People):
         with core.acting(self.b):
             sharing.deliver()  # once only
         self.assertEqual(len(self.ask(self.ana, f"/api/project/{self.projects[0]}")[1]["history"]), len(history))
+
+    def test_a_file_stays_with_the_guest(self):
+        s = self.share("ask")
+        with core.acting(self.b):
+            workers.next_task("bruno pc", [], ["claude"])
+            f = attachments.receive(BytesIO(b"private numbers"), 15, "dados.txt")["id"]
+        self.assertEqual(self.ask(self.bruno, "/api/shared/ask", {"id": s, "prompt": "Sum", "attached": [f]})[0], 200)
+        self.assertIn("private numbers", self.bruno_works()["prompt"])
+        page = self.ask(self.ana, f"/api/project/{self.projects[0]}")[1]
+        self.assertEqual(page["history"][1]["text"], "Sum\n[dados.txt]")
+        self.assertNotIn("private numbers", str(page))
+        self.assertEqual(self.ask(self.ana, f"/api/file/{f}")[0], 404)
 
     def test_stopping(self):
         s = self.share("ask")

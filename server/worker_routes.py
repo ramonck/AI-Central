@@ -2,8 +2,10 @@
 import creation
 import optimize
 from core import Gone, Refused, acting
-from costs import record_quota
-from workers import heartbeat, locate, next_task, report
+from costs import record_quota, record_quotas
+from workers import heartbeat, locate, next_task, picture, report
+
+REPORT = ("result", "tokens", "resets", "problems", "diff", "tested", "untouched", "limit")
 
 
 class Computers:
@@ -27,18 +29,20 @@ class Computers:
 
     def serve(self, pc, d):
         if self.path == "/worker/next":
+            record_quotas(d.get("quotas"))
             task = next_task(pc, d.get("projects"), d.get("vias"), d.get("slots"), d.get("can"))
             return {"task": task, "page": creation.next_page() if d.get("browser") is True and not task else None}
         if self.path == "/worker/ran":
             return creation.act("/ran", d)
         if self.path == "/worker/beat":
             return {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))}
+        if self.path == "/worker/picture":
+            return {"picture": picture(pc, d.get("id"), d.get("n"))}
         if self.path == "/worker/locate":
             return {"places": locate(pc, d.get("id"), d.get("map"))}
         if self.path == "/worker/chore":
             return optimize.received(d.get("id"), d.get("found"))
         if self.path == "/worker/report":
             record_quota("claude", d.get("quota"))
-            report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),
-                   d.get("problems"), d.get("diff"), d.get("tested"))
+            report(pc, d.get("id"), d.get("status"), **{k: d[k] for k in REPORT if k in d})
             return {"ok": True}

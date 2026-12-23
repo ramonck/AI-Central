@@ -6,6 +6,7 @@ Nothing here opens the owner's keys, computers, tasks, costs or GitHub access.
 """
 import re
 
+import attachments
 import history
 import people
 import projects
@@ -114,9 +115,9 @@ def deliver():
                 continue
             if t["status"] != "done":
                 continue
-            name = people.current()["name"]
+            name, files = people.current()["name"], attachments.names(attachments.of("task", t["id"]))  # only the names leave the guest's side
             with acting(s["owner"]):
-                asked = history.remember(p["id"], "request", name, t["prompt"])
+                asked = history.remember(p["id"], "request", name, t["prompt"] + files)
                 sql("UPDATE history SET task_id=? WHERE id IN (?,?)", -asked, asked, history.remember(p["id"], "answer", t["ai"], t["result"]))
 
 
@@ -129,7 +130,7 @@ def read(path):
 
 
 def asked(d):
-    options = {k: d[k] for k in ("kind", "level", "ai", "review", "urgent", "parent") if d.get(k) not in (None, "")}
+    options = {k: d[k] for k in ("kind", "level", "ai", "review", "urgent", "parent", "attached") if d.get(k) not in (None, "")}
     return dict(explain(ask(d.get("id"), d.get("prompt"), **options)), made="task")  # nothing of the owner's can be picked
 
 

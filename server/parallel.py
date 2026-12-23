@@ -88,12 +88,12 @@ Look at the whole in the project's files: complete what is missing and correct w
 Reply with each criterion and the file that meets it."""
 
 
-def build(request, project, parts, criteria=None, **options):
+def build(request, project, parts, criteria=None, attached=(), **options):
     """Divide one request that changes files. A last task sees the whole and is the only one checked against the criteria.
-    Returns the id of that last task, which ends when everything ended."""
+    Returns the id of that last task, which ends when everything ended. Only it gets the attached files: the parts work from the spec."""
     done = "\n".join(f"- {p['title']}: {', '.join(p['files'])}" for p in parts)
     prompts = [{"prompt": words(request, parts, i), "needs": p["needs"]} for i, p in enumerate(parts)]
-    last = {"prompt": JOIN.format(request=request, parts=done), "needs": list(range(len(parts))), "criteria": criteria}
+    last = {"prompt": JOIN.format(request=request, parts=done), "needs": list(range(len(parts))), "criteria": criteria, "attached": attached}
     return state(start(project, [*prompts, last], **{"purpose": "build", "edit": True, **options}))[1][-1]["id"]
 
 

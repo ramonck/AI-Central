@@ -4,15 +4,17 @@ import sys
 import threading
 import time
 
+from attachments import pictures_for
 from core import LEVELS, Refused, acting, lock, one, person, sql
 from costs import cap, month, price, record_usage, release, reserve, spent
-from orchestrator import ASK, ESCALATE, check_level, choose, reassess
+from orchestrator import ASK, ESCALATE, check_level, choose, gave_up, reassess
 from parallel import held
 from providers import MAX_SECONDS, ApiError, chat
 from talk import CENTRAL, say
 from tasks import finish, full_prompt
 
 AT_ONCE = 3  # answers of API AIs being written at the same time
+PICTURE = 6000  # what a picture costs to read, in characters of text
 EVERYONE = threading.BoundedSemaphore(int(os.environ.get("SKYNET_API_CALLS", 6)))  # the whole server, whoever is using it
 BRIEF = "Reply in the language of the request, result first, to the point, without repeating the request."
 DOUBT = f" If something essential is missing and guessing would be risky, reply only {ASK}: and the question."
@@ -43,14 +45,14 @@ def check_cap(paid):
         raise Refused("cap", f"The monthly cap of US$ {cap():.2f} was reached.")
 
 
-def ask_api(name, prompt, level="medium", system=BRIEF):
+def ask_api(name, prompt, level="medium", system=BRIEF, pictures=()):
     """Returns (text, cost, tokens, cut)."""
     ai = one("SELECT a.*, p.url, p.key FROM ais a JOIN providers p ON p.name=a.provider WHERE a.name=? AND a.enabled=1", name)
     if not ai:
         raise Refused("ai_disabled", f"{name} is disabled, was removed, or its provider has no key.")
     check_cap(ai["paid"])
     try:
-        text, cut, usage = chat(ai["provider"], ai["url"], ai["key"], ai["model"], system, prompt, level)
+        text, cut, usage = chat(ai["provider"], ai["url"], ai["key"], ai["model"], system, prompt, level, pictures)
     except ApiError as e:
         raise Unavailable(e.code, f"{name}: {e}.")
     return (text, *charge(name, usage, ai["paid"], ai["price_in"], ai["price_out"]), cut)
@@ -73,7 +75,7 @@ def can_escalate(t, name):
         return False
     try:
         return choose(t["kind"], LEVELS[LEVELS.index(t["level"]) + 1], t["project"], t["computer"], urgent=bool(t["urgent"]),
-                      created=t["created"], edit=bool(t["edit"])) != name
+                      created=t["created"], edit=bool(t["edit"]), skip=gave_up(t), see=bool(t["pictures"])) != name
     except Refused:
         return False
 
@@ -84,11 +86,11 @@ def settle(t, name, text, cut, editing, tokens=None, cost=None):
         finish(t["id"], "escalate", text, tokens, cost)
     elif not text.strip():
         why = "used its whole output limit before answering. Try splitting the task." if cut else "sent an empty answer."
-        finish(t["id"], "failed", f"{name} {why}", tokens, cost)
+        finish(t["id"], "failed", f"{name} {why}", tokens, cost, untouched=True)
     elif not editing or "\n=======" not in text:
         finish(t["id"], "done", text, tokens, cost)
     elif cut:  # half of an edit could break the project
-        finish(t["id"], "failed", f"The answer of {name} was cut off, so no file was changed. Try splitting the task.", tokens, cost)
+        finish(t["id"], "failed", f"The answer of {name} was cut off, so no file was changed. Try splitting the task.", tokens, cost, untouched=True)
     else:
         finish(t["id"], "done", "", tokens, cost, diff=text, unsaved=True)  # checked first, then sent to the computer
 
@@ -105,7 +107,7 @@ def claim():
             if held(t):
                 continue
             ai = one("SELECT * FROM ais WHERE name=?", t["reviewer"] if t["stage"] == "review" else t["ai"])
-            hold = reserve(ai, len(full_prompt(t))) if ai["paid"] else None
+            hold = reserve(ai, len(full_prompt(t)) + PICTURE * (t["pictures"] if t["stage"] != "review" else 0)) if ai["paid"] else None
             if ai["paid"] and not hold:
                 continue
             sql("UPDATE tasks SET status='running', executor=NULL, started=?, beat=?, action='', live=0 WHERE id=?", now, now + MAX_SECONDS + 60, t["id"])
@@ -126,7 +128,7 @@ def attend(t, hold):
         do_stage(t)
     except Exception as e:
         print(f"api: {type(e).__name__}", file=sys.stderr, flush=True)
-        finish(t["id"], "failed", "Something went wrong on the server. Try again.")
+        finish(t["id"], "failed", "Something went wrong on the server. Try again.", untouched=True)
     finally:
         release(hold)
 
@@ -151,7 +153,8 @@ def do_stage(t):
     name, editing = t["reviewer"] if reviewing else t["ai"], bool(t["edit"]) and not reviewing
     system = BRIEF + ("" if reviewing else DOUBT + (STRONGER if can_escalate(t, name) else "")) + (EDITS if editing else "")
     try:
-        text, cost, tokens, cut = ask_api(name, full_prompt(t), check_level(t) if reviewing else t["level"], system)
+        text, cost, tokens, cut = ask_api(name, full_prompt(t), check_level(t) if reviewing else t["level"], system,
+                                          *([list(pictures_for(t["id"]))] if t["pictures"] and not reviewing else []))
         sql("UPDATE tasks SET cost=cost+?, tokens=tokens+?, check_cost=check_cost+?, check_tokens=check_tokens+?, cut=? WHERE id=?",
             cost or 0, tokens, (cost or 0) * reviewing, tokens * reviewing, t["cut"] if reviewing else int(cut), t["id"])
         settle(t, name, text, cut, editing, tokens, cost)
@@ -165,6 +168,6 @@ def do_stage(t):
             if after["status"] == "queued" and (after["reviewer"] if reviewing else after["ai"]) == name:  # nobody else can take it
                 sql("UPDATE tasks SET status='running' WHERE id=?", t["id"])
                 sql("UPDATE ais SET paused_until=0 WHERE name=?", name)  # so the next task is tried at once
-            finish(t["id"], "failed", str(e))
+            finish(t["id"], "failed", str(e), untouched=True)
     except Refused as e:
-        finish(t["id"], "failed", str(e))
+        finish(t["id"], "failed", str(e), untouched=True)

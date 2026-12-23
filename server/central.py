@@ -24,6 +24,7 @@ import posts
 import push
 import rates
 import sharing
+import vision
 from api import start_api
 from core import Gone, Refused, SECRET, VALID_NAME, acting, connection, is_open, lock, sql
 from media import MediaHandler
@@ -50,6 +51,7 @@ def engine():
     creation.advance()
     sharing.deliver()
     reassess()
+    vision.learn()
     start_api()
 
 

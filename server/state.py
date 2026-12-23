@@ -2,6 +2,8 @@
 import time
 from datetime import datetime
 
+import attachments
+import balance
 import channels
 import created
 import github
@@ -29,11 +31,13 @@ def state():
             "COALESCE(SUM(tokens),0) t, COALESCE(SUM(check_tokens),0) ct, COALESCE(SUM(check_cost),0) cc FROM tasks WHERE status='done' AND created>=?", start)
     schedules = [dict(s, plan=s["plan"] and explain(s["plan"])) for s in list_schedules()]
     tasks = [dict(t) for t in sql(f"SELECT {columns} FROM tasks WHERE chat<2 ORDER BY id DESC LIMIT 60")]
+    given = attachments.named("task", [t["id"] for t in tasks])
     for t in tasks:
+        t["attached"] = given.get(t["id"], [])
         t["waiting"] = waiting(find_task(t["id"])) if t["status"] == "queued" else None
     return {
         "now": time.time(), "computers": [c for c in computers() if c["name"] != github.HERE], "ais": ais(), "schedules": schedules,
-        "tasks": tasks, "costs": costs(), "me": people.me(), "shared": sharing.mine(), "projects": projects.overview(), "creations": created.overview(),
+        "tasks": tasks, "costs": costs(), "balance": balance.view(), "me": people.me(), "shared": sharing.mine(), "projects": projects.overview(), "creations": created.overview(),
         "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
         "demo": setting("demo") == "1", "spent": spent(), "cap": cap(), "dollar": rate(),
         "channels": channels.state(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]}

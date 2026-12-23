@@ -2,11 +2,13 @@
 from core import KINDS, LEVELS, Refused, VALID_MODEL, VALID_NAME, lock, one, sql
 from providers import PRESETS, ApiError, list_models, preset_url, public_url
 
-CLAUDE_MODELS = {"simple": "haiku", "medium": "sonnet", "hard": "opus"}  # Codex changes reasoning effort instead
+PLANS = ("claude", "codex", "muse")  # the programs that a computer can run with a monthly plan
+CLAUDE_MODELS = {"simple": "haiku", "medium": "sonnet", "hard": "opus"}  # the others change reasoning effort instead
 
 
 def ais():
-    return [dict(a, kinds=a["kinds"].split(",")) for a in sql("SELECT * FROM ais ORDER BY priority, name")]
+    return [dict(a, kinds=a["kinds"].split(",")) for a in sql(
+        "SELECT a.*, v.sees FROM ais a LEFT JOIN vision v ON v.ai=a.name AND v.model=a.model ORDER BY a.priority, a.name")]  # sees: None until it is asked
 
 
 def has_key(ai):
@@ -14,7 +16,7 @@ def has_key(ai):
 
 
 def save_ai(name, model, kinds, level="medium", priority=5, provider="openrouter", paid=True, test=None, price_in=None, price_out=None):
-    """Add or update an API AI. Claude and ChatGPT subscriptions are built in and used only when a computer offers them.
+    """Add or update an API AI. Subscriptions are built in and used only when a computer offers them.
     test(provider, model, paid, name, prices) runs before saving and raises Refused when the AI does not answer."""
     if not isinstance(name, str) or not VALID_NAME.match(name):
         raise Refused("bad_name", "Invalid name: use plain letters, numbers, spaces, dots or hyphens.")
@@ -52,6 +54,7 @@ def enable_ai(name, enabled):
     if not isinstance(enabled, bool):
         raise Refused("bad_request", "enabled must be true or false.")
     sql("UPDATE ais SET enabled=?, paused_until=0 WHERE name=?", int(enabled), name)
+    sql("DELETE FROM quotas WHERE ai=? AND used>=1", name)  # the owner may have a new plan: try it again
 
 
 def remove_ai(name):

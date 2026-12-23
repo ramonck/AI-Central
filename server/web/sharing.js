@@ -51,7 +51,9 @@ $('leaveProject').onclick = async () => {
 };
 
 /** The owner's side: who can open this project. */
+let watchers; // the open project, when others can see it
 function drawGuests(project, guests) {
+  watchers = guests.length ? project : null;
   $('guests').replaceChildren(
     ...(guests.length
       ? guests.map((g) => {

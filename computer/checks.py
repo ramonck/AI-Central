@@ -12,7 +12,7 @@ import time
 from project import hidden, redact
 
 WINDOWS = os.name == "nt"
-AI_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY")
+AI_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "META_API_KEY")
 MAX_DIFF = 24_000
 RUNNING = set()  # programs to stop when the worker closes
 

@@ -3,8 +3,10 @@ function draw() {
   const d = data,
     focus = document.activeElement?.dataset?.id;
   drawCosts();
+  drawBalance();
   drawChannels();
   drawProjects();
+  carryFiles();
   fillList(
     'tasks',
     d.tasks.filter((k) => isHere(k) && !k.creation).map((k) => {
@@ -47,6 +49,7 @@ function draw() {
       if (open === k.id) {
         const box = el('div', 'detail');
         box.append(el('small', '', k.prompt));
+        if (k.attached.length) box.append(fileLinks(k.attached));
         if (k.finished) {
           box.append(el('pre', '', results[k.id] ?? t('loading')));
           box.append(...checkNotes(k));
@@ -58,6 +61,7 @@ function draw() {
             $('follow').hidden = false;
             $('followText').textContent = t('following', k.prompt.slice(0, 80));
             $('kind').value = k.kind;
+            withNew.carry(k.attached, true);
             if (k.cut) $('prompt').value = t('cut_prompt');
             $('prompt').focus();
             preview();
@@ -132,7 +136,7 @@ function draw() {
         el(
           'small',
           '',
-          [...a.kinds.map((k) => t(k)), t(a.paid ? 'paid' : 'subscription'), a.level && t(a.level), a.provider, a.via === 'api' && a.model]
+          [...a.kinds.map((k) => t(k)), (a.sees || d.computers.some((c) => a.via !== 'muse' && c.vias.includes(a.via) && c.vias.includes('pictures'))) && t('sees'), t(a.paid ? 'paid' : 'subscription'), a.level && t(a.level), a.provider, a.via === 'api' && a.model]
             .filter(Boolean)
             .join(', '),
         ),
@@ -154,7 +158,7 @@ function draw() {
       row([
         el('strong', '', c.name + ' '),
         el('span', 'state ' + (c.online ? 'on' : 'off'), t(c.online ? 'online' : 'offline')),
-        el('small', '', c.vias.map((v) => (v === 'claude' ? 'Claude' : 'ChatGPT')).join(', ')),
+        el('small', '', c.vias.filter((v) => v !== 'pictures').map((v) => ({ claude: 'Claude', codex: 'ChatGPT', muse: 'Muse Code' })[v] || v).join(', ')),
         el('small', '', c.projects.filter((p) => !p.name.includes('/')).map((p) => p.name + (p.edit ? '' : ` (${t('read_only_tag')})`)).join(', ') || t('no_projects')),
       ], [button(t('disconnect'), '/api/computer/remove', { name: c.name }, t('sure_disconnect', c.name))]),
     ),

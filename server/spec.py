@@ -21,7 +21,7 @@ def request(prompt, spec=False, frequency=None, hour=None, day=None, **options):
     if not row or not (first or spec is True):
         return ("task", *create_task(prompt, **options))
     check(folder(project, options.get("edit", False)), prompt, options.get("edit", False), options.get("computer"))
-    draft = {k: v for k, v in options.items() if k in ("project", "kind", "level", "ai", "urgent", "computer", "origin", "parent", "schedule")}
+    draft = {k: v for k, v in options.items() if k in ("project", "kind", "level", "ai", "urgent", "computer", "origin", "parent", "schedule", "attached")}
     return ("spec", *create_task(prompt, purpose="spec", run=json.dumps({"version": row["version"], "options": dict(options, prompt=prompt)}), **draft))
 
 

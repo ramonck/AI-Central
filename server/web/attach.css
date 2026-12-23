@@ -1,0 +1,7 @@
+.attach{margin:-4px 0 12px}.attach .warning{margin:8px 0}.attach .warning:empty{display:none}
+.clip{color:var(--blue)}.chips{display:flex;flex-wrap:wrap;gap:8px}.attach .chips:not(:empty){margin-bottom:8px}.detail>.chips,.inside>.chips{margin:8px 0}
+.chip{display:inline-flex;align-items:center;gap:10px;max-width:100%;min-height:44px;padding:4px 4px 4px 8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:14px;text-decoration:none}
+a.chip{padding-right:12px}.chip img{width:36px;height:36px;object-fit:cover;border-radius:6px;flex:none}.chip>b{color:var(--soft);font-size:12px;flex:none}
+.chip .name{min-width:0;overflow-wrap:anywhere;line-height:1.3}.chip small{font-size:12px}.chip>button{background:none;border:0;min-width:44px;padding:0;color:var(--soft)}
+.chip.bad{border-color:var(--red)}.chip.bad small{color:var(--red)}
+.dropping{outline:2px dashed var(--blue);outline-offset:4px}
