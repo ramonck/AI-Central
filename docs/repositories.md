@@ -20,7 +20,9 @@ An AI only goes down a level for the repository that was chosen. Level 1 also ke
 A repository that already has a project brings the creation into that project, with its spec and history. An address written in the request is already a choice, so nothing is asked.
 
 ## Rules
-- Nothing is created, chosen or changed on GitHub without the owner's click. The AI's answer is only a recommendation; a name outside the index is ignored.
+- No repository is created or chosen without the owner's click. The AI's answer is only a recommendation; a name outside the index is ignored.
+- After that choice, changes need no click: they go to a pull request, an AI checks them, and Skynet merges it (`merge` in `server/extras.py`).
+- The merge waits for the repository's own tests. When there is no sign of any, it waits 10 minutes, in case they start late, and then only the AI's check counts. A required review on the main branch, set on GitHub, keeps the last word with the owner.
 - New repositories are always private. Skynet never deletes one or changes its settings.
 - Use an existing repository only when the request belongs to it. The same technology is not enough.
 - If no AI is available, or its answer makes no sense, the owner still gets the choice, with a new repository as the recommendation.
