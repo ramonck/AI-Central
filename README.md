@@ -60,6 +60,22 @@ What each AI can do:
 | Codex (ChatGPT) | yes | excerpts, if shared | yes, if shared, in Git folders |
 | API | yes, from what the model knows | excerpts, if shared | yes, if shared, in Git folders |
 
+## Optimized for AI first
+
+An AI pays for everything it reads, so a messy repository makes every request expensive. When a project's repository comes in, Skynet measures it with plain rules, without using tokens: context file, index, size of the files and complexity.
+
+- **Not ready?** Optimizing is the project's first task, before any other request. An AI writes a short `AGENTS.md` with the index and, when it is safe, divides large files and complex functions.
+- **Safe means proved:** code is only moved in a connected folder whose tests (`check`) pass before and after, no function may disappear, and tests cannot be changed. Otherwise only the index is written, and the page says why. In projects that work straight on GitHub, the index arrives as a pull request.
+- **Before and after** are on the project's page, with what the optimization used. "Undo" takes everything back for 30 days, unless you changed the same lines later.
+- Projects you already had are measured for free, and optimized only when you send the next request.
+
+## Several AIs at once
+
+- Your computer runs up to 3 tasks at the same time (`parallel` in `config.json`). API AIs also work side by side.
+- Each task that changes files works in its own copy of the project and brings back only what it changed. If someone changed the same lines meanwhile, it starts again from the current files instead of overwriting them.
+- The cost of each paid call is reserved before it starts, so simultaneous calls do not pass the monthly cap together. The reservation is an estimate.
+- Projects with submodules or Git LFS cannot be copied this way: one task at a time changes them, and their code is not reorganized.
+
 ## Quality check
 
 Skynet checks the work before delivering it. The effort follows the task:

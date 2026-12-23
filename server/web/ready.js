@@ -55,7 +55,7 @@ function drawReady(p, d) {
   if (!busy && r.why && !now?.ready) box.append(el('p', '', t('r_' + r.why)));
   if (now && !now.small) {
     const first = r.first,
-      changed = r.done && first,
+      changed = r.done && !r.undone && first,
       tokens = (n) => t('r_tokens', count(n)),
       table = el('table');
     const line = (name, value) => {

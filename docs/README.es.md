@@ -60,6 +60,22 @@ Qué puede hacer cada IA:
 | Codex (ChatGPT) | sí | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 | API | sí, con lo que el modelo ya sabe | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 
+## Optimizado para IA antes de todo
+
+Una IA paga por todo lo que lee, así que un repositorio desordenado encarece todos los pedidos. Cuando entra el repositorio de un proyecto, Skynet lo mide con reglas simples, sin gastar tokens: archivo de contexto, índice, tamaño de los archivos y complejidad.
+
+- **¿No está listo?** Optimizar es la primera tarea del proyecto, antes de cualquier pedido. Una IA escribe un `AGENTS.md` corto con el índice y, cuando es seguro, divide archivos grandes y funciones complejas.
+- **Seguro quiere decir probado:** el código solo cambia de lugar en una carpeta conectada cuyas pruebas (`check`) pasan antes y después, ninguna función puede desaparecer y las pruebas no se pueden cambiar. Si no, solo se escribe el índice, y la página dice por qué. En los proyectos que trabajan directo en GitHub, el índice llega en un pull request.
+- **El antes y el después** están en la página del proyecto, con lo que usó la optimización. "Deshacer" lo revierte todo durante 30 días, salvo que hayas cambiado las mismas líneas después.
+- Los proyectos que ya tenías se miden gratis y solo se optimizan cuando envías el próximo pedido.
+
+## Varias IA al mismo tiempo
+
+- Tu computadora hace hasta 3 tareas a la vez (`parallel` en `config.json`). Las IA por API también trabajan en paralelo.
+- Cada tarea que cambia archivos trabaja en su propia copia del proyecto y trae de vuelta solo lo que cambió. Si alguien cambió las mismas líneas mientras tanto, empieza de nuevo desde los archivos actuales, en vez de sobrescribirlos.
+- El costo de cada llamada de pago se reserva antes de empezar, para que las llamadas simultáneas no pasen juntas el límite del mes. La reserva es una estimación.
+- Los proyectos con submódulos o Git LFS no se pueden copiar así: solo una tarea a la vez cambia los archivos, y su código no se reorganiza.
+
 ## Verificación de calidad
 
 Skynet verifica el trabajo antes de entregarlo. El esfuerzo acompaña a la tarea:
