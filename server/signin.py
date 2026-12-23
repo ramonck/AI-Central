@@ -5,11 +5,10 @@ import time
 from http.cookies import SimpleCookie
 
 import people
-from core import Refused, digest, lock
+from core import Refused, digest
 
 SESSION_SECONDS = 7 * 86400  # when the person chose to stay signed in
 SHORT_SESSION = 12 * 3600  # otherwise: until the browser closes, and at most this
-sessions = {}  # digest of the cookie: (when it ends, person, the password it began with)
 bad_logins = []  # (when, name)
 login_lock = threading.Lock()
 
@@ -25,14 +24,12 @@ class SignIn:
 
     def signed_in(self):
         """The id of the person this browser belongs to now, or None."""
-        with lock:
-            ends, who, password = sessions.get(self.cookie(), (0, 0, None))
-        p = people.find(who) if ends > time.time() else None
-        return who if p and p["password"] == password else None
+        found = people.rows("SELECT p.id FROM sessions s JOIN people p ON p.id=s.person AND p.password=s.password WHERE s.hash=? AND s.ends>?",
+                            self.cookie(), time.time())  # s.password: the scrambled one it began with
+        return found[0]["id"] if found else None
 
     def sign_out(self):
-        with lock:  # only this browser
-            sessions.pop(self.cookie(), None)
+        people.rows("DELETE FROM sessions WHERE hash=?", self.cookie())  # only this browser
 
     def login(self):
         """Sign in, or make an account with an invitation. Either way the cookie says who this browser belongs to."""
@@ -55,9 +52,7 @@ class SignIn:
                 bad_logins.append((now, name))
             return self.fail(400, e.code, str(e))
         keep, cookie = d.get("keep") is True, secrets.token_urlsafe(32)
-        with lock:
-            for k in [k for k, v in sessions.items() if v[0] < now]:
-                del sessions[k]
-            sessions[digest(cookie)] = (now + (SESSION_SECONDS if keep else SHORT_SESSION), p["id"], p["password"])
+        people.rows("DELETE FROM sessions WHERE ends<?", now)
+        people.rows("INSERT INTO sessions VALUES(?,?,?,?)", digest(cookie), now + (SESSION_SECONDS if keep else SHORT_SESSION), p["id"], p["password"])
         age = f"Max-Age={SESSION_SECONDS}; " if keep else ""
         self.send(200, {"ok": True}, extra=[("Set-Cookie", f"session={cookie}; Path=/; {age}HttpOnly; Secure; SameSite=Strict")])

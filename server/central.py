@@ -8,6 +8,7 @@ Standard library only (Python 3.9+). Three ports, all bound to 127.0.0.1:
 """
 import getpass
 import os
+import queue
 import re
 import sys
 import threading
@@ -18,7 +19,7 @@ import github
 import people
 import posts
 from api import work_api
-from core import Gone, Refused, VALID_NAME, acting, decrypted_copy, is_open, sql
+from core import Gone, Refused, VALID_NAME, acting, decrypted_copy, is_open, lock, sql
 from media import MediaHandler
 from orchestrator import reassess
 from providers import PRESETS, chat_url, preset_url
@@ -42,32 +43,53 @@ def engine():
     return work_api()
 
 
-LOOPS = (engine, github.work, posts.engine)  # each runs in its own thread for each person, who is already set; so nobody waits for another's work, nor a task for files or a video
+LOOPS = (engine, github.work, posts.engine)  # one pass of each, for each person, every 3 seconds
+READY = 2  # threads that stay; more start while tasks, files or videos keep these busy, so nobody waits for another's work
 
 
-def run(loop, who):
-    while is_open(who):
-        try:
-            with acting(who):
-                again = loop()
-        except Gone:  # the account was removed
-            return
-        except Exception as e:
-            print(f"{loop.__name__}: {type(e).__name__}", file=sys.stderr, flush=True)
+def supervise(stop=None):
+    """Runs the loops of everyone, including who joins later, in as few threads as possible: an idle person costs none."""
+    stop, jobs, going, threads = stop or threading.Event(), queue.SimpleQueue(), set(), []
+
+    def work():
+        while job := jobs.get():
+            loop, who = job
             again = False
-        if not again:
-            time.sleep(3)
+            try:
+                if is_open(who):
+                    with acting(who):
+                        again = loop()
+            except Gone:  # the account was removed
+                pass
+            except Exception as e:
+                print(f"{loop.__name__}: {type(e).__name__}", file=sys.stderr, flush=True)
+            if again:
+                jobs.put(job)
+            else:
+                going.discard(job)
+            with lock:
+                if len(threads) > READY and jobs.empty():
+                    return threads.remove(threading.current_thread())
 
+    def hire():
+        t = threading.Thread(target=work, daemon=True)
+        with lock:
+            threads.append(t)
+        t.start()
 
-def supervise():
-    """Starts the loops of everyone, including who joins later."""
-    started = set()
-    while True:
-        now = {(loop, who) for who in people.everyone() for loop in LOOPS}
-        for loop, who in now - started:
-            threading.Thread(target=run, args=(loop, who), daemon=True).start()
-        started = now
-        time.sleep(3)
+    for _ in range(READY):
+        hire()
+    while not stop.is_set():
+        for job in [(loop, who) for who in people.everyone() for loop in LOOPS]:
+            if job not in going:  # the last pass may still be working
+                going.add(job)
+                jobs.put(job)
+        for _ in range(3):
+            stop.wait(1)
+            if not jobs.empty():  # everyone is busy
+                hire()
+    for _ in list(threads):
+        jobs.put(None)
 
 
 USAGE = ("Usage: skynet people | [as PERSON] password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | "

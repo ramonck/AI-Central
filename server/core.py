@@ -130,12 +130,13 @@ def prepare(unlock):
     path.parent.mkdir(parents=True, exist_ok=True)
     if person() in _open:
         _open.pop(person()).close()
-    db = _open[person()] = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10)
+    db = _open[person()] = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10, cached_statements=16)  # small, because everyone has one open
     db.row_factory = sqlite3.Row
     db.executescript("""
       PRAGMA journal_mode=WAL;
       PRAGMA secure_delete=ON;
       PRAGMA cache_spill=OFF;
+      PRAGMA cache_size=-256;
       PRAGMA temp_store=MEMORY;
       CREATE TABLE IF NOT EXISTS tasks(
         id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, prompt TEXT, context TEXT, edit INTEGER, computer TEXT,

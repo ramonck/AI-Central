@@ -37,7 +37,7 @@ class Base(unittest.TestCase):
         for table in ("people", "invites", "tokens"):
             people.rows("DELETE FROM " + table)
         people.start()  # one person, who has no name and no password yet
-        signin.sessions.clear()
+        people.rows("DELETE FROM sessions")
         signin.bad_logins.clear()
 
     def tearDown(self):
