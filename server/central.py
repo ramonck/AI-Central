@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Skynet server: web interface, task queue, schedules and the cost-aware orchestrator.
 
-Standard library only (Python 3.9+). Two ports, both bound to 127.0.0.1:
+Standard library only (Python 3.9+). Three ports, all bound to 127.0.0.1:
   8788  web interface and workers  -> publish inside your private network only
   8787  /mcp                       -> optional connector for an MCP assistant such as Muse
+  8789  files being posted         -> optional, only for channels on Instagram
 """
 import getpass
 import os
@@ -14,8 +15,10 @@ import threading
 import time
 from http.server import ThreadingHTTPServer
 
+import posts
 from api import work_api
 from core import VALID_NAME, decrypted_copy, digest, hash_password, open_db, setting, sql
+from media import MediaHandler
 from orchestrator import reassess
 from providers import PRESETS, chat_url, preset_url
 from routes import ConnectorHandler, WebHandler
@@ -26,6 +29,7 @@ from vault import VaultError
 
 CONNECTOR_PORT = int(os.environ.get("SKYNET_CONNECTOR_PORT", 8787))
 WEB_PORT = int(os.environ.get("SKYNET_WEB_PORT", 8788))
+MEDIA_PORT = int(os.environ.get("SKYNET_MEDIA_PORT", 8789))
 
 
 def engine():
@@ -58,11 +62,12 @@ def main():
     if not cmd:
         if not setting("password"):
             sys.exit("Set the web password first: central.py password")
-        for port, handler in ((CONNECTOR_PORT, ConnectorHandler), (WEB_PORT, WebHandler)):
+        for port, handler in ((CONNECTOR_PORT, ConnectorHandler), (WEB_PORT, WebHandler), (MEDIA_PORT, MediaHandler)):
             server = ThreadingHTTPServer(("127.0.0.1", port), handler)
             server.daemon_threads = True
             threading.Thread(target=server.serve_forever).start()
         threading.Thread(target=engine, daemon=True).start()
+        threading.Thread(target=posts.engine, daemon=True).start()  # apart, because a video takes minutes
         print("Skynet is running.", flush=True)
     elif cmd == ["password"]:
         password = ask_secret("Web password (at least 12 characters): ")
