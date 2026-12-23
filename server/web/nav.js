@@ -31,9 +31,11 @@ function placeButton(id, name, note, cls) {
   return b;
 }
 function drawNav() {
-  const busy = new Set(data.tasks.filter((k) => k.status === 'running').map((k) => k.project_id || 'chat')),
+  const of = (list, status) => list.filter((x) => x.status === status).map((x) => x.project_id || 'chat'),
+    busy = new Set([...of(data.tasks, 'running'), ...of(data.creations, 'running')]),
+    asks = new Set(of(data.creations, 'question')),
     list = data.projects.map((p) =>
-      p.draft ? placeButton(p.id, p.name, t('draft_ready'), 'wait') : placeButton(p.id, p.name, busy.has(p.id) && t('running'), 'running'),
+      p.draft || asks.has(p.id) ? placeButton(p.id, p.name, t('draft_ready'), 'wait') : placeButton(p.id, p.name, busy.has(p.id) && t('running'), 'running'),
     );
   $('folders').replaceChildren(...(list.length ? list : [el('small', '', t('no_projects_yet'))]));
   $('places').replaceChildren(
