@@ -4,7 +4,7 @@ import sys
 import threading
 import time
 
-from core import LEVELS, Refused, lock, one, sql
+from core import LEVELS, Refused, acting, lock, one, person, sql
 from costs import cap, month, price, record_usage, release, reserve, spent
 from orchestrator import ASK, ESCALATE, check_level, choose, reassess
 from parallel import held
@@ -133,16 +133,17 @@ def attend(t, hold):
 
 def start_api():
     """Start whatever can start now, each stage in its own thread, which ends with it. The server as a whole has a limit too."""
-    def go(t, hold):
+    def go(who, t, hold):
         try:
-            attend(t, hold)
+            with acting(who):
+                attend(t, hold)
         finally:
             EVERYONE.release()
     while EVERYONE.acquire(blocking=False):
         t, hold = claim()
         if not t:
             return EVERYONE.release()
-        threading.Thread(target=go, args=(t, hold), daemon=True).start()
+        threading.Thread(target=go, args=(person(), t, hold), daemon=True).start()
 
 
 def do_stage(t):

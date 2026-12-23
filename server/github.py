@@ -15,7 +15,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-from core import Refused, lock, one, sql  # first: it finds the files shared with computer/
+from core import Gone, Refused, lock, one, sql  # first: it finds the files shared with computer/
 from checks import broken
 from edits import Rejected, read_edits
 from project import excerpts, is_big, overview, project_map, real_places, redact
@@ -157,6 +157,8 @@ def work():
         problems = text
     except Refused as e:
         status, text = "failed", str(e)
+    except Gone:  # the account was removed meanwhile
+        raise
     except Exception as e:
         print(f"github: {type(e).__name__}", file=sys.stderr, flush=True)
         status, text = "failed", "The repository could not be read or changed. Try again."
@@ -297,14 +299,3 @@ def deliver(token, name, project, start, files, modes, said):
     with lock:
         sql("UPDATE projects SET pull=? WHERE id=?", pull["number"], project["id"])
     return pull["html_url"]
-
-
-def loop():
-    while True:
-        busy = False
-        try:
-            busy = work()
-        except Exception as e:
-            print(f"github: {type(e).__name__}", file=sys.stderr, flush=True)
-        if not busy:
-            time.sleep(3)
