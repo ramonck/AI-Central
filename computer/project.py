@@ -3,6 +3,8 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+from functools import lru_cache
 from pathlib import Path
 
 SECRETS = re.compile(
@@ -20,6 +22,19 @@ SYMBOL = re.compile(r"^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class|fu
 CODE = {".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".go", ".rs", ".php", ".java", ".kt", ".swift", ".rb", ".cs"}
 
 
+@lru_cache(None)
+def git_program():
+    """Where Git is, or None. On a Mac without Apple's developer tools, `git` is only a stand-in that opens a window at every call."""
+    places = [shutil.which("git")]
+    if os.name == "nt":  # just installed: this process still has the old PATH
+        places += [str(Path(os.environ.get(root, "C:/"), "Git/cmd/git.exe")) for root in ("ProgramFiles", "LOCALAPPDATA")]
+        places.append(str(Path(os.environ.get("LOCALAPPDATA", "C:/"), "Programs/Git/cmd/git.exe")))
+    path = next((p for p in places if p and Path(p).exists()), None)
+    if path == "/usr/bin/git" and sys.platform == "darwin" and subprocess.run(["xcode-select", "-p"], capture_output=True).returncode:
+        return None
+    return path
+
+
 def redact(text):
     return FIELDS.sub(r"\1[redacted]", SECRETS.sub("[redacted]", text))
 
@@ -30,7 +45,7 @@ def hidden(name):
 
 
 def list_files(folder):
-    names, git = [], shutil.which("git") if (folder / ".git").exists() else None
+    names, git = [], git_program() if (folder / ".git").exists() else None
     if git:
         out = subprocess.run([git, "ls-files", "-z", "-co", "--exclude-standard"], cwd=folder, capture_output=True, timeout=30).stdout
         names = [n for n in out.decode("utf-8", "replace").split("\0") if n]
@@ -45,7 +60,7 @@ def list_files(folder):
 
 def github_name(folder):
     """'owner/name' when the folder comes from GitHub. Only the name leaves this computer: an address can hold a password."""
-    git = shutil.which("git") if (folder / ".git").exists() else None
+    git = git_program() if (folder / ".git").exists() else None
     try:
         out = git and subprocess.run([git, "remote", "get-url", "origin"], cwd=folder, capture_output=True, timeout=10).stdout.decode("utf-8", "replace")
     except (OSError, subprocess.SubprocessError):

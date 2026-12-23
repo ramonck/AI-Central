@@ -9,14 +9,14 @@ import time
 from pathlib import Path
 
 from checks import MAX_DIFF
-from project import hidden, redact
+from project import git_program, hidden, redact
 
 KEEP = 30 * 86400  # how long a change can be undone
 
 
 class Repo:
     def __init__(self, folder):
-        self.folder, self.program = folder, shutil.which("git")
+        self.folder, self.program = folder, git_program()
         self.dir = self.git("rev-parse", "--absolute-git-dir", env={}).decode().strip()
 
     def git(self, *args, tree=None, index=None, data=None, env=None):

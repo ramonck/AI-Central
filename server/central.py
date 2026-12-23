@@ -26,7 +26,7 @@ import rates
 import sharing
 import vision
 from api import start_api
-from core import Gone, Refused, SECRET, VALID_NAME, acting, connection, is_open, lock, sql
+from core import Gone, LOCAL, Refused, SECRET, VALID_NAME, acting, connection, is_open, lock, sql
 from media import MediaHandler
 from orchestrator import reassess
 from providers import PRESETS, chat_url, preset_url
@@ -155,9 +155,10 @@ def main():
 
 
 def serve():
-    if not people.find(1)["password"]:
+    if not LOCAL and not people.find(1)["password"]:
         sys.exit("Set the web password first: central.py password")
-    for port, handler in ((CONNECTOR_PORT, ConnectorHandler), (WEB_PORT, WebHandler), (MEDIA_PORT, MediaHandler)):
+    ports = ((WEB_PORT, WebHandler), (CONNECTOR_PORT, ConnectorHandler), (MEDIA_PORT, MediaHandler))
+    for port, handler in ports[:1] if LOCAL else ports:
         server = ThreadingHTTPServer(("127.0.0.1", port), handler)
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever).start()
@@ -170,6 +171,8 @@ def command(cmd):
     if cmd == ["people"]:
         for p in map(people.find, people.everyone()):
             print(f"{p['id']}. {p['name'] or '(chooses a name at the first sign-in)'}")
+    elif cmd == ["door"] and LOCAL:
+        print(people.door())
     elif cmd == ["password"]:
         people.set_password(people.person(), ask_secret("Web password (at least 12 characters): "))
         print("Password saved.")

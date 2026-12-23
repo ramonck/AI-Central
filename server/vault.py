@@ -44,10 +44,10 @@ def load(create=False):
 
 
 def library():
-    """The OpenSSL already loaded by Python's ssl module, wherever the system keeps it."""
+    """The OpenSSL already loaded by Python's ssl module, wherever the system keeps it. None if there is no way to reach it."""
     global _crypto
-    if _crypto:
-        return _crypto
+    if _crypto is not None:
+        return _crypto or None
     import _ssl
     own = getattr(_ssl, "__file__", None)
     names = [own, *(str(f) for f in Path(sys.base_prefix, "DLLs").glob("libcrypto*.dll")), "libcrypto.so.3", "libcrypto.so.1.1"]
@@ -67,12 +67,24 @@ def library():
             continue
         _crypto = lib
         return lib
-    raise VaultError("OpenSSL was not found, so the history cannot be encrypted. Install Python with ssl support.")
+    _crypto = False
+    return None
+
+
+def package():
+    """The other way, for a Python that keeps OpenSSL to itself."""
+    try:
+        import sealing
+        return sealing
+    except ImportError:
+        raise VaultError("OpenSSL was not found, so the history cannot be encrypted. Install Python with ssl support.") from None
 
 
 def gcm(key, nonce, data, tag=None):
     """Encrypts and returns (text, tag). With a tag it decrypts, and returns None if anything was changed."""
     lib = library()
+    if not lib:
+        return package().gcm(key, nonce, data, tag)
     ctx, out, n = lib.EVP_CIPHER_CTX_new(), ctypes.create_string_buffer(len(data) + 16), ctypes.c_int()
     if not ctx:
         raise VaultError("OpenSSL failed.")

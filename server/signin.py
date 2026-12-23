@@ -5,9 +5,9 @@ import time
 from http.cookies import SimpleCookie
 
 import people
-from core import Refused, digest
+from core import LOCAL, Refused, digest
 
-SESSION_SECONDS = 7 * 86400  # when the person chose to stay signed in
+SESSION_SECONDS = (365 if LOCAL else 7) * 86400  # when the person chose to stay signed in
 SHORT_SESSION = 12 * 3600  # otherwise: until the browser closes, and at most this
 bad_logins = []  # (when, name)
 login_lock = threading.Lock()
@@ -15,6 +15,15 @@ login_lock = threading.Lock()
 
 class SignIn:
     """Part of routes.WebHandler."""
+
+    def parse_request(self):
+        """On the owner's machine there is no private network in front, so another site must not reach this one under its own name."""
+        if not super().parse_request():
+            return False
+        if LOCAL and self.headers.get("Host") not in [f"{name}:{self.server.server_port}" for name in ("127.0.0.1", "localhost")]:
+            self.fail(403, "origin", "origin refused")
+            return False
+        return True
 
     def cookie(self):
         try:
@@ -24,7 +33,7 @@ class SignIn:
 
     def signed_in(self):
         """The id of the person this browser belongs to now, or None."""
-        found = people.rows("SELECT p.id FROM sessions s JOIN people p ON p.id=s.person AND p.password=s.password WHERE s.hash=? AND s.ends>?",
+        found = people.rows("SELECT p.id FROM sessions s JOIN people p ON p.id=s.person AND p.password IS s.password WHERE s.hash=? AND s.ends>?",
                             self.cookie(), time.time())  # s.password: the scrambled one it began with
         return found[0]["id"] if found else None
 
@@ -51,8 +60,17 @@ class SignIn:
             if e.code == "bad_invite":
                 bad_logins.append((now, name))
             return self.fail(400, e.code, str(e))
-        keep, cookie = d.get("keep") is True, secrets.token_urlsafe(32)
+        self.admit(p, d.get("keep") is True)
+
+    def enter(self):
+        d = self.read_json(2_000)
+        if d is not None:
+            p = people.enter(d.get("code"))
+            self.admit(p, True) if p else self.fail(401, "login", "open Skynet again from its icon")
+
+    def admit(self, p, keep):
+        now, cookie = time.time(), secrets.token_urlsafe(32)
         people.rows("DELETE FROM sessions WHERE ends<?", now)
         people.rows("INSERT INTO sessions VALUES(?,?,?,?)", digest(cookie), now + (SESSION_SECONDS if keep else SHORT_SESSION), p["id"], p["password"])
         age = f"Max-Age={SESSION_SECONDS}; " if keep else ""
-        self.send(200, {"ok": True}, extra=[("Set-Cookie", f"session={cookie}; Path=/; {age}HttpOnly; Secure; SameSite=Strict")])
+        self.send(200, {"ok": True}, extra=[("Set-Cookie", f"session={cookie}; Path=/; {age}HttpOnly; {'' if LOCAL else 'Secure; '}SameSite=Strict")])

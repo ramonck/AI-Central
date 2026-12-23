@@ -2,6 +2,7 @@
 
 Person 1 installed the server and manages accounts. That gives no access to what the others have.
 """
+import getpass
 import hmac
 import json
 import secrets
@@ -39,6 +40,7 @@ def start(unlock=True):
           CREATE TABLE IF NOT EXISTS people(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, key TEXT UNIQUE, password TEXT, created REAL, seen REAL, lang TEXT, theme TEXT);
           CREATE TABLE IF NOT EXISTS invites(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE, created REAL);
           CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, ends REAL, person INTEGER, password TEXT);
+          CREATE TABLE IF NOT EXISTS doors(hash TEXT PRIMARY KEY, ends REAL);
           CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY, person INTEGER, name TEXT, type TEXT, UNIQUE(person, name));
           CREATE TABLE IF NOT EXISTS shares(id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER, project INTEGER, guest INTEGER, role TEXT,
             UNIQUE(owner, project, guest));
@@ -136,6 +138,31 @@ def sign_in(name, password):
         rows("UPDATE people SET name=?, key=? WHERE id=1 AND key IS NULL", name, key_of(name))
     rows("UPDATE people SET seen=? WHERE id=?", time.time(), (p or new)["id"])
     return find((p or new)["id"])
+
+
+def door():
+    """A code that opens the page once, in the next two minutes. Only for the owner's own machine, where who can read these files is the owner."""
+    code = secrets.token_urlsafe(32)
+    rows("DELETE FROM doors WHERE ends<?", time.time())
+    rows("INSERT INTO doors VALUES(?,?)", digest(code), time.time() + 120)
+    return code
+
+
+def enter(code):
+    """The person behind a code of `door`, or None."""
+    with lock:
+        if not core.LOCAL or not isinstance(code, str) or not rows("SELECT 1 FROM doors WHERE hash=? AND ends>?", digest(code), time.time()):
+            return None
+        rows("DELETE FROM doors WHERE hash=?", digest(code))
+    if unnamed():
+        name = key_of(getpass.getuser()).title()
+        try:
+            name = check_name(name)
+        except Refused:
+            name = "Owner"
+        rows("UPDATE people SET name=?, key=? WHERE id=1", name, key_of(name))
+    rows("UPDATE people SET seen=? WHERE id=1", time.time())
+    return find(1)
 
 
 def set_password(who, password):
@@ -252,7 +279,7 @@ def prefer(d):
 def me():
     """What the page shows about whoever signed in. Only the first person sees who else has an account, and never what they have."""
     p = current()
-    out = {"id": p["id"], "name": p["name"], "lang": p["lang"], "theme": p["theme"] or "", "tokens": [dict(t) for t in rows("SELECT name, type FROM tokens WHERE person=? ORDER BY name", person())]}
+    out = {"id": p["id"], "name": p["name"], "lang": p["lang"], "theme": p["theme"] or "", "local": core.LOCAL, "tokens": [dict(t) for t in rows("SELECT name, type FROM tokens WHERE person=? ORDER BY name", person())]}
     if p["id"] == 1:
         out["people"] = [dict(x) for x in rows("SELECT id, name, created, seen FROM people WHERE id>1 ORDER BY key")]
         out["invites"] = [dict(x) for x in rows("SELECT id, created FROM invites WHERE created>? ORDER BY id", time.time() - INVITE_SECONDS)]

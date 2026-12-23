@@ -31,6 +31,12 @@ def b64(data):
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
 
+def secret():
+    if vault._key is None:
+        vault.load()
+    return int.from_bytes(hmac.new(vault._key, b"skynet notifications", hashlib.sha512).digest(), "big") % (ORDER - 1) + 1
+
+
 def pair():
     """OpenSSL's P-256 key of this server, and its public half as browsers want it. The caller frees it."""
     c, p, i = vault.library(), ctypes.c_void_p, ctypes.c_int
@@ -40,10 +46,7 @@ def pair():
             ("EC_KEY_set_private_key", i, [p, p]), ("EC_KEY_set_public_key", i, [p, p]), ("EC_POINT_point2oct", ctypes.c_size_t, [p, p, i, p, ctypes.c_size_t, p]),
             ("ECDSA_size", i, [p]), ("ECDSA_sign", i, [i, ctypes.c_char_p, i, p, ctypes.POINTER(ctypes.c_uint), p])):
         getattr(c, f).restype, getattr(c, f).argtypes = result, args
-    if vault._key is None:
-        vault.load()
-    secret = int.from_bytes(hmac.new(vault._key, b"skynet notifications", hashlib.sha512).digest(), "big") % (ORDER - 1) + 1
-    number, key = c.BN_bin2bn(secret.to_bytes(32, "big"), 32, None), c.EC_KEY_new_by_curve_name(415)  # 415: P-256
+    number, key = c.BN_bin2bn(secret().to_bytes(32, "big"), 32, None), c.EC_KEY_new_by_curve_name(415)  # 415: P-256
     group = c.EC_KEY_get0_group(key)
     point, out = c.EC_POINT_new(group), ctypes.create_string_buffer(65)
     ok = c.EC_POINT_mul(group, point, number, None, None, None) == 1 and c.EC_KEY_set_private_key(key, number) == 1 \
@@ -57,6 +60,8 @@ def pair():
 
 
 def public_key():
+    if not vault.library():
+        return b64(vault.package().public(secret()))
     key, public = pair()
     vault.library().EC_KEY_free(key)
     return b64(public)
@@ -64,19 +69,25 @@ def public_key():
 
 def sign(text):
     """ES256: the two numbers of the signature, 32 bytes each."""
-    c, (key, _) = vault.library(), pair()
-    try:
-        out, size = ctypes.create_string_buffer(c.ECDSA_size(key)), ctypes.c_uint()
-        if c.ECDSA_sign(0, hashlib.sha256(text).digest(), 32, out, ctypes.byref(size), key) != 1:
-            raise vault.VaultError("OpenSSL failed.")
-    finally:
-        c.EC_KEY_free(key)
-    der, numbers, at = out.raw[:size.value], [], 2
+    der, numbers, at = der_signature(hashlib.sha256(text).digest()), [], 2
     for _ in range(2):
         length = der[at + 1]
         numbers.append(int.from_bytes(der[at + 2:at + 2 + length], "big").to_bytes(32, "big"))
         at += 2 + length
     return b"".join(numbers)
+
+
+def der_signature(digest):
+    if not vault.library():
+        return vault.package().sign(secret(), digest)
+    c, (key, _) = vault.library(), pair()
+    try:
+        out, size = ctypes.create_string_buffer(c.ECDSA_size(key)), ctypes.c_uint()
+        if c.ECDSA_sign(0, digest, 32, out, ctypes.byref(size), key) != 1:
+            raise vault.VaultError("OpenSSL failed.")
+    finally:
+        c.EC_KEY_free(key)
+    return out.raw[:size.value]
 
 
 def authorization(service):

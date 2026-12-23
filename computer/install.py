@@ -2,13 +2,15 @@
 """Installs Skynet on this computer, starts it at every login without a window, stops it and uninstalls it.
 
 python3 install.py                  asks what to do (a double click works on Windows)
-python3 install.py start | stop | status | log | uninstall
+python3 install.py setup [ADDRESS]  what docs/install.sh and install.ps1 run: everything on this computer, or for the server at ADDRESS
+python3 install.py open | ais | folders | start | stop | status | log | uninstall
 """
 import getpass
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -16,10 +18,46 @@ from pathlib import Path
 
 from background import CONFIG, HERE, HOME, MAC, WINDOWS, remove_autostart, running, set_autostart, show_log, start, stop, wait_for
 from install_text import say
+from local import add_icon, open_page, prepare, remove_icon, remove_python
+from programs import NAMES, find, install as install_program, sign_in, signed_in
+from project import git_program
 
 
-def yes(key):
-    return input(say(key)).strip().lower()[:1] in ("y", "s")
+def yes(key, *names):
+    return input(say(key, *names)).strip().lower()[:1] in ("y", "s")
+
+
+def pick_folder():
+    """The system's own window to choose a folder. Typed when there is no such window."""
+    if sys.stdin.isatty() and (MAC or WINDOWS):
+        if MAC:
+            command = ["osascript", "-e", "on run a", "-e", "POSIX path of (choose folder with prompt (item 1 of a))", "-e", "end run", say("pick")]
+        else:
+            command = ["powershell", "-NoProfile", "-STA", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -A System.Windows.Forms; "
+                       "$d=New-Object Windows.Forms.FolderBrowserDialog; $o=New-Object Windows.Forms.Form -Property @{TopMost=$true}; "
+                       "if ($d.ShowDialog($o) -eq 'OK') {$d.SelectedPath}"]
+        try:
+            return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode("utf-8", "replace").strip()
+        except OSError:
+            pass
+    return input(say("folder")).strip().strip("\"'")
+
+
+def make_undoable(folder):
+    """Changes need Git, so that they can be undone. Offers to install it, and to start it in a folder that has none."""
+    if not git_program():
+        print(say("git"))
+        if yes("git_install"):
+            if MAC:
+                subprocess.run(["xcode-select", "--install"], capture_output=True)
+                input(say("git_wait"))
+            elif WINDOWS:
+                subprocess.run(["winget", "install", "--id", "Git.Git", "-e", "--source", "winget", "--accept-package-agreements", "--accept-source-agreements"], shell=True)
+            git_program.cache_clear()
+    git = git_program()
+    if git and not (folder / ".git").exists() and yes("git_start"):
+        for command in (["init", "-q"], ["add", "-A"], ["-c", "user.name=skynet", "-c", "user.email=skynet@localhost", "commit", "-q", "--allow-empty", "-m", "Start"]):
+            subprocess.run([git, *command], cwd=folder)
 
 
 def from_store():
@@ -66,7 +104,7 @@ def ask_projects(projects):
     home = Path.home().resolve()
     while True:
         print(say("projects") + (", ".join(projects) or "-"))
-        answer = input(say("folder")).strip().strip("\"'")
+        answer = pick_folder()
         if not answer:
             return
         folder = Path(answer).expanduser().resolve()
@@ -78,23 +116,88 @@ def ask_projects(projects):
         base, n = name, 2
         while not same and name in projects:
             name, n = f"{base}-{n}", n + 1
-        projects[same[0] if same else name] = {"folder": folder.as_posix(), "edit": yes("edit"), "web": yes("web"), "share": yes("share")}
+        edit = yes("edit")
+        if edit:
+            make_undoable(folder)
+        projects[same[0] if same else name] = {"folder": folder.as_posix(), "edit": edit, "web": yes("web"), "share": yes("share")}
         if MAC and {"Desktop", "Documents", "Downloads"} & set(folder.relative_to(home).parts[:1] if home in folder.parents else ()):
             print(say("mac"))
+
+
+def connect_ais():
+    """For each subscription the owner has: install the program if it is missing and sign in."""
+    print(say("ais"))
+    for name, label in NAMES.items():
+        program = find(name)
+        if program and signed_in(name, program):
+            print(f"  {label}: {say('connected')}")
+            continue
+        try:
+            if not yes("have", label):
+                continue
+            program = program or print(say("getting", label)) or install_program(name)
+            print(say("browser", label))
+            ok = program and sign_in(name, program)
+        except EOFError:
+            return
+        except KeyboardInterrupt:
+            ok = False
+        print(f"  {label}: {say('connected' if ok else 'not_connected')}")
+
+
+def settings():
+    old = next((p for p in (CONFIG, HERE / "config.json") if p.exists()), None)
+    return json.loads(old.read_text("utf-8-sig")) if old else {}
 
 
 def install():
     if from_store():
         sys.exit(say("store"))
-    old = next((p for p in (CONFIG, HERE / "config.json") if p.exists()), None)
-    c = json.loads(old.read_text("utf-8-sig")) if old else {}
-    ask_connection(c)
+    c = settings()
+    if not c.get("local"):
+        ask_connection(c)
     ask_projects(c.setdefault("projects", {}))
+    save(c)
+    print(say("installed"))
+
+
+def setup(address=None):
+    """Nothing to know beforehand. A computer that already works for a server goes on that way."""
+    c = settings()
+    if address and address.rstrip("/") != c.get("server", "").rstrip("/"):
+        c = {k: v for k, v in c.items() if k not in ("local", "token", "port", "name")}
+        c["server"] = address
+    if not c.get("server"):
+        c["local"] = True
+    if not c.get("local") and not (c.get("token") and not problem(c["server"], c["token"])):
+        ask_connection(c)
+    connect_ais()
+    if not c.setdefault("projects", {}) and not c.get("local"):  # here, the page has a button for it
+        ask_projects(c["projects"])
+    save(c)
+    add_icon()
+    print(say("ready" if c.get("local") else "installed"))
+    open_page()
+
+
+def again(ask):
+    """Answers in a window that the page opened, and then the worker starts over with them."""
+    c = settings()
+    if not CONFIG.exists():
+        sys.exit(say("none"))
+    ask(c)
+    save(c)
+    print(say("back"))
+
+
+def save(c):
     stop()
     HOME.mkdir(parents=True, exist_ok=True)
     if HERE != HOME:
         for f in HERE.glob("*.py"):
             shutil.copy(f, HOME)
+    if c.get("local"):
+        prepare(c)
     draft = HOME / "config.new"
     with open(os.open(draft, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:  # it stores a token
         json.dump(c, f, indent=2, ensure_ascii=False)
@@ -102,17 +205,41 @@ def install():
     remove_autostart()
     set_autostart()
     start()
-    print(say("installed"))
 
 
 def uninstall():
+    keep = ()
+    if (HOME / "data").exists():
+        try:
+            keep = () if yes("erase") else ("data", "history.key")
+        except EOFError:
+            keep = ("data", "history.key")
     stop()
     remove_autostart()
+    remove_icon()
     os.chdir(Path.home())
-    # Windows refuses to delete the folder until the process that worked in it is completely gone
-    if not wait_for(lambda: shutil.rmtree(HOME, ignore_errors=True) or not HOME.exists(), 15):
+
+    def gone():
+        for f in HOME.iterdir() if HOME.exists() else ():
+            if f.name not in keep:
+                shutil.rmtree(f, ignore_errors=True) if f.is_dir() else f.unlink(missing_ok=True)
+        left = {f.name for f in HOME.iterdir()} if HOME.exists() else set()
+        if not left:
+            shutil.rmtree(HOME, ignore_errors=True)
+        return left <= set(keep)
+
+    def tried():  # Windows refuses to delete a file until the process that used it is completely gone
+        try:
+            return gone()
+        except OSError:
+            return False
+
+    if not wait_for(tried, 15):
         sys.exit(say("stuck") + f" {HOME}")
     print(say("removed"))
+    if keep:
+        print(say("kept") + f" {HOME}")
+    remove_python()
 
 
 def status():
@@ -133,13 +260,16 @@ def stop_and_say():
     print(say("stopped"))
 
 
-COMMANDS = {"start": start, "stop": stop_and_say, "status": status, "log": show_log, "uninstall": uninstall}
+COMMANDS = {"start": start, "stop": stop_and_say, "status": status, "log": show_log, "uninstall": uninstall, "open": open_page, "setup": setup,
+            "ais": lambda: again(lambda c: connect_ais()), "folders": lambda: again(lambda c: ask_projects(c.setdefault("projects", {})))}
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         if sys.argv[1] not in COMMANDS:
             sys.exit(__doc__)
-        COMMANDS[sys.argv[1]]()
+        COMMANDS[sys.argv[1]](*sys.argv[2:3] if sys.argv[1] == "setup" else ())
+        if WINDOWS and sys.argv[1] in ("ais", "folders"):
+            input("Enter")
     else:
         try:
             menu()

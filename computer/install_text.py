@@ -38,6 +38,36 @@ TEXT = {
               "Este Python vino de Microsoft Store, que oculta a Windows el inicio automático.\nEjecuta: winget install Python.Python.3.13\nLuego abre una ventana nueva e inténtalo de nuevo."),
     "installed": ("Installed. It starts by itself when you log in. You can close this window.", "Instalado. Ele inicia sozinho quando você entra no computador. Pode fechar esta janela.",
                   "Instalado. Se inicia solo cuando entras a la computadora. Puedes cerrar esta ventana."),
+    "pick": ("Choose a project folder. Cancel to finish.", "Escolha a pasta de um projeto. Cancele para terminar.", "Elige la carpeta de un proyecto. Cancela para terminar."),
+    "git": ("To let AIs change files safely, Skynet uses Git, which allows undoing. It is not on this computer.",
+            "Para as IAs mudarem arquivos com segurança, o Skynet usa o Git, que permite desfazer. Ele não está neste computador.",
+            "Para que las IA cambien archivos con seguridad, Skynet usa Git, que permite deshacer. No está en esta computadora."),
+    "git_install": ("Install it now? Without it, the folder is read-only. (y/n) ", "Instalar agora? Sem ele, a pasta fica só para leitura. (s/n) ",
+                    "¿Instalarlo ahora? Sin él, la carpeta queda solo para lectura. (s/n) "),
+    "git_wait": ("Confirm in the window that opened. When it finishes, come back and press Enter. ", "Confirme na janela que abriu. Quando terminar, volte aqui e aperte Enter. ",
+                 "Confirma en la ventana que se abrió. Cuando termine, vuelve aquí y presiona Enter. "),
+    "git_start": ("This folder has no Git yet. Turn it on, so that changes can be undone? Nothing leaves this computer. (y/n) ",
+                  "Esta pasta ainda não usa o Git. Ligar, para poder desfazer mudanças? Nada sai deste computador. (s/n) ",
+                  "Esta carpeta aún no usa Git. ¿Activarlo, para poder deshacer cambios? Nada sale de esta computadora. (s/n) "),
+    "ais": ("\nYour AIs. Skynet uses the subscriptions you already pay for, without API keys. One is enough.",
+            "\nSuas IAs. O Skynet usa as assinaturas que você já paga, sem chaves de API. Uma já basta.",
+            "\nTus IA. Skynet usa las suscripciones que ya pagas, sin claves de API. Con una basta."),
+    "have": ("Connect your {0} subscription? (y/n) ", "Conectar a sua assinatura do {0}? (s/n) ", "¿Conectar tu suscripción de {0}? (s/n) "),
+    "getting": ("Installing the official {0} program...", "Instalando o programa oficial do {0}...", "Instalando el programa oficial de {0}..."),
+    "browser": ("Sign in to {0} in the browser that opens, then come back here.", "Entre no {0} pelo navegador que vai abrir e volte aqui.",
+                "Entra en {0} en el navegador que se abrirá y vuelve aquí."),
+    "connected": ("connected", "conectado", "conectado"),
+    "not_connected": ("not connected. You can try again later, on the page.", "não conectado. Você pode tentar de novo depois, pela página.",
+                      "no conectado. Puedes intentarlo de nuevo después, en la página."),
+    "ready": ("\nReady. The page is opening in your browser. Next time, open the Skynet icon. You can close this window.",
+              "\nPronto. A página está abrindo no navegador. Da próxima vez, abra o ícone do Skynet. Pode fechar esta janela.",
+              "\nListo. La página se está abriendo en el navegador. La próxima vez, abre el icono de Skynet. Puedes cerrar esta ventana."),
+    "back": ("Done. Go back to the Skynet page. You can close this window.", "Pronto. Volte para a página do Skynet. Pode fechar esta janela.",
+             "Listo. Vuelve a la página de Skynet. Puedes cerrar esta ventana."),
+    "erase": ("Also erase your projects, history and keys? It cannot be undone. (y/n) ", "Apagar também seus projetos, histórico e chaves? Não dá para desfazer. (s/n) ",
+              "¿Borrar también tus proyectos, historial y claves? No se puede deshacer. (s/n) "),
+    "kept": ("Your projects and history are still here, for when you install again:", "Seus projetos e histórico continuam aqui, para quando você instalar de novo:",
+             "Tus proyectos e historial siguen aquí, para cuando vuelvas a instalar:"),
     "stopped": ("Stopped until you start it or log in again.", "Parado até você iniciar ou entrar de novo no computador.", "Detenido hasta que lo inicies o vuelvas a entrar."),
     "removed": ("Uninstalled, token included. On the web page, also disconnect this computer.",
                 "Desinstalado, inclusive o token. Na página web, desconecte também este computador.",
@@ -51,5 +81,5 @@ def language():
     return 1 if code.startswith(("pt", "portug")) else 2 if code.startswith(("es", "span")) else 0
 
 
-def say(key):
-    return TEXT[key][language()]
+def say(key, *names):
+    return TEXT[key][language()].format(*names)

@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
+from datetime import timezone, tzinfo
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -19,7 +20,28 @@ HERE = Path(__file__).resolve().parent
 if not (HERE / "edits.py").exists():  # shared with the computers; the installer copies them here
     sys.path.append(str(HERE.parent / "computer"))
 DB_PATH = Path(os.environ.get("SKYNET_DB", HERE / "data" / "central.db"))
-TZ = ZoneInfo(os.environ.get("SKYNET_TZ", "UTC"))
+LOCAL = os.environ.get("SKYNET_LOCAL") == "1"  # server and computer are the same machine, for its one owner
+
+
+class Clock(tzinfo):
+    """The time zone of this machine, even after a trip. Needs no list of zones, which Windows does not have."""
+
+    def utcoffset(self, dt):
+        return dt.replace(tzinfo=None).astimezone().utcoffset()
+
+    def dst(self, dt):
+        return None
+
+    def tzname(self, dt):
+        return dt.replace(tzinfo=None).astimezone().tzname()
+
+    def fromutc(self, dt):
+        there = dt.replace(tzinfo=timezone.utc).astimezone()
+        here = there.replace(tzinfo=self)
+        return here if here.utcoffset() == there.utcoffset() else here.replace(fold=1)
+
+
+TZ = Clock() if os.environ.get("SKYNET_TZ") == "local" else ZoneInfo(os.environ.get("SKYNET_TZ", "UTC"))
 
 KINDS = ("text", "code", "research")
 LEVELS = ("simple", "medium", "hard")

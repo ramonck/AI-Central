@@ -22,8 +22,9 @@ import push
 import sharing
 import spec
 import studio
+import window
 from api import test_api
-from core import Gone, HERE, Refused, acting, one, sql
+from core import Gone, HERE, LOCAL, Refused, acting, one, sql
 from mcp import answer_mcp
 from orchestrator import explain, plan
 from providers import PRESETS
@@ -155,7 +156,7 @@ class WebHandler(Uploads, Computers, SignIn, Handler):
         if not self.path.startswith(("/api/", "/made/")):
             return self.fail(404, "not_found", "not found")
         if self.path == "/api/hello":  # the only thing said before signing in
-            return self.send(200, {"first": bool(people.unnamed()), "demo": people.demo()})
+            return self.send(200, {"first": bool(people.unnamed()), "demo": people.demo(), "local": LOCAL})
         who = self.signed_in()
         if not who:
             return self.fail(401, "login", "log in first")
@@ -226,6 +227,8 @@ class WebHandler(Uploads, Computers, SignIn, Handler):
             return self.fail(403, "origin", "origin refused")
         if self.path in ("/api/login", "/api/join"):
             return self.login()
+        if self.path == "/api/open":
+            return self.enter()
         who = self.signed_in()
         if not who:
             return self.fail(401, "login", "log in first")
@@ -245,7 +248,7 @@ class WebHandler(Uploads, Computers, SignIn, Handler):
 
     def act(self, d):
         options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}
-        for actions in (people.ACTIONS, moving.ACTIONS, push.ACTIONS, sharing.ACTIONS):
+        for actions in (people.ACTIONS, moving.ACTIONS, push.ACTIONS, sharing.ACTIONS, window.ACTIONS):
             if self.path in actions:
                 return actions[self.path](d) or {"ok": True}
         if self.path == "/api/task":

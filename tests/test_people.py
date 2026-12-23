@@ -23,6 +23,7 @@ import networks
 import people
 import projects
 import push
+import window
 import schedules
 import sharing
 import spec
@@ -239,6 +240,7 @@ class Apart(People):
             "/api/me/prefer": [{"lang": "es"}],
             "/api/me/password": [{"old": "x", "password": "z" * 12}],
             "/api/me/remove": [{"password": "x"}],
+            "/api/window": [{"what": "ais"}],
             "/api/logout": [{}],
         }
 
@@ -280,8 +282,8 @@ class Apart(People):
         for x in (a, b):
             with core.acting(x["who"]):
                 x["state"] = re.search(r"state=([\w-]+)", networks.start("youtube", "client-id", "client-secret"))[1]
-        known = set(self.bodies(a, MARK)) | {"/api/login", "/api/join", "/api/hello", "/api/state", "/api/providers", "/api/news", "/api/file"}
-        exact = (set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS) | set(sharing.ACTIONS) | set(moving.ACTIONS) | set(push.ACTIONS)) - {"/api/shared/"}
+        known = set(self.bodies(a, MARK)) | {"/api/open", "/api/login", "/api/join", "/api/hello", "/api/state", "/api/providers", "/api/news", "/api/file"}
+        exact = (set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS) | set(sharing.ACTIONS) | set(moving.ACTIONS) | set(push.ACTIONS) | set(window.ACTIONS)) - {"/api/shared/"}
         self.assertEqual(exact - known, set(), "add the new endpoint to Apart.bodies")
         patterns = {x for m in re.findall(r'fullmatch\(r"/api/\(?([a-z|]+)', source) for x in m.split("|")}
         self.assertEqual(patterns, {"talk", "task", "project", "history", "post", "creation", "take", "file"}, "add the new address to Apart.gets")

@@ -19,7 +19,7 @@ jobs:
         os: [ubuntu-22.04, windows-latest, macos-latest]
         python: ["3.9", "3.13"]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,3 +28,31 @@ jobs:
       - if: runner.os == 'Windows'
         run: pip install tzdata  # the server needs it there; the worker does not
       - run: python -m unittest discover tests -v
+      # What a new person does, on a system without our Python: the one line, the page, the way out
+      - if: matrix.python == '3.13' && runner.os != 'Windows'
+        run: |
+          export SKYNET_SOURCE="$PWD" BROWSER=echo
+          yes n | head -20 | sh docs/install.sh
+          curl -fsS http://127.0.0.1:8788/api/hello
+          PYTHON=$(echo ~/.skynet-python/*/bin/python3)
+          (cd ~/.skynet/server && SKYNET_KEY="$RUNNER_TEMP/key" "$PYTHON" -c "import push, vault; vault.load(create=True); assert vault.unseal(vault.seal('a')) == 'a'; print(push.public_key())")
+          cat ~/.skynet/log.txt
+          echo y | "$PYTHON" ~/.skynet/install.py uninstall
+          test ! -e ~/.skynet && test ! -e ~/.skynet-python
+      - if: matrix.python == '3.13' && runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:SKYNET_SOURCE = "$PWD"; $env:BROWSER = 'cmd /c echo %s'
+          (1..20 | ForEach-Object { 'n' }) | powershell -NoProfile -ExecutionPolicy Bypass -File docs/install.ps1
+          if ($LASTEXITCODE) { exit 1 }
+          Invoke-RestMethod http://127.0.0.1:8788/api/hello
+          Get-Content "$env:LOCALAPPDATA\Skynet\log.txt"
+          if (-not (Test-Path ([Environment]::GetFolderPath('Desktop') + '\Skynet.lnk'))) { throw 'no icon' }
+          'y' | & (Get-Item "$env:LOCALAPPDATA\SkynetPython\*\python.exe") "$env:LOCALAPPDATA\Skynet\install.py" uninstall
+          Start-Sleep 12
+          if ((Test-Path "$env:LOCALAPPDATA\Skynet") -or (Test-Path "$env:LOCALAPPDATA\SkynetPython")) { throw 'something was left' }
+      - name: TEMPORARY official installers
+        if: matrix.python == '3.13'
+        continue-on-error: true
+        working-directory: computer
+        run: python -X utf8 -c "import programs as p; r={n:(p.install(n), p.find(n) and p.ask(p.find(n),'--version')[:80], p.find(n) and p.signed_in(n,p.find(n)), n!='muse' and p.find(n) and p.signed_out(n,p.find(n))) for n in p.NAMES}; print('RESULT', r); import commands as c; print('RESULT', c.muse_ready(p.find('muse')), c.codex_features(p.find('codex')))"

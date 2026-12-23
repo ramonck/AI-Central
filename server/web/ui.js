@@ -1,7 +1,7 @@
 // Shared helpers: translation, elements, API calls, rows and buttons.
 const $ = (id) => document.getElementById(id),
   LANGS = ['en', 'pt', 'es'];
-let lang = 'en';
+let lang = navigator.language?.slice(0, 2);
 try {
   lang = localStorage.getItem('lang') || lang;
 } catch {}

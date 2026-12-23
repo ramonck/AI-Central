@@ -146,6 +146,34 @@ One server serves up to 50 people, and each has their own things.
 
 ## Install
 
+### On your computer, with one line
+
+No server, API key, Tailscale or administrator, and nothing to install before.
+
+**Mac or Linux:** open Terminal, paste and press Enter:
+
+```
+curl -fsSL https://ramonck.github.io/Skynet/install.sh | sh
+```
+
+**Windows:** open PowerShell, paste and press Enter:
+
+```
+irm https://ramonck.github.io/Skynet/install.ps1 | iex
+```
+
+It downloads its own Python, asks which subscriptions you have (Claude, ChatGPT, Muse Code), installs the official program of each one if it is missing and opens the browser for you to sign in. Then the Skynet page opens, with no password. Next time, use the Skynet icon.
+
+- **Your folders:** on the page, in Settings, "Add a project folder" opens a window to choose one and what the AIs may do in it.
+- **Only on this computer:** the page answers only at `127.0.0.1`, to the browser opened by the icon. Projects, history and keys stay in `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`). Copy that folder to have a backup.
+- **While the computer is on:** Skynet starts when you log in and works while the computer is awake. For tasks at any hour, or the phone, use [a server](#what-the-server-needs). For now, projects do not move from one to the other.
+- **Update:** paste the same line again. Everything stays.
+- **Uninstall:** Mac and Linux: `~/.skynet-python/*/bin/python3 ~/.skynet/install.py uninstall`. Windows: `& (gi "$env:LOCALAPPDATA\SkynetPython\*\python.exe") "$env:LOCALAPPDATA\Skynet\install.py" uninstall`. It asks before erasing your projects.
+- Videos in channels also need [ffmpeg](https://ffmpeg.org/download.html).
+
+The rest of this page is optional: a server that stays on.
+
+
 ### What the server needs
 
 A small cloud server (VPS), a mini PC or an old computer that stays on.
@@ -233,13 +261,12 @@ Open the address shown by `sudo tailscale serve status`. Then turn Tailscale off
 
 **Subscriptions (Claude, ChatGPT or Muse Code), on your computer:**
 
-1. Install [Python 3.9+](https://www.python.org/downloads/) (on Windows, not the Microsoft Store one) and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), [Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions), or more than one. Log in once. Muse Code must be signed in with its subscription (`muse login`): with an API key it would charge per use, so Skynet does not use it.
-2. On the page, under "Computers", type a name and create a token. It is shown once.
-3. [Download this repository](https://github.com/ramonck/Skynet/archive/refs/heads/main.zip), unzip it and open the `computer` folder.
-4. Windows: double-click `install.py`. Mac or Linux: run `python3 install.py` in that folder.
-5. Answer the questions: address, token and project folders.
+1. On the page, in Settings, under "Computers", type a name and create a token. It is shown once, with one line for Mac or Linux and another for Windows.
+2. On that computer, paste the line in Terminal or PowerShell. It installs what is missing, including Python and the AI programs, and asks for the token.
+3. Sign in to your subscriptions in the browser. Muse Code must use its subscription: with an API key it would charge per use, so Skynet does not use it.
+4. Choose the project folders. To add more later, open `install.py` in `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`) as in "Uninstall" above, with `folders` instead of `uninstall`.
 
-It then runs without a window and starts by itself when you log in. No administrator needed. Open `install.py` again to stop it, change settings, see the log or uninstall it. `python3 install.py stop`, `start`, `status`, `log` and `uninstall` also work.
+It then runs without a window and starts by itself when you log in. The commands `stop`, `start`, `status`, `log` and `uninstall` also work.
 
 If you used `worker.py` in an open window before, close that window.
 

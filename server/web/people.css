@@ -13,3 +13,5 @@
 #capForm { border: 0; padding: 0 16px 16px; display: flex; gap: 8px; align-items: end }
 #capForm label { flex: 1; margin: 0 }
 #loginLang { width: auto; display: block; margin: 20px auto 0 }
+.own { display: grid; gap: 8px; justify-items: start; margin: 12px 0; }
+.local #myAccount { display: none; }
