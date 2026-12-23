@@ -105,7 +105,7 @@ def main():
     core.sql("INSERT INTO settings VALUES('demo','1')")
     rates.latest = {"brl": 5.6635, "date": "22/12/2026"}
     costs.record_usage("Claude", 84_200, 0)
-    costs.record_quota("claude", {"five_hour": [0.42, time.time() + 9000]})
+    costs.record_quota("claude", {"five_hour": [0.42, time.time() + 9000], "seven_day": [0.71, time.time() + 4 * 86400]})
     people.start()
     people.rows("UPDATE people SET name='Ana', key='ana', password=?", f"00:{core.hash_password('demo', '00')}")
     core.sql("INSERT INTO providers(name,url,key) VALUES('demo','http://127.0.0.1:1/','')")

@@ -2,7 +2,7 @@
 import time
 
 from core import LEVELS, OFFLINE_AFTER, Refused, insert, lock, one, sql
-from orchestrator import ASK, check_level, computers, model_for, plan, reassess
+from orchestrator import ASK, check_level, choose, computers, gave_up, model_for, plan, ready_ais, reassess
 from quality import NEED_CONTEXT, after_work, check_prompt, fix_prompt, judge, question, release_stuck
 from moving import about_context
 from projects import by_id, context_for, ensure, folder
@@ -103,8 +103,36 @@ def full_prompt(t):
         + t["prompt"] + (fix_prompt(t) if t["rounds"] else "")
 
 
-def finish(task_id, status, result, tokens=None, cost=None, **checks):
-    """A stage ended. `checks` is what the computer found: problems, diff, tested (see quality.after_work)."""
+def known_via(name):
+    row = one("SELECT via FROM ais WHERE name=?", name)
+    return row and row["via"]
+
+
+def take_over(t, untouched, gone):
+    """An AI failed. When nothing was changed yet, another one does the task, at most twice, so that it is neither lost nor repeated forever."""
+    failed = gave_up(t)
+    untouched = untouched or known_via(t["ai"]) == "api"  # it never opens files: the computer was only choosing excerpts
+    if t["stage"] != "do" or t["cancel"] or len(failed) > 1 or (t["edit"] and not untouched) or (t["rounds"] and t["result"]):
+        return None
+    if gone:  # not the AI's fault: the same one may do it when the computer is back
+        failed, who = failed + ["*"], t["ai"]
+    elif t["pinned"]:
+        return None
+    else:
+        failed = failed + [t["ai"]]
+        try:
+            who = choose(t["kind"], t["level"], t["project"], t["computer"], urgent=bool(t["urgent"]), created=t["created"], edit=bool(t["edit"]), skip=failed)
+        except Refused:
+            return None
+        if who not in {a["name"] for a in ready_ais(t["project"], t["level"])}:
+            return None
+    sql("UPDATE tasks SET status='queued', ai=?, gave_up=?, executor=NULL, action=NULL WHERE id=?", who, "\n".join(failed), t["id"])
+    return who
+
+
+def finish(task_id, status, result, tokens=None, cost=None, untouched=False, gone=False, **checks):
+    """A stage ended. `untouched`: no file was changed. `gone`: the computer disappeared. `checks` is what the computer found:
+    problems, diff, tested (see quality.after_work)."""
     with lock:
         t = one("SELECT * FROM tasks WHERE id=? AND status='running'", task_id)
         if not t:
@@ -127,6 +155,12 @@ def finish(task_id, status, result, tokens=None, cost=None, **checks):
             status, result = "failed", "Even the highest level could not do this well. Try splitting the task."
         if status == "done" and t["stage"] == "do" and ASK in result[:40]:
             return question(t, result, tell)
+        who = take_over(t, untouched, gone) if status == "failed" and not checks.get("problems") else None
+        if who:
+            tell(CENTRAL, "failed", result)
+            if who != ai:
+                say(task_id, CENTRAL, who, "switch", ai, model_for(who, level))
+            return reassess()
         after_work(t, status, result, tell, **checks)
 
 
@@ -134,7 +168,7 @@ def housekeeping():
     now = time.time()
     with lock:
         for t in sql("SELECT id FROM tasks WHERE status='running' AND beat<?", now - OFFLINE_AFTER):
-            finish(t["id"], "failed", "The computer stopped responding. Check the project before trying again.")
+            finish(t["id"], "failed", "The computer stopped responding. Check the project before trying again.", gone=True)
         release_stuck()
         sql("DELETE FROM tasks WHERE finished<?", now - KEEP_DAYS * 86400)
         sql("DELETE FROM messages WHERE task NOT IN (SELECT id FROM tasks)")

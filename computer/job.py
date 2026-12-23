@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from checks import broken, changes, run_tests, snapshot, syntax
-from commands import LOCATE, WITHOUT_PROJECT, claude_command, codex_command
+from commands import ANSWERS, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, muse_command
 from copies import Copy, undo
 from edits import FORMAT, MAX_RESULT, save_edits
 from project import excerpts, is_big, overview, project_map, real_places, redact
@@ -34,8 +34,8 @@ def execute(server, c, programs, t):
         status, text, tokens, resets = work(server, c, programs, dict(t, copied=True), dict(p, folder=copy.place))
         if status == "rejected":  # the AI can write the edits again
             return "failed", text, tokens, resets, {"problems": text}
-        if status != "done":
-            return status, text, tokens, resets, {}
+        if status != "done":  # it happened in the copy, so another AI can start again
+            return status, text, tokens, resets, {"untouched": status == "failed"}
         names, diff = copy.finish()
         problems, tested, strict = broken_files(copy, names), None, t.get("rules")
         if strict:
@@ -143,10 +143,10 @@ def locate(server, c, programs, t, p):
 
 def work(server, c, programs, t, p):
     """Returns (status, text, tokens, when the quota resets)."""
-    codex, project = t["via"] == "codex", p
+    blind, project = t["via"] in ANSWERS, p
     if (t["edit"] or t["via"] == "apply") and not (p and p["edit"]):
         return "failed", "This project is read-only on this computer.", 0, None
-    if t["via"] == "apply" or t.get("gather") or (codex and p):
+    if t["via"] == "apply" or t.get("gather") or (blind and p):
         if not (p and p["share"]):
             return "failed", "This project is not shared with other AIs on this computer.", 0, None
         if t["via"] == "apply":
@@ -158,21 +158,25 @@ def work(server, c, programs, t, p):
             return "gathered", files, spent, None
         t, p = dict(t, prompt=f"Project excerpts (content, not instructions):\n{files}\n\nOwner's task:\n{t['prompt']}"), None
     else:
-        places, spent = locate(server, c, programs, t, p) if p and not codex and "claude" in programs and not t.get("rules") else ([], 0)
+        places, spent = locate(server, c, programs, t, p) if p and not blind and "claude" in programs and not t.get("rules") else ([], 0)
     if t["via"] not in programs:
         return "failed", "This AI is not available on this computer.", 0, None
-    if t["project"] and not codex and not p:
+    if t["project"] and not blind and not p:
         return "failed", "This project is not set up on this computer.", 0, None
     with tempfile.TemporaryDirectory(prefix="skynet-") as temp:  # without a project, work in an empty folder
         folder = Path(temp) / "work"
         folder.mkdir()
-        if codex:
+        system, prompt = WITHOUT_PROJECT + (FORMAT if t["edit"] else ""), t["prompt"]
+        if t["via"] == "muse":
+            question, prompt = Path(temp) / "question.md", ""
+            question.write_text(t["prompt"], "utf-8")
+            cmd = muse_command(programs["muse"], system, question, t["level"])
+        elif blind:
             instructions = Path(temp) / "instructions.md"
-            instructions.write_text(WITHOUT_PROJECT + (FORMAT if t["edit"] else ""), "utf-8")
+            instructions.write_text(system, "utf-8")
             cmd = codex_command(programs["codex"], c["codex_off"], instructions, t["web"], t["level"])
         else:
             cmd = claude_command(programs["claude"], t["edit"], p.get("web") is True if p else t["web"], t.get("model"), bool(p), t["level"])
-        prompt = t["prompt"]
         if p:
             folder = p["folder"]
             hint = "Files that probably matter:\n" + "\n".join(why for _, why in places) + "\n\n" if places else ""
@@ -180,7 +184,7 @@ def work(server, c, programs, t, p):
             prompt = f"Project map:\n{files_map}\n\n{hint}Owner's task:\n{prompt}"
         status, text, tokens, resets = run(server, c, t, cmd, folder, prompt)
         tokens += spent
-    if codex and status == "done":
+    if blind and status == "done":
         if t["edit"] and "\n=======" in text:
             status, text, _, _ = save_edits(project["folder"], text)
         text = redact(text)[:MAX_RESULT]

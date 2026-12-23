@@ -3,6 +3,7 @@ function draw() {
   const d = data,
     focus = document.activeElement?.dataset?.id;
   drawCosts();
+  drawBalance();
   drawChannels();
   drawProjects();
   fillList(
@@ -154,7 +155,7 @@ function draw() {
       row([
         el('strong', '', c.name + ' '),
         el('span', 'state ' + (c.online ? 'on' : 'off'), t(c.online ? 'online' : 'offline')),
-        el('small', '', c.vias.map((v) => (v === 'claude' ? 'Claude' : 'ChatGPT')).join(', ')),
+        el('small', '', c.vias.map((v) => ({ claude: 'Claude', codex: 'ChatGPT', muse: 'Muse Code' })[v] || v).join(', ')),
         el('small', '', c.projects.filter((p) => !p.name.includes('/')).map((p) => p.name + (p.edit ? '' : ` (${t('read_only_tag')})`)).join(', ') || t('no_projects')),
       ], [button(t('disconnect'), '/api/computer/remove', { name: c.name }, t('sure_disconnect', c.name))]),
     ),

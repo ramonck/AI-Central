@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler
 
 import created
 import creation
+import balance
 import channels
 import github
 import history
@@ -224,6 +225,8 @@ class WebHandler(Computers, SignIn, Handler):
             enable_ai(d.get("name"), d.get("enabled"))
         elif self.path == "/api/ai/model":
             pin_model(d.get("name"), d.get("model"))
+        elif self.path == "/api/balance":
+            balance.switch(d.get("on"))
         elif self.path == "/api/ai/remove":
             remove_ai(d.get("name"))
         elif self.path.startswith("/api/creation"):

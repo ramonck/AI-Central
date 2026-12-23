@@ -38,6 +38,8 @@ La página muestra, en vivo, qué dice cada IA a las demás, en qué etapa está
 
 **Solo aparece dinero para las IA de pago por uso**, como OpenRouter y otras claves de API. Los planes mensuales, como Claude y ChatGPT, muestran los tokens y, cuando Claude Code lo informa, qué parte de la cuota se usó. Nunca cuentan como gasto. Los proveedores cobran en dólares; la página en portugués muestra reales, convertidos con la cotización diaria de venta del Banco Central de Brasil (PTAX), sin impuestos de la tarjeta.
 
+**Las suscripciones se usan por igual**, para que todas duren hasta que se renueven sus límites. La IA adecuada para la tarea va primero; entre las que pueden hacerla, empieza la que tiene más margen. Skynet lee los límites de cinco horas y semanales en Claude Code, Codex y Muse Code en tu computadora, sin gastar tokens. Una suscripción que no informa sus límites se compara por tokens, y la página lo marca como estimación. Cuando ninguna suscripción puede hacer la tarea, la toma una IA de pago por uso, dentro de tu límite. Si una IA falla o alcanza su límite antes de cambiar algún archivo, otra toma la tarea, como máximo dos veces. El equilibrio se puede desactivar en la página.
+
 Cuando un proveedor no informa el costo, completa los precios al añadir la IA y la página muestra una estimación, marcada con ≈, que también cuenta para el límite. Sin precios aparece "costo no informado".
 
 ## Proyectos
@@ -74,6 +76,7 @@ Qué puede hacer cada IA:
 |---|---|---|---|
 | Claude Code | sí | sí | sí, en carpetas con Git |
 | Codex (ChatGPT) | sí | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
+| Muse Code (Meta) | sí, sin búsqueda web | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 | API | sí, con lo que el modelo ya sabe | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 
 ## Optimizado para IA antes de todo
@@ -224,9 +227,9 @@ Abre la dirección que muestra `sudo tailscale serve status`. Después apaga Tai
 
 ### 3. Conecta al menos una IA
 
-**Suscripciones (Claude o ChatGPT), en tu computadora:**
+**Suscripciones (Claude, ChatGPT o Muse Code), en tu computadora:**
 
-1. Instala [Python 3.9+](https://www.python.org/downloads/) (en Windows, no uses el de Microsoft Store) y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) o ambos. Inicia sesión una vez.
+1. Instala [Python 3.9+](https://www.python.org/downloads/) (en Windows, no uses el de Microsoft Store) y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), [Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions) o más de uno. Inicia sesión una vez. Muse Code debe entrar con la suscripción (`muse login`): con una clave de API cobraría por uso, así que Skynet no lo usa.
 2. En la página, en "Computadoras", escribe un nombre y crea el token. Se muestra una sola vez.
 3. [Descarga este repositorio](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), descomprímelo y abre la carpeta `computer`.
 4. Windows: haz doble clic en `install.py`. Mac o Linux: ejecuta `python3 install.py` en esa carpeta.
@@ -238,7 +241,7 @@ Si antes usabas `worker.py` en una ventana abierta, ciérrala.
 
 **API, sin necesidad de computadora.** Abre la página web: pide el servicio y la clave, comprueba la clave, muestra los modelos y prueba el elegido con una pregunta mínima.
 
-DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok y Ollama (modelos gratuitos en la misma máquina) ya vienen listos. Qwen, Kimi, GLM y MiniMax tienen opciones separadas para cuentas en China. Cualquier otro servicio con endpoint de chat completions al estilo de OpenAI funciona con su dirección `https://`. Una dirección dentro de tu red solo se puede añadir en el servidor: `sudo skynet provider mi-ia http://127.0.0.1:1234/v1`
+DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, Muse (Meta), OpenAI, Gemini, Grok y Ollama (modelos gratuitos en la misma máquina) ya vienen listos. Qwen, Kimi, GLM y MiniMax tienen opciones separadas para cuentas en China. Cualquier otro servicio con endpoint de chat completions al estilo de OpenAI funciona con su dirección `https://`. Una dirección dentro de tu red solo se puede añadir en el servidor: `sudo skynet provider mi-ia http://127.0.0.1:1234/v1`
 
 La página nunca vuelve a mostrar una clave guardada. El límite del mes, `sudo skynet cap 5`, suma el costo que informa el proveedor. OpenRouter lo informa; DeepSeek y otros pueden no hacerlo. Por eso, **define siempre un límite de gasto también en el proveedor**.
 
@@ -300,7 +303,8 @@ Cada publicación lleva el aviso de contenido hecho con IA, en las redes cuya AP
 ## Seguridad
 
 - Las IA no tienen terminal. Solo el comando `check` que tú definas se ejecuta solo. Claude permanece en la carpeta del proyecto y no lee archivos `.env`, `.pem` ni `.key`.
-- Los inicios de sesión de Claude y ChatGPT quedan en tus computadoras. Las claves de API quedan en el servidor, legibles solo por el servicio y root.
+- Muse Code funciona con todas sus herramientas desactivadas y sin permitir que Meta entrene con tu contenido.
+- Los inicios de sesión de Claude, ChatGPT y Muse Code quedan en tus computadoras. Las claves de API quedan en el servidor, legibles solo por el servicio y root.
 - Los secretos en formatos comunes se eliminan de los resultados y fragmentos. El filtro no detecta todo, así que no guardes secretos en los proyectos.
 - Quien controle el servidor puede leer las tareas y crear otras, dentro de los límites de cada `config.json`.
 - ¿Perdiste un token? Créalo de nuevo con el mismo nombre o ejecuta `sudo skynet revoke NOMBRE`.
@@ -311,6 +315,6 @@ Cada publicación lleva el aviso de contenido hecho con IA, en las redes cuya AP
 
 ## Estado
 
-Versión inicial. Las pruebas, incluido el instalador, corren en Windows, Mac y Linux con cada cambio, con una IA simulada. Los programas reales de Claude Code y Codex se probaron solo en Linux, con respuestas simuladas de los modelos. Los proveedores de API se probaron solo con un servicio simulado. Falta probar Tailscale, cuentas reales y reiniciar de verdad una computadora Windows o Mac. Todavía no admite imágenes ni video.
+Versión inicial. Las pruebas, incluido el instalador, corren en Windows, Mac y Linux con cada cambio, con una IA simulada. Los programas reales de Claude Code, Codex y Muse Code se probaron solo en Linux, con respuestas simuladas de los modelos. Los proveedores de API se probaron solo con un servicio simulado. Falta probar Tailscale, cuentas reales y reiniciar de verdad una computadora Windows o Mac. Todavía no admite imágenes ni video.
 
 Pruebas: `python3 -m unittest discover tests`

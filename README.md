@@ -38,6 +38,8 @@ The page shows, live, what each AI says to the others, the step each task is in,
 
 **Money appears only for pay-per-use AIs**, such as OpenRouter and other API keys. Monthly plans, such as Claude and ChatGPT, show tokens and, when Claude Code reports it, the share of the quota used. They never count as spending. Providers charge in dollars; the page in Portuguese shows reais, converted with the daily selling rate of the Central Bank of Brazil (PTAX), without card taxes.
 
+**Monthly plans are used evenly**, so that all of them last until their limits reset. The right AI for the task comes first; among those that can do it, the one with most room starts. Skynet reads the five-hour and weekly limits from Claude Code, Codex and Muse Code on your computer, without using tokens. A plan that does not report its limits is compared by tokens, and the page marks it as an estimate. When no plan can do the task, a pay-per-use AI takes it, within your cap. If an AI fails or reaches its limit before changing any file, another one takes the task, at most twice. You can switch the balance off on the page.
+
 When a provider does not report the cost, fill in its prices when adding the AI and the page shows an estimate, marked with ≈, that also counts towards the cap. Without prices it says "cost not reported".
 
 ## Projects
@@ -74,6 +76,7 @@ What each AI can do:
 |---|---|---|---|
 | Claude Code | yes | yes | yes, in Git folders |
 | Codex (ChatGPT) | yes | excerpts, if shared | yes, if shared, in Git folders |
+| Muse Code (Meta) | yes, without web research | excerpts, if shared | yes, if shared, in Git folders |
 | API | yes, from what the model knows | excerpts, if shared | yes, if shared, in Git folders |
 
 ## Optimized for AI first
@@ -224,9 +227,9 @@ Open the address shown by `sudo tailscale serve status`. Then turn Tailscale off
 
 ### 3. Connect at least one AI
 
-**Subscriptions (Claude or ChatGPT), on your computer:**
+**Subscriptions (Claude, ChatGPT or Muse Code), on your computer:**
 
-1. Install [Python 3.9+](https://www.python.org/downloads/) (on Windows, not the Microsoft Store one) and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), or both. Log in once.
+1. Install [Python 3.9+](https://www.python.org/downloads/) (on Windows, not the Microsoft Store one) and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), [Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions), or more than one. Log in once. Muse Code must be signed in with its subscription (`muse login`): with an API key it would charge per use, so Skynet does not use it.
 2. On the page, under "Computers", type a name and create a token. It is shown once.
 3. [Download this repository](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), unzip it and open the `computer` folder.
 4. Windows: double-click `install.py`. Mac or Linux: run `python3 install.py` in that folder.
@@ -238,7 +241,7 @@ If you used `worker.py` in an open window before, close that window.
 
 **APIs, with no computer needed.** Open the web page: it asks for the service and its key, checks the key, shows the models and tests the one you choose with one tiny question.
 
-DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok and Ollama (free models on the same machine) are built in. Qwen, Kimi, GLM and MiniMax have separate options for accounts in China. Any other service with an OpenAI-style chat completions endpoint works by its `https://` address. An address inside your own network can only be added on the server: `sudo skynet provider my-ai http://127.0.0.1:1234/v1`
+DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, Muse (Meta), OpenAI, Gemini, Grok and Ollama (free models on the same machine) are built in. Qwen, Kimi, GLM and MiniMax have separate options for accounts in China. Any other service with an OpenAI-style chat completions endpoint works by its `https://` address. An address inside your own network can only be added on the server: `sudo skynet provider my-ai http://127.0.0.1:1234/v1`
 
 The page never shows a saved key again. The monthly cap, `sudo skynet cap 5`, adds up the cost the provider reports. OpenRouter reports it; DeepSeek and others may not. So **always set a spending limit at the provider too**.
 
@@ -300,7 +303,8 @@ Every post carries the network's label for content made with AI where the networ
 ## Security
 
 - The AIs have no terminal. Only the `check` command you set runs on its own. Claude stays inside the project folder and cannot read `.env`, `.pem` or `.key` files.
-- Claude and ChatGPT logins stay on your computers. API keys stay on the server, readable only by the service and root.
+- Muse Code runs with all its tools off, and with the option that lets Meta train on your content off.
+- Claude, ChatGPT and Muse Code logins stay on your computers. API keys stay on the server, readable only by the service and root.
 - Common secret formats are removed from results and excerpts. This filter cannot catch everything, so keep secrets out of projects.
 - Whoever controls the server can read tasks and create new ones, within the limits of each `config.json`.
 - Lost a token? Create it again with the same name, or run `sudo skynet revoke NAME`.
@@ -311,6 +315,6 @@ Every post carries the network's label for content made with AI where the networ
 
 ## Status
 
-Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code and Codex programs were tested only on Linux, with simulated model answers. The API providers were tested against a simulated service only. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing. Images and video are not supported yet.
+Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code, Codex and Muse Code programs were tested only on Linux, with simulated model answers. The API providers were tested against a simulated service only. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing. Images and video are not supported yet.
 
 Tests: `python3 -m unittest discover tests`

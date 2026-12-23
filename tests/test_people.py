@@ -229,6 +229,7 @@ class Apart(People):
             "/api/computer": [{"name": mark + " pc"}],
             "/api/computer/remove": [{"name": mark + " pc"}],
             "/api/cap": [{"cap": 1}],
+            "/api/balance": [{"on": False}],
             "/api/me/prefer": [{"lang": "es"}],
             "/api/me/password": [{"old": "x", "password": "z" * 12}],
             "/api/me/remove": [{"password": "x"}],
