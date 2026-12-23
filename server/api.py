@@ -1,6 +1,7 @@
 """AIs reached by an API: one task stage at a time."""
 import time
 
+from attachments import pictures_for
 from core import LEVELS, Refused, lock, one, sql
 from costs import cap, month, price, record_usage, spent
 from orchestrator import ASK, ESCALATE, check_level, choose, reassess
@@ -37,14 +38,14 @@ def check_cap(paid):
         raise Refused("cap", f"The monthly cap of US$ {cap():.2f} was reached.")
 
 
-def ask_api(name, prompt, level="medium", system=BRIEF):
+def ask_api(name, prompt, level="medium", system=BRIEF, pictures=()):
     """Returns (text, cost, tokens, cut)."""
     ai = one("SELECT a.*, p.url, p.key FROM ais a JOIN providers p ON p.name=a.provider WHERE a.name=? AND a.enabled=1", name)
     if not ai:
         raise Refused("ai_disabled", f"{name} is disabled, was removed, or its provider has no key.")
     check_cap(ai["paid"])
     try:
-        text, cut, usage = chat(ai["provider"], ai["url"], ai["key"], ai["model"], system, prompt, level)
+        text, cut, usage = chat(ai["provider"], ai["url"], ai["key"], ai["model"], system, prompt, level, pictures)
     except ApiError as e:
         raise Unavailable(e.code, f"{name}: {e}.")
     return (text, *charge(name, usage, ai["paid"], ai["price_in"], ai["price_out"]), cut)
@@ -67,7 +68,7 @@ def can_escalate(t, name):
         return False
     try:
         return choose(t["kind"], LEVELS[LEVELS.index(t["level"]) + 1], t["project"], t["computer"], urgent=bool(t["urgent"]),
-                      created=t["created"], edit=bool(t["edit"])) != name
+                      created=t["created"], edit=bool(t["edit"]), see=bool(t["pictures"])) != name
     except Refused:
         return False
 
@@ -101,7 +102,8 @@ def work_api():
     name, editing = t["reviewer"] if reviewing else t["ai"], bool(t["edit"]) and not reviewing
     system = BRIEF + ("" if reviewing else DOUBT + (STRONGER if can_escalate(t, name) else "")) + (EDITS if editing else "")
     try:
-        text, cost, tokens, cut = ask_api(name, full_prompt(t), check_level(t) if reviewing else t["level"], system)
+        text, cost, tokens, cut = ask_api(name, full_prompt(t), check_level(t) if reviewing else t["level"], system,
+                                          *([list(pictures_for(t["id"]))] if t["pictures"] and not reviewing else []))
         sql("UPDATE tasks SET cost=cost+?, tokens=tokens+?, check_cost=check_cost+?, check_tokens=check_tokens+?, cut=? WHERE id=?",
             cost or 0, tokens, (cost or 0) * reviewing, tokens * reviewing, t["cut"] if reviewing else int(cut), t["id"])
         settle(dict(t, started=now), name, text, cut, editing, tokens, cost)

@@ -20,6 +20,7 @@ import github
 import people
 import posts
 import rates
+import vision
 from api import work_api
 from core import Gone, Refused, SECRET, VALID_NAME, acting, connection, is_open, lock, sql
 from media import MediaHandler
@@ -43,6 +44,7 @@ def engine():
     advance()
     creation.advance()
     reassess()
+    vision.learn()
     return work_api()
 
 

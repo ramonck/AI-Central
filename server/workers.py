@@ -1,9 +1,11 @@
 """What the computers call: next task, heartbeat, report."""
 import json
 import time
+from itertools import islice
 
 import github
 from api import ask_api
+from attachments import pictures_for
 from core import Refused, VALID_NAME, lock, one, sql
 from costs import record_usage
 from orchestrator import check_level, locator, model_for, reassess
@@ -27,7 +29,7 @@ def next_task(pc, projects, vias):
 
 def pick_task(pc, projects, vias):
     housekeeping()
-    vias = [v for v in ("claude", "codex") if isinstance(vias, list) and v in vias]
+    vias = [v for v in ("claude", "codex", "pictures") if isinstance(vias, list) and v in vias]  # pictures: this version of the worker can hand them to the AI
     clean = [{"name": p["name"], "edit": p.get("edit") is True, "share": p.get("share") is True,
               "patch": p.get("patch") is True} for p in projects
              if VALID_NAME.match(str(p.get("name", ""))) or github.name_of(p.get("name"))]
@@ -51,6 +53,9 @@ def pick_task(pc, projects, vias):
             gather = bool(ai and ai["via"] == "api" and project and t["files"] is None)
             if not ai or (ai["via"] not in vias and not gather):
                 continue
+            see = 0 if reviewing or gather else t["pictures"]
+            if see and "pictures" not in vias:
+                continue
             if project and ai["via"] != "claude" and project not in (patchable if t["edit"] else shared):
                 continue
             if project and (project not in allowed or (t["edit"] and not allowed[project]) or t["computer"] not in (None, pc)):
@@ -60,7 +65,7 @@ def pick_task(pc, projects, vias):
             finder = locator(t) if project and t["files"] is None else None
             if finder and finder["via"] == "claude":
                 finder = {"via": "claude", "model": model_for(finder["name"], "simple")} if "claude" in vias else None
-            return {"id": t["id"], "via": ai["via"], "locator": finder and {"via": finder["via"], "model": finder["model"]}, "gather": gather,
+            return {"id": t["id"], "via": ai["via"], "locator": finder and {"via": finder["via"], "model": finder["model"]}, "gather": gather, "pictures": bool(see),
                     "project": project, "prompt": full_prompt(t), "words": t["prompt"], "edit": bool(t["edit"]) and not reviewing,
                     "level": level, "model": model_for(name, level), "web": not project and not reviewing and t["kind"] == "research"}
     return None
@@ -92,6 +97,13 @@ def locate(pc, task_id, files_map):
     sql("UPDATE tasks SET cost=cost+?, tokens=tokens+? WHERE id=?", cost or 0, tokens, task_id)
     say(task_id, finder["name"], t["ai"], "locate", text, None, tokens, cost, time.time() - began)
     return text[:3000]
+
+
+def picture(pc, task_id, n):
+    """Picture number n of the task this computer is doing now, and of no other. None after the last."""
+    t = one("SELECT * FROM tasks WHERE id=? AND executor=? AND status='running' AND stage='do'", task_id, pc)
+    found = next(islice(pictures_for(task_id), whole(n), None), None) if t and t["pictures"] else None
+    return found and {"type": found[0], "data": found[1]}
 
 
 def whole(n):

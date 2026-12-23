@@ -5,6 +5,7 @@ function draw() {
   drawCosts();
   drawChannels();
   drawProjects();
+  carryFiles();
   fillList(
     'tasks',
     d.tasks.filter((k) => isHere(k) && !k.creation).map((k) => {
@@ -46,6 +47,7 @@ function draw() {
       if (open === k.id) {
         const box = el('div', 'detail');
         box.append(el('small', '', k.prompt));
+        if (k.attached.length) box.append(fileLinks(k.attached));
         if (k.finished) {
           box.append(el('pre', '', results[k.id] ?? t('loading')));
           box.append(...checkNotes(k));
@@ -57,6 +59,7 @@ function draw() {
             $('follow').hidden = false;
             $('followText').textContent = t('following', k.prompt.slice(0, 80));
             $('kind').value = k.kind;
+            withNew.carry(k.attached, true);
             if (k.cut) $('prompt').value = t('cut_prompt');
             $('prompt').focus();
             preview();

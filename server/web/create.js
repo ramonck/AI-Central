@@ -68,6 +68,7 @@ function stages(c) {
 function inside(c) {
   const box = el('div', 'inside');
   if (c.title) box.append(el('small', '', c.request));
+  if (c.attached.length) box.append(fileLinks(c.attached));
   if (c.wait) box.append(el('p', 'warning', why({ code: c.wait.code, message: c.wait.error })));
   if (c.status === 'running') {
     const k = c.task && data.tasks.find((x) => x.id === c.task);
@@ -97,10 +98,11 @@ function words(c, label, go) {
   b.type = 'button';
   b.onclick = async () => {
     b.disabled = true;
-    await api('/api/creation/reply', { id: c.id, text: a.value }).then(refresh, fail);
+    await files.ids().then((attached) => api('/api/creation/reply', { id: c.id, text: a.value, attached })).then(refresh, fail);
     b.disabled = false;
   };
   f.append(l, b);
+  const files = attacher(a);
   return f;
 }
 function link(text, href, name) {
@@ -191,8 +193,9 @@ $('create').onsubmit = async (e) => {
   $('createError').textContent = '';
   $('createGo').disabled = true;
   try {
-    const { project_id } = await api('/api/creation', { prompt: $('createPrompt').value, project: here()?.name });
+    const { project_id } = await api('/api/creation', { prompt: $('createPrompt').value, project: here()?.name, attached: await withCreate.ids() });
     $('createPrompt').value = '';
+    withCreate.clear();
     openCreation = null;
     place = project_id;
     await refresh();

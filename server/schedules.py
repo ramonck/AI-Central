@@ -3,6 +3,7 @@ import re
 import time
 from datetime import datetime, timedelta
 
+import attachments
 from core import DAYS, Refused, TZ, insert, lock, one, sql
 from orchestrator import plan
 from projects import ensure, folder
@@ -23,7 +24,7 @@ def next_run(frequency, day, hour, after=None):
 
 
 def create_schedule(prompt, frequency, hour, day=None, project=None, kind="text", level=None, ai=None, review=False,
-                    edit=False, computer=None, urgent=False):
+                    edit=False, computer=None, urgent=False, attached=None):
     project, computer = project or None, computer or None
     if frequency not in ("daily", "weekly") or not isinstance(hour, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", hour) \
             or (frequency == "weekly" and day not in DAYS):
@@ -31,15 +32,17 @@ def create_schedule(prompt, frequency, hour, day=None, project=None, kind="text"
     if project:
         ensure(project)
     check(folder(project, edit), prompt, edit, computer)
-    p = plan(folder(project), kind, prompt, ai, review, level, computer, edit=edit)
+    given = attachments.check(attached or [])
+    p = plan(folder(project), kind, prompt, ai, review, level, computer, edit=edit, see=any(f["pictures"] for f in given))
     with lock:
         if one("SELECT COUNT(*) n FROM schedules")["n"] >= MAX_SCHEDULES:
             raise Refused("queue_full", "There are too many schedules.")
         when = next_run(frequency, day, hour)
-        insert("INSERT INTO schedules(project,prompt,kind,level,ai,review,edit,computer,frequency,day,hour,enabled,next) "
+        made = insert("INSERT INTO schedules(project,prompt,kind,level,ai,review,edit,computer,frequency,day,hour,enabled,next) "
                "VALUES(?,?,?,?,?,?,?,?,?,?,?,1,?)",
                project, prompt.strip(), kind, level, ai or None, int(review), int(edit), computer, frequency,
                day if frequency == "weekly" else None, hour, when)
+        attachments.link([f["id"] for f in given], "schedule", made)
         return p, when
 
 
@@ -48,6 +51,7 @@ def change_schedule(schedule_id, action):
     if not s:
         raise Refused("no_schedule", "Schedule not found.")
     if action == "delete":
+        attachments.unlink("schedule", schedule_id)
         sql("DELETE FROM schedules WHERE id=?", schedule_id)
     elif action == "pause":
         sql("UPDATE schedules SET enabled=0 WHERE id=?", schedule_id)
@@ -63,7 +67,7 @@ def list_schedules():
         item = dict(s, plan=None, problem=None)
         try:
             item["plan"] = plan(folder(s["project"]), s["kind"], s["prompt"], s["ai"], bool(s["review"]), s["level"], s["computer"],
-                                edit=bool(s["edit"]))
+                                edit=bool(s["edit"]), see=any(f["pictures"] for f in attachments.of("schedule", s["id"])))
         except Refused as e:
             item["problem"] = {"code": e.code, "error": str(e)}
         out.append(item)
@@ -79,7 +83,8 @@ def run_schedules(start=create_task):
             continue
         try:
             start(s["prompt"], project=s["project"], kind=s["kind"], level=s["level"], ai=s["ai"], review=bool(s["review"]), edit=bool(s["edit"]),
-                  computer=s["computer"], origin="schedule", schedule=s["id"])
+                  computer=s["computer"], origin="schedule", schedule=s["id"],
+                  attached=[f["id"] for f in attachments.of("schedule", s["id"])])
         except Refused as e:
             sql("INSERT INTO tasks(project_id,project,prompt,edit,origin,status,created,finished,kind,ai,schedule,result) "
                 "VALUES((SELECT id FROM projects WHERE name=?),?,?,?,'schedule','failed',?,?,?,?,?,?)", s["project"], s["project"], s["prompt"], s["edit"], now, now, s["kind"], s["ai"],

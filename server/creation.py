@@ -3,16 +3,19 @@ import json
 import re
 import time
 
+import attachments
 import history
 import projects
 import spec
 from core import Refused, insert, lock, one, sql
 from created import IN_BROWSER, find, scorecard, to_run
+from orchestrator import choose
 from pages import clean_report, page_in, tests_in
 from stages import ALONE, PAGES, material, may_edit
 from tasks import MAX_PROMPT, cancel_task, create_task
 
 TRIES, MAX_ASKS, MAX_ACTIVE = 3, 2, 10
+WITH_FILES = ("analysis", "spec", "build")  # the other stages work from what these wrote
 TRIAL_SECONDS = 180  # a prototype helps the spec, but a missing browser must not hold it
 
 
@@ -29,19 +32,30 @@ def new_project(request):
     return projects.create(name, None)
 
 
-def start(request, project=None, urgent=False, origin="web"):
+def seen(ids):
+    """The files of a creation. With pictures, refuse now instead of stopping halfway when no AI can see them."""
+    given = attachments.check(ids or ())
+    if any(f["pictures"] for f in given):
+        choose("text", "medium", urgent=True, see=True)
+    return given
+
+
+def start(request, project=None, urgent=False, origin="web", attached=()):
     """Take a request from start to finish. Without a project, one is created for it. Returns its id."""
     if not isinstance(request, str) or not request.strip():
         raise Refused("no_prompt", "Describe what to create.")
     if len(request) > MAX_PROMPT:
         raise Refused("too_long", f"The request is too long (limit: {MAX_PROMPT} characters).")
+    given = seen(attached)
     with lock:
         if one("SELECT COUNT(*) n FROM creations WHERE status='running'")["n"] >= MAX_ACTIVE:
             raise Refused("queue_full", "Too many creations at the same time.")
         home, now = projects.ensure(project)["id"] if project else new_project(request.strip()), time.time()
-        history.remember(home, "request", origin, request.strip())
-        return insert("INSERT INTO creations(project_id,request,own,urgent,stage,status,created,updated) VALUES(?,?,?,?,'analysis','running',?,?)",
+        history.remember(home, "request", origin, request.strip() + attachments.names(given))
+        made = insert("INSERT INTO creations(project_id,request,own,urgent,stage,status,created,updated) VALUES(?,?,?,?,'analysis','running',?,?)",
                       home, request.strip(), int(not project), int(urgent is True), now, now)
+        attachments.link([f["id"] for f in given], "creation", made)
+        return made
 
 
 def ask(c):
@@ -54,7 +68,8 @@ def ask(c):
     for i, (kind, files) in enumerate(tries):
         try:
             task, _ = create_task(prompt, project["name"], kind, urgent=bool(c["urgent"]), origin="creation", purpose="create", extra=extra,
-                                  creation=c["id"], step=c["stage"], files=files, **options)
+                                  creation=c["id"], step=c["stage"], files=files,
+                                  attached=[f["id"] for f in attachments.of("creation", c["id"])] if c["stage"] in WITH_FILES else (), **options)
             return put(c, task=task, wait=None)
         except Refused as e:
             if e.code not in ("no_ai_ready", "no_project_ai", "no_project") or i == len(tries) - 1:
@@ -254,7 +269,7 @@ def ran(creation_id, run, report):
 # ---- what the owner does
 
 
-def reply(creation_id, text=""):
+def reply(creation_id, text="", attached=()):
     """The answer to a question, a change to something finished, or, without text, another try of what failed."""
     text = text.strip() if isinstance(text, str) else ""
     if len(text) > 5000:
@@ -263,10 +278,13 @@ def reply(creation_id, text=""):
         c = find(creation_id)
         if c["status"] in ("running", "cancelled") or (not text and c["status"] != "failed"):
             raise Refused("no_prompt", "Write the answer or the change.")
+        before = [f["id"] for f in attachments.of("creation", creation_id)]
+        given = seen([*before, *attachments.ids(attached)]) if attached else []
+        attachments.link([f["id"] for f in given], "creation", creation_id)
         fresh = dict(status="running", tries=0, rounds=0, notes=None, finished=None, updated=time.time())
         if text:
             asked = c["status"] == "question"
-            history.remember(c["project_id"], "decision" if asked else "request", "", text)
+            history.remember(c["project_id"], "decision" if asked else "request", "", text + attachments.names([f for f in given if f["id"] not in before]))
             fresh["request"] = f"{c['request']}\n\n" + (f"{c['question']}\n{text}" if asked else f"Change asked later:\n{text}")
             fresh["question"] = None
             if not asked and c["analysis"]:
@@ -286,10 +304,10 @@ def cancel(creation_id):
 def act(what, d):
     """What the page asks, under /api/creation."""
     if what == "":
-        made = start(d.get("prompt"), d.get("project"), d.get("urgent"))
+        made = start(d.get("prompt"), d.get("project"), d.get("urgent"), attached=d.get("attached"))
         return {"id": made, "project_id": find(made)["project_id"]}
     if what == "/reply":
-        reply(d.get("id"), d.get("text"))
+        reply(d.get("id"), d.get("text"), d.get("attached"))
     elif what == "/cancel":
         cancel(d.get("id"))
     elif what == "/ran":

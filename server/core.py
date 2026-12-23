@@ -42,6 +42,7 @@ SECRET = {
     "channels": ("idea", "story", "style", "characters"),
     "episodes": ("script", "notes", "problem", "links"),
     "accounts": ("keys",),
+    "files": ("name", "key"),
 }
 
 lock = threading.RLock()
@@ -158,6 +159,11 @@ def prepare(unlock):
         id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER, task_id INTEGER, kind TEXT, author TEXT, text TEXT, created REAL);
       CREATE TABLE IF NOT EXISTS github(login TEXT, token TEXT);
       CREATE INDEX IF NOT EXISTS history_project ON history(project_id, id);
+      CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, key TEXT, place TEXT, kind TEXT, size INTEGER, chars INTEGER,
+        pictures INTEGER, part INTEGER, created REAL);
+      CREATE TABLE IF NOT EXISTS attached(file INTEGER, task INTEGER, schedule INTEGER, creation INTEGER);
+      CREATE INDEX IF NOT EXISTS attached_task ON attached(task);
+      CREATE TABLE IF NOT EXISTS vision(ai TEXT PRIMARY KEY, model TEXT, sees INTEGER);
       CREATE TABLE IF NOT EXISTS tokens(name TEXT PRIMARY KEY, type TEXT, hash TEXT);
       CREATE TABLE IF NOT EXISTS computers(name TEXT PRIMARY KEY, projects TEXT, vias TEXT, beat REAL);
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
@@ -186,7 +192,7 @@ def prepare(unlock):
             ("tasks", "verify TEXT"), ("tasks", "notes TEXT"), ("tasks", "rounds INTEGER DEFAULT 0"), ("tasks", "recalled INTEGER DEFAULT 0"),
             ("tasks", "criteria TEXT"), ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0"),  # both also inside cost and tokens
             ("tasks", "project_id INTEGER"), ("tasks", "purpose TEXT"), ("tasks", "chat INTEGER DEFAULT 0"), ("tasks", "run TEXT"),
-            ("tasks", "creation INTEGER"), ("tasks", "step TEXT"),  # a stage of a creation
+            ("tasks", "pictures INTEGER DEFAULT 0"), ("tasks", "creation INTEGER"), ("tasks", "step TEXT"),  # a stage of a creation
             ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"), ("ais", "price_in REAL"), ("ais", "price_out REAL")):
         if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
             sql(f"ALTER TABLE {table} ADD COLUMN {column}")

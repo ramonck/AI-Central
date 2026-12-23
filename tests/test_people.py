@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from common import ROOT
+import attachments
 import central
 import core
 import github
@@ -153,7 +154,11 @@ class Apart(People):
             (posts.folder(c, e) / "post.jpg").write_bytes(mark.encode())
             made = core.insert("INSERT INTO creations(project_id,title,request,type,stage,status,analysis,prototype,spec,evals,tests,result,runs,created,updated) "
                                "VALUES(?,?,?,'app','check','running',?,?,?,'[]',?,?,1,1,1)", p, *[mark + " result"] * 7)
-            return {"creation": made, "task": t, "project": p, "channel": c, "account": account, "episode": e}
+            from io import BytesIO
+            data = mark.encode() * 9
+            file = attachments.receive(BytesIO(data), len(data), mark + ".txt")["id"]
+            attachments.link([file], "task", t)
+            return {"file": file, "creation": made, "task": t, "project": p, "channel": c, "account": account, "episode": e}
 
     def everything(self, who):
         with core.acting(who):
@@ -165,7 +170,7 @@ class Apart(People):
         """What Bruno sends to each address. A new endpoint must be added here."""
         name, t, p = f"{mark} project", a["task"], a["project"]
         return {
-            "/api/task": [{"prompt": "x", "project": name}, {"prompt": "x", "parent": t}, {"prompt": "x", "ai": mark + " AI"},
+            "/api/task": [{"prompt": "x", "project": name}, {"prompt": "x", "parent": t}, {"prompt": "x", "attached": [a["file"]]}, {"prompt": "x", "ai": mark + " AI"},
                           {"prompt": "x", "project": mark + " site"}, {"prompt": "x", "computer": mark + " pc", "project": name}],
             "/api/plan": [{"prompt": "x", "project": name}, {"prompt": "x", "ai": mark + " AI"}],
             "/api/cancel": [{"id": t}],
@@ -175,7 +180,7 @@ class Apart(People):
             "/api/ai/enable": [{"name": mark + " AI", "enabled": False}, {"name": "Claude", "enabled": False}],
             "/api/ai/model": [{"name": "Claude", "model": "opus"}],
             "/api/ai/remove": [{"name": mark + " AI"}],
-            "/api/creation": [{"prompt": "x", "project": name}, {"prompt": "x"}],
+            "/api/creation": [{"prompt": "x", "attached": [a["file"]]}, {"prompt": "x", "project": name}, {"prompt": "x"}],
             "/api/creation/reply": [{"id": a["creation"], "text": "z"}],
             "/api/creation/cancel": [{"id": a["creation"]}],
             "/api/creation/ran": [{"id": a["creation"], "run": 1, "report": {"passed": ["E1"], "failed": [], "errors": [], "findings": []}}],
@@ -187,6 +192,7 @@ class Apart(People):
             "/api/spec": [{"id": p, "text": "z"}, {"id": p, "text": "z", "task": t}],
             "/api/spec/answer": [{"id": p, "task": t, "text": "z"}],
             "/api/spec/discard": [{"id": p}],
+            "/api/file/remove": [{"id": a["file"]}],
             "/api/chat/new": [{}],
             "/api/schedule": [{"id": 1, "action": "delete"}, {"id": 1, "action": "pause"}],
             "/api/channel": [{"id": a["channel"], "name": "z", "idea": "z", "format": "drawing", "language": "en", "serial": False, "scenes": 3, "kids": False,
@@ -211,9 +217,9 @@ class Apart(People):
         }
 
     def gets(self, a):
-        n = {"talk": "task", "task": "task", "project": "project", "post": "episode", "creation": "creation"}
+        n = {"talk": "task", "task": "task", "project": "project", "post": "episode", "creation": "creation", "file": "file"}
         ids = lambda kind: {a[n[kind]]} if kind in n else set(range(1, 40))
-        return ["/api/state", "/api/providers", "/api/hello", "/api/github"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post", "creation") for i in ids(k) | set(range(1, 9))] + \
+        return ["/api/state", "/api/providers", "/api/hello", "/api/github"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post", "creation", "file") for i in ids(k) | set(range(1, 9))] + \
             [f"/made/{i}/{x}" for i in {a["creation"]} | set(range(1, 9)) for x in ("page", "prototype", "run")]
 
     def attack(self, cookie, a, mark):
@@ -247,11 +253,11 @@ class Apart(People):
         for x in (a, b):
             with core.acting(x["who"]):
                 x["state"] = re.search(r"state=([\w-]+)", networks.start("youtube", "client-id", "client-secret"))[1]
-        known = set(self.bodies(a, MARK)) | {"/api/login", "/api/join", "/api/hello", "/api/state", "/api/providers"}
+        known = set(self.bodies(a, MARK)) | {"/api/login", "/api/join", "/api/hello", "/api/state", "/api/providers", "/api/file"}
         exact = set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS)
         self.assertEqual(exact - known, set(), "add the new endpoint to Apart.bodies")
         patterns = {x for m in re.findall(r'fullmatch\(r"/api/\(?([a-z|]+)', source) for x in m.split("|")}
-        self.assertEqual(patterns, {"talk", "task", "project", "history", "post", "creation"}, "add the new address to Apart.gets")
+        self.assertEqual(patterns, {"talk", "task", "project", "history", "post", "creation", "file"}, "add the new address to Apart.gets")
         for path in known - {"/api/login", "/api/join", "/api/hello"}:  # nothing without signing in
             self.assertEqual((self.ask("", path)[0], self.ask("", path, {})[0]), (401, 401), path)
         # each keeps an own session, because an attack may not end the other's
@@ -288,6 +294,7 @@ class Apart(People):
             self.assertTrue(work("/worker/beat", {"id": i, "action": "x"})["cancel"])
             work("/worker/report", {"id": i, "status": "done", "result": "forged"})
             self.assertNotIn(MARK, str(work("/worker/locate", {"id": i, "map": "x"})))
+            self.assertIsNone(work("/worker/picture", {"id": i, "n": 0})["picture"])
         for name, args in (("view", {"what": "tasks"}), ("view", {"what": "ais"}), ("view", {"what": "schedules"}), ("get_result", {"id": a["task"]}),
                            ("change", {"action": "delete", "id": 1}), ("change", {"action": "disable", "name": "Claude"}), ("create_task", {"prompt": "x", "project": MARK + " project"})):
             body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}

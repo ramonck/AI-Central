@@ -6,7 +6,8 @@ CLAUDE_MODELS = {"simple": "haiku", "medium": "sonnet", "hard": "opus"}  # Codex
 
 
 def ais():
-    return [dict(a, kinds=a["kinds"].split(",")) for a in sql("SELECT * FROM ais ORDER BY priority, name")]
+    return [dict(a, kinds=a["kinds"].split(",")) for a in sql(
+        "SELECT a.*, v.sees FROM ais a LEFT JOIN vision v ON v.ai=a.name AND v.model=a.model ORDER BY a.priority, a.name")]  # sees: None until it is asked
 
 
 def has_key(ai):

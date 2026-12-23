@@ -1,10 +1,13 @@
 """HTTP: connector port, web interface API, login and worker endpoints."""
 import json
 import re
+import shutil
 import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler
+from urllib.parse import quote
 
+import attachments
 import created
 import creation
 import channels
@@ -29,7 +32,7 @@ from tasks import cancel_task, delete_project, find_task, housekeeping, new_chat
 from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
 from pages import SANDBOX
 from waiting import waiting
-from workers import heartbeat, locate, next_task, report
+from workers import heartbeat, locate, next_task, picture, report
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -104,7 +107,7 @@ TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".s
 PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-OPTIONS = ("project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
+OPTIONS = ("attached", "project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
 
 
 class WebHandler(SignIn, Handler):
@@ -141,7 +144,9 @@ class WebHandler(SignIn, Handler):
                     "COALESCE(SUM(tokens),0) t, COALESCE(SUM(check_tokens),0) ct, COALESCE(SUM(check_cost),0) cc FROM tasks WHERE status='done' AND created>=?", start)
             schedules = [dict(s, plan=s["plan"] and explain(s["plan"])) for s in list_schedules()]
             tasks = [dict(t) for t in sql(f"SELECT {columns} FROM tasks WHERE chat<2 ORDER BY id DESC LIMIT 60")]
+            given = attachments.named("task", [t["id"] for t in tasks])
             for t in tasks:
+                t["attached"] = given.get(t["id"], [])
                 t["waiting"] = waiting(find_task(t["id"])) if t["status"] == "queued" else None
             return self.send(200, {
                 "now": time.time(), "computers": [c for c in computers() if c["name"] != github.HERE], "ais": ais(), "schedules": schedules,
@@ -155,6 +160,9 @@ class WebHandler(SignIn, Handler):
         if self.path == "/api/providers":  # names only: a saved key never leaves the server
             return self.send(200, {"presets": [{"name": k, "label": label, "key_page": page, "model": model, "local": url.startswith("http:")}
                                                for k, (label, url, page, model) in PRESETS.items()]})
+        m = re.fullmatch(r"/api/file/(\d{1,12})", self.path)
+        if m:
+            return self.send_attached(int(m[1]))
         if self.path == "/api/github":  # the key itself never leaves the server
             try:
                 return self.send(200, github.repositories())
@@ -190,17 +198,37 @@ class WebHandler(SignIn, Handler):
         who = self.signed_in()
         if not who:
             return self.fail(401, "login", "log in first")
-        d = self.read_json(100_000)
+        d = {} if self.path == "/api/file" else self.read_json(100_000)
         if d is None:
             return
         try:
             with acting(who):
-                reply = self.act(d)
+                reply = self.receive() if self.path == "/api/file" else self.act(d)
         except Refused as e:
             return self.fail(400, e.code, str(e))
         except Gone:
             return self.fail(401, "login", "log in first")
+        except OSError:  # the upload stopped halfway
+            return self.fail(400, "bad_request", "the upload stopped")
         self.send(200, reply)
+
+    def receive(self):
+        size = self.headers.get("Content-Length", "")
+        return attachments.receive(self.rfile, int(size) if size.isdigit() and len(size) < 12 else 0, self.headers.get("X-Name"))
+
+    def send_attached(self, file_id):
+        try:
+            f, file, kind = attachments.original(file_id)
+        except (Refused, OSError):
+            return self.fail(404, "not_found", "not found")
+        with file:
+            self.send_response(200)
+            for k, v in (("Content-Type", kind), ("Content-Length", str(f["size"])), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
+                         ("Content-Security-Policy", "default-src 'none'; sandbox"),  # it came from outside: it never opens as a page of Skynet
+                         ("Content-Disposition", ("inline" if f["kind"] == "image" else "attachment") + "; filename*=UTF-8''" + quote(f["name"], safe=""))):
+                self.send_header(k, v)
+            self.end_headers()
+            shutil.copyfileobj(file, self.wfile, 65536)
 
     def act(self, d):
         options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}
@@ -214,6 +242,7 @@ class WebHandler(SignIn, Handler):
             made, _, p = spec.request(d.get("prompt"), **options)
             return dict(explain(p), made=made)
         if self.path == "/api/plan":
+            options["see"] = any(f["pictures"] for f in attachments.carried(options.pop("attached", None), d.get("parent")))
             return explain(plan(projects.folder(options.pop("project", None), options.get("edit", False)), options.pop("kind", "text"), str(d.get("prompt", "")), **options))
         if self.path == "/api/cancel":
             cancel_task(find_task(d.get("id"))["id"])
@@ -248,6 +277,8 @@ class WebHandler(SignIn, Handler):
             return {"login": github.connect(d.get("token"))}
         elif self.path == "/api/github/forget":
             github.disconnect()
+        elif self.path == "/api/file/remove":
+            attachments.forget(d.get("id"))
         elif self.path == "/api/chat/new":
             new_chat()
         elif self.path == "/api/schedule":
@@ -298,6 +329,8 @@ class WebHandler(SignIn, Handler):
             return creation.act("/ran", d)
         if self.path == "/worker/beat":
             return {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))}
+        if self.path == "/worker/picture":
+            return {"picture": picture(pc, d.get("id"), d.get("n"))}
         if self.path == "/worker/locate":
             return {"places": locate(pc, d.get("id"), d.get("map"))}
         if self.path == "/worker/report":

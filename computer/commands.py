@@ -29,7 +29,7 @@ workspace_dependencies model_catalog_lookup model_catalog_in_context""".split()
 CODEX_REQUIRED = {"shell_tool", "unified_exec", "code_mode_host"}
 
 
-def claude_command(program, edit, web, model=None, project=True, level="medium", system=None):
+def claude_command(program, edit, web, model=None, project=True, level="medium", system=None, pictures=False):
     tools = (["Read", "Glob", "Grep"] if project else []) + (["Edit", "Write"] if edit else []) + (["WebSearch"] if web else [])
     a = [program, "-p", "--output-format", "stream-json", "--verbose",
          "--tools", ",".join(tools),      # no terminal: for the model it does not exist
@@ -39,11 +39,19 @@ def claude_command(program, edit, web, model=None, project=True, level="medium",
          "--effort", EFFORT.get(level, "high"),
          "--disallowedTools", *UNREADABLE,
          "--system-prompt", system or (WITH_PROJECT.replace("\n", " ") if project else WITHOUT_PROJECT)]
+    if pictures:  # they go inside the message, so no tool or folder is opened for them
+        a += ["--input-format", "stream-json"]
     if model:
         a += ["--model", model]
     if web:
         a += ["--allowedTools", "WebSearch"]
     return a
+
+
+def message(prompt, pictures):
+    """The prompt with its pictures, as Claude Code reads it with --input-format stream-json."""
+    parts = [{"type": "image", "source": {"type": "base64", "media_type": p["type"], "data": p["data"]}} for p in pictures]
+    return json.dumps({"type": "user", "message": {"role": "user", "content": [*parts, {"type": "text", "text": prompt}]}}) + "\n"
 
 
 def codex_features(program):
@@ -56,7 +64,7 @@ def codex_features(program):
     return [f for f in CODEX_OFF if f in known] if CODEX_REQUIRED <= known else None
 
 
-def codex_command(program, off, instructions, web, level):
+def codex_command(program, off, instructions, web, level, pictures=()):
     a = [program, "exec"]
     for feature in off:
         a += ["--disable", feature]
@@ -66,4 +74,6 @@ def codex_command(program, off, instructions, web, level):
                     "skills.include_instructions=false", "include_permissions_instructions=false", "include_environment_context=false",
                     "include_apps_instructions=false"):
         a += ["-c", setting]
+    for path in pictures:
+        a += ["--image=" + str(path)]
     return a + ["-"]

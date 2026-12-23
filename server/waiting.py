@@ -21,7 +21,7 @@ def waiting(t):
         if ai["paid"] and spent() >= cap():
             return {"code": "cap", "ai": name}
         return {"code": "turn", "ai": name} if one("SELECT 1 FROM tasks WHERE status='running' AND executor IS NULL") else None
-    able = [c for c in computers() if (applying or ai["via"] == "api" or ai["via"] in c["vias"]) and (reviewing or t["computer"] in (None, c["name"]))
+    able = [c for c in computers() if (applying or ai["via"] == "api" or ai["via"] in c["vias"] and (reviewing or not t["pictures"] or "pictures" in c["vias"])) and (reviewing or t["computer"] in (None, c["name"]))
             and (not project or any(p["name"] == project and (p["edit"] or not t["edit"]) for p in c["projects"]))]
     if not able:
         return {"code": "no_computer", "ai": name}
@@ -33,7 +33,7 @@ def waiting(t):
     if not applying and not ai["paid"] and (t["review"] if reviewing else not t["pinned"]):  # after WAIT, choose() may hand it to a pay-per-use AI
         try:
             other = choose(t["kind"], "medium" if reviewing else t["level"], project, None if reviewing else t["computer"],
-                           exclude=t["ai"] if reviewing else None, urgent=True, edit=bool(t["edit"]) and not reviewing)
+                           exclude=t["ai"] if reviewing else None, urgent=True, edit=bool(t["edit"]) and not reviewing, see=bool(t["pictures"]) and not reviewing)
             if known_ai(other)["paid"]:
                 out.update(then=other, until=t["created"] + WAIT)
         except Refused:

@@ -4,6 +4,7 @@
 It only makes outgoing connections. Folders and permissions come from this computer's
 config.json: nothing the server sends can widen them.
 """
+import base64
 import json
 import os
 import re
@@ -19,7 +20,7 @@ from pathlib import Path
 
 from browser import find_browser, test_page
 from checks import AI_KEYS, changes, kill, run_tests, snapshot, syntax
-from commands import ESCALATE, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, codex_features
+from commands import ESCALATE, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, codex_features, message
 from edits import FORMAT, Rejected, apply_edits
 from project import describe, excerpts, github_name, is_big, project_map, real_places, redact
 
@@ -141,18 +142,25 @@ def work(server, c, programs, t):
     with tempfile.TemporaryDirectory(prefix="skynet-") as temp:  # without a project, work in an empty folder
         folder = Path(temp) / "work"
         folder.mkdir()
+        pictures = get_pictures(server, t)
         if codex:
+            files = []
+            for i, x in enumerate(pictures):
+                files.append(Path(temp) / (str(i) + "." + x["type"].split("/")[-1]))
+                files[-1].write_bytes(base64.b64decode(x["data"]))
             instructions = Path(temp) / "instructions.md"
             instructions.write_text(WITHOUT_PROJECT + (FORMAT if t["edit"] else ""), "utf-8")
-            cmd = codex_command(programs["codex"], c["codex_off"], instructions, t["web"], t["level"])
+            cmd = codex_command(programs["codex"], c["codex_off"], instructions, t["web"], t["level"], files)
         else:
-            cmd = claude_command(programs["claude"], t["edit"], p.get("web") is True if p else t["web"], t.get("model"), bool(p), t["level"])
+            cmd = claude_command(programs["claude"], t["edit"], p.get("web") is True if p else t["web"], t.get("model"), bool(p), t["level"], pictures=bool(pictures))
         prompt = t["prompt"]
         if p:
             folder = p["folder"]
             hint = "Files that probably matter:\n" + "\n".join(why for _, why in places) + "\n\n" if places else ""
             files_map = project_map(folder, int(c.get("map_characters", 4000)), t.get("words") or prompt)
             prompt = f"Project map:\n{files_map}\n\n{hint}Owner's task:\n{prompt}"
+        if pictures and not codex:
+            prompt = message(prompt, pictures)
         status, text, tokens, resets = run(server, c, t, cmd, folder, prompt)
         tokens += spent
     if codex and status == "done":
@@ -160,6 +168,17 @@ def work(server, c, programs, t):
             status, text, _, _ = save_edits(c["projects"][t["project"]]["folder"], text)
         text = redact(text)[:MAX_RESULT]
     return status, text, tokens, resets
+
+
+def get_pictures(server, t):
+    """The photos of this task. They stay in memory, or in the task's own temporary folder for Codex."""
+    found = []
+    while t.get("pictures") and len(found) < 20:
+        p = server.call("picture", {"id": t["id"], "n": len(found)}, 120)["picture"]
+        if not p:
+            break
+        found.append(p)
+    return found
 
 
 def save_edits(folder, text):
@@ -274,7 +293,7 @@ def main():
     if not programs and not browser and not any(p["share"] for p in c["projects"].values()):
         sys.exit("Nothing to do here: install Claude Code or Codex and log in, or mark a project as shared for API AIs.")
     server, warned = Server(c), False
-    hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": list(programs),
+    hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": [*programs, *(["pictures"] if programs else [])],
              "browser": bool(browser)}
     print(f"Worker running. AIs: {', '.join(programs) or 'none (API AIs only)'}. Projects: {', '.join(c['projects']) or 'none'}. Ctrl+C to stop.", flush=True)
     while True:
