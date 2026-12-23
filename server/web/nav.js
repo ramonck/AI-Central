@@ -40,28 +40,40 @@ function drawNav() {
     placeButton('channels', t('where_channels')),
     placeButton('team', t('where_team')),
   );
-  if (place === 'new') $('addProject').setAttribute('aria-current', 'page');
-  else $('addProject').removeAttribute('aria-current');
+  $('me').textContent = $('me').title = data.me.name;
+  for (const [id, at] of [['addProject', 'new'], ['me', 'account']])
+    if (place === at) $(id).setAttribute('aria-current', 'page');
+    else $(id).removeAttribute('aria-current');
+  if (!savingTheme && data.me.theme !== theme) setTheme(data.me.theme); // the person's choice follows them to any device
   $('app').dataset.view = view();
-  $('where').textContent = here()?.name || t({ chat: 'chat', new: 'new_project' }[place] || 'where_' + place);
+  $('where').textContent = here()?.name || (place === 'account' ? t('hello', data.me.name) : t({ chat: 'chat', new: 'new_project' }[place] || 'where_' + place));
 }
 function drawTheme() {
   $('theme').textContent = isLight() ? '☾ ' + t('to_dark') : '☀ ' + t('to_light');
   $('menu').setAttribute('aria-label', t('menu'));
 }
-$('theme').onclick = () => {
-  theme = isLight() ? 'dark' : 'light';
+let savingTheme = false;
+function setTheme(to) {
+  theme = to;
   try {
     localStorage.setItem('theme', theme);
   } catch {}
   applyTheme();
   drawTheme();
+}
+$('theme').onclick = async () => {
+  setTheme(isLight() ? 'dark' : 'light');
+  savingTheme = true;
+  await api('/api/me/prefer', { theme }).catch(fail);
+  data.me.theme = theme;
+  savingTheme = false;
 };
 device.onchange = () => {
   applyTheme();
   drawTheme();
 };
 $('addProject').onclick = () => go('new');
+$('me').onclick = () => go('account');
 
 // On a narrow screen the sidebar opens over the page.
 function toggleNav(on) {

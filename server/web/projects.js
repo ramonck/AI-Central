@@ -1,10 +1,10 @@
 // Project folders, their spec, context and history, and the chat that keeps no history.
-let place = null, // an open project's id, 'chat', 'new', 'channels', 'team', or null
+let place = null, // an open project's id, 'chat', 'new', 'channels', 'team', 'account', or null
   shown = {}, // what the panel holds: id, the version of the data, history entries
   loadingPanel = false;
 try {
   const v = localStorage.getItem('place');
-  place = ['chat', 'channels', 'team'].includes(v) ? v : Number(v) || null;
+  place = ['chat', 'channels', 'team', 'account'].includes(v) ? v : Number(v) || null;
 } catch {}
 const here = () => data.projects.find((p) => p.id === place);
 const isHere = (k) => (place === 'chat' ? !k.project_id : k.project_id === place);

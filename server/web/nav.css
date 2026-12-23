@@ -13,10 +13,11 @@
 .place .running { color: var(--blue) }
 .place .wait { color: var(--orange) }
 .place:hover, #addProject:hover, #nav footer button:hover { border-color: var(--line); background: var(--bg) }
-.place[aria-current], #addProject[aria-current] { background: var(--pick); border-color: var(--brand); font-weight: 600 }
-#nav footer { display: grid; grid-template-columns: 1fr auto; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px }
+.place[aria-current], #addProject[aria-current], #me[aria-current] { background: var(--pick); border-color: var(--brand); font-weight: 600 }
+#nav footer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px }
 #nav footer button, #nav footer select { font-size: 14px; padding: 8px 10px }
 #theme { grid-column: 1 / -1; text-align: left }
+#me { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 #page { width: 100%; max-width: 1240px; margin: 0 auto; padding: 20px 24px 60px; min-width: 0 }
 #bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px }
 #where { margin: 0; font-size: 22px; line-height: 1.3; min-width: 0; overflow-wrap: anywhere }
@@ -24,7 +25,8 @@
 #notice { margin: 0 0 12px }
 /* each block names the places where it appears; without data-in it appears in all */
 #app[data-view='work'] [data-in]:not([data-in~='work']), #app[data-view='new'] [data-in]:not([data-in~='new']),
-#app[data-view='channels'] [data-in]:not([data-in~='channels']), #app[data-view='team'] [data-in]:not([data-in~='team']) { display: none !important }
+#app[data-view='channels'] [data-in]:not([data-in~='channels']), #app[data-view='team'] [data-in]:not([data-in~='team']),
+#app[data-view='account'] [data-in]:not([data-in~='account']) { display: none !important }
 #app[data-view='new'] #columns, #app[data-view='channels'] #columns { grid-template-columns: minmax(0, 760px) }
 #app[data-view='team'] section:has(> #ais) > h2 { margin-top: 0 }
 @media (max-width: 1179px) { #connect[data-in~='work'] { order: 0 } #app[data-view='work'] #projects { order: 0 } #app[data-view='team'] #side { order: 3 } }
