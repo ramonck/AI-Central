@@ -80,6 +80,7 @@ class Install(common.Base):
         if not b.WINDOWS:
             self.assertEqual(b.CONFIG.stat().st_mode & 0o777, 0o600)
 
+        self.until(lambda: core.one("SELECT 1 FROM computers"))  # until then there is no AI to take a task
         tasks.create_task("Say hello")
         first = core.one("SELECT MAX(id) AS id FROM tasks")["id"]
         self.until(lambda: self.task(first)["status"] == "done")
