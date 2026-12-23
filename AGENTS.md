@@ -2,7 +2,7 @@
 Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here, open only that one. READMEs are for people: skip them unless you change them.
 
 server/
-- `core.py`: settings, limits, `Refused`, one database per person: `sql`, `one`, `insert` act on whoever `acting(id)` set for this thread (tables in `prepare`; `home()` for files; `SECRET` lists the encrypted columns). `vault.py`: AES-256-GCM and the key
+- `core.py`: settings, limits, `Refused`, one database per person: `sql`, `one`, `insert` act on whoever `acting(id)` set for this thread (tables in `tables.py`; `home()` for files; `SECRET` lists the encrypted columns). `vault.py`: AES-256-GCM and the key
 - `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending, cap, `reserve`, use and quota per AI. `rates.py`: dollar rate, to show costs in reais
 - `orchestrator.py`: `choose` picks the AI, `guess_level`, `checker`, `locator`, `plan`, `reassess`
 - `tasks.py`: create, cancel, `full_prompt`, `finish`. `schedules.py`: daily and weekly
