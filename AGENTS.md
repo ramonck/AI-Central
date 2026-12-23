@@ -15,7 +15,7 @@ server/
 - Channels: `channels.py`: create, change, state. `posts.py`: plan > write > make > publish. `script.py`: prompts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: social networks. `media.py`: public port. `fetch.py`: HTTP call to a service
 - `people.py`: accounts, invitations, tokens (`people.db`). `signin.py`: login, sessions
 - `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`
-- `central.py`: start, `LOOPS` (one thread per person each), commands. `install.sh`: systemd. `demo.py`: the page with invented data (`demo_creation.py`)
+- `central.py`: start, `LOOPS` (a pass per person, shared threads), commands. `install.sh`: systemd. `demo.py`: the page with invented data (`demo_creation.py`)
 
 server/web/ (new files are served automatically; link them in `index.html`)
 - `text.js`: texts in English|Portuguese|Spanish (also `text_projects.js`, `text-channels.js`, `text_create.js`, `text_people.js`). `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: costs and AI conversation. `check.js`: quality check. `connect.js`: adds, changes, tests an AI. `projects.js`, `projects.css`: spec, history, chat. `channels.html`, `channels.js`, `channels.css`: channels. `create.html`, `create.js`, `create.css`: creations. `account.html`, `people.js`, `people.css`: sign-in, account. `nav.js`, `nav.css`: sidebar, places (`data-in`: where a block appears). `theme.js`: light or dark. `app.js`: refresh, forms. `style.css`: colours, always variables
@@ -29,6 +29,7 @@ tests/: one file per area, `common.py` is the base. Run all: `python3 -m unittes
 Rules
 - No AI is mandatory: everything must work with any single one.
 - Port 8787 serves only `/mcp`; port 8788 stays private; port 8789 serves only files being posted. A post must never go out twice. The server can never widen a computer's permissions.
+- Memory: read one long text or file at a time, never all.
 - Page content goes in through `textContent`; no inline scripts or styles (blocked by CSP).
 - One person must never reach another's data: no caches by id (ids repeat between people), files only in `core.home()`, threads inside `core.acting`. A new endpoint needs a line in `tests/test_people.py`.
 - New column or table with private text: add it to `core.SECRET`. Never use it in SQL conditions.
