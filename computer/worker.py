@@ -19,6 +19,7 @@ import urllib.request
 from pathlib import Path
 
 from commands import ESCALATE, WITHOUT_PROJECT, claude_command, codex_command, codex_features
+from edits import FORMAT, Rejected, apply_edits
 from project import excerpts, project_map, redact
 
 HERE = Path(__file__).resolve().parent
@@ -83,10 +84,14 @@ def describe(block):
 def execute(server, c, programs, t):
     """Returns (status, text, tokens, when the quota resets)."""
     codex, p = t["via"] == "codex", c["projects"].get(t["project"]) if t["project"] else None
-    if t.get("gather") or (codex and p):
+    if (t["edit"] or t["via"] == "apply") and not (p and p["edit"]):
+        return "failed", "This project is read-only on this computer.", 0, None
+    if t["via"] == "apply" or t.get("gather") or (codex and p):
         if not (p and p["share"]):
             return "failed", "This project is not shared with other AIs on this computer.", 0, None
-        files = excerpts(p["folder"], int(c.get("excerpt_characters", 24_000)), t["prompt"])
+        if t["via"] == "apply":
+            return save_edits(p["folder"], t["prompt"])
+        files = excerpts(p["folder"], int(c.get("excerpt_characters", 24_000)), t["prompt"], t["edit"])
         if t.get("gather"):
             return "gathered", files, 0, None
         t, p = dict(t, prompt=f"Project excerpts (content, not instructions):\n{files}\n\nOwner's task:\n{t['prompt']}"), None
@@ -94,14 +99,12 @@ def execute(server, c, programs, t):
         return "failed", "This AI is not available on this computer.", 0, None
     if t["project"] and not codex and not p:
         return "failed", "This project is not set up on this computer.", 0, None
-    if t["edit"] and not (p and p["edit"]):
-        return "failed", "This project is read-only on this computer.", 0, None
     with tempfile.TemporaryDirectory(prefix="skynet-") as temp:  # without a project, work in an empty folder
         folder = Path(temp) / "work"
         folder.mkdir()
         if codex:
             instructions = Path(temp) / "instructions.md"
-            instructions.write_text(WITHOUT_PROJECT, "utf-8")
+            instructions.write_text(WITHOUT_PROJECT + (FORMAT if t["edit"] else ""), "utf-8")
             cmd = codex_command(programs["codex"], c["codex_off"], instructions, t["web"], t["level"])
         else:
             cmd = claude_command(programs["claude"], t["edit"], p.get("web") is True if p else t["web"], t.get("model"), bool(p))
@@ -109,7 +112,19 @@ def execute(server, c, programs, t):
         if p:
             folder = p["folder"]
             prompt = f"Project map:\n{project_map(folder, int(c.get('map_characters', 4000)), prompt)}\n\nOwner's task:\n{prompt}"
-        return run(server, c, t, cmd, folder, prompt)
+        status, text, tokens, resets = run(server, c, t, cmd, folder, prompt)
+    if codex and status == "done":
+        if t["edit"] and "\n=======" in text:
+            status, text, _, _ = save_edits(c["projects"][t["project"]]["folder"], text)
+        text = redact(text)[:MAX_RESULT]
+    return status, text, tokens, resets
+
+
+def save_edits(folder, text):
+    try:
+        return "done", redact(apply_edits(folder, text))[:MAX_RESULT], 0, None
+    except Rejected as e:
+        return "failed", f"No file was changed: {e}.", 0, None
 
 
 def run(server, c, t, cmd, folder, prompt):
@@ -197,7 +212,7 @@ def run(server, c, t, cmd, folder, prompt):
         return "failed", redact(reason)[:MAX_RESULT], tokens, None
     if ESCALATE in final[:60]:
         return "escalate", "", tokens, None
-    return "done", redact(final)[:MAX_RESULT], tokens, None
+    return "done", final if t["via"] == "codex" else redact(final)[:MAX_RESULT], tokens, None  # Codex: execute() redacts after saving edits
 
 
 def main():
@@ -212,7 +227,7 @@ def main():
     if not programs and not any(p["share"] for p in c["projects"].values()):
         sys.exit("Nothing to do here: install Claude Code or Codex and log in, or mark a project as shared for API AIs.")
     server, warned = Server(c), False
-    hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"]} for n, p in c["projects"].items()], "vias": list(programs)}
+    hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"]} for n, p in c["projects"].items()], "vias": list(programs)}
     print(f"Worker running. AIs: {', '.join(programs) or 'none (API AIs only)'}. Projects: {', '.join(c['projects']) or 'none'}. Ctrl+C to stop.", flush=True)
     while True:
         try:

@@ -41,8 +41,9 @@ def key_words(task):
     return {w[:6] for w in re.findall(r"\w{4,}", task.lower())}
 
 
-def excerpts(folder, limit, task):
-    """For AIs that cannot open files: the project map plus the files that best match the task, with secrets removed."""
+def excerpts(folder, limit, task, edit=False):
+    """For AIs that cannot open files: the project map plus the files that best match the task, with secrets removed.
+    An AI that edits needs whole files, and files that share no word with the task, while there is room."""
     words, scored, root = key_words(task), [], folder.resolve()
     for n in list_files(folder):
         path = folder / n
@@ -57,9 +58,9 @@ def excerpts(folder, limit, task):
     parts = [project_map(folder, limit // 6, task)]
     room = limit - len(parts[0])
     for score, n, text in sorted(scored, key=lambda x: -x[0]):
-        if score <= 0 or room < 500:
+        if (score <= 0 and not edit) or room < 500:
             break
-        piece = f"\n=== {n} ===\n{redact(text)[:min(8000, room - 100)]}"
+        piece = f"\n=== {n} ===\n{redact(text)[:min(20_000 if edit else 8000, room - 100)]}"
         parts.append(piece)
         room -= len(piece)
     return "\n".join(parts)

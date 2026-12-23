@@ -10,14 +10,21 @@ def next_task(pc, projects, vias):
     """Record that a computer is alive and hand it the next task it can do."""
     housekeeping()
     vias = [v for v in ("claude", "codex") if isinstance(vias, list) and v in vias]
-    clean = [{"name": p["name"], "edit": p.get("edit") is True, "share": p.get("share") is True} for p in (projects[:200] if isinstance(projects, list) else [])
+    clean = [{"name": p["name"], "edit": p.get("edit") is True, "share": p.get("share") is True,
+              "patch": p.get("patch") is True} for p in (projects[:200] if isinstance(projects, list) else [])
              if isinstance(p, dict) and VALID_NAME.match(str(p.get("name", "")))]
     allowed, shared = {p["name"]: p["edit"] for p in clean}, {p["name"] for p in clean if p["share"]}
+    patchable = {p["name"] for p in clean if p["edit"] and p["share"] and p["patch"]}  # may receive edits written by other AIs
     with lock:
         sql("INSERT INTO computers VALUES(?,?,?,?) ON CONFLICT(name) DO UPDATE SET projects=excluded.projects, vias=excluded.vias, "
             "beat=excluded.beat", pc, json.dumps(clean), json.dumps(vias), time.time())
         reassess()
         for t in sql("SELECT * FROM tasks WHERE status='queued' ORDER BY id"):
+            if t["stage"] == "apply":  # an API AI wrote the edits; the computer that has the files checks and saves them
+                if t["project"] in patchable and t["computer"] in (None, pc):
+                    sql("UPDATE tasks SET status='running', executor=?, beat=?, action='' WHERE id=?", pc, time.time(), t["id"])
+                    return {"id": t["id"], "via": "apply", "project": t["project"], "prompt": t["patch"], "edit": True, "level": t["level"]}
+                continue
             reviewing = t["stage"] == "review"
             name = t["reviewer"] if reviewing else t["ai"]
             ai = one("SELECT * FROM ais WHERE name=? AND enabled=1 AND paused_until<?", name, time.time())
@@ -26,7 +33,7 @@ def next_task(pc, projects, vias):
             gather = bool(ai and ai["via"] == "api" and project and t["files"] is None)
             if not ai or (ai["via"] not in vias and not gather):
                 continue
-            if project and ai["via"] != "claude" and project not in shared:
+            if project and ai["via"] != "claude" and project not in (patchable if t["edit"] else shared):
                 continue
             if project and (project not in allowed or (t["edit"] and not allowed[project]) or t["computer"] not in (None, pc)):
                 continue
@@ -59,7 +66,9 @@ def report(pc, task_id, status, result="", tokens=0, resets=None):
         if status == "gathered":
             if t["cancel"]:
                 return finish(task_id, "cancelled", "")
-            sql("UPDATE tasks SET status='queued', executor=NULL, action=NULL, files=? WHERE id=?", str(result)[:40_000], task_id)
+            # edits must go back to the computer whose files the AI saw
+            sql("UPDATE tasks SET status='queued', computer=CASE WHEN edit THEN executor ELSE computer END, executor=NULL, action=NULL, files=? "
+                "WHERE id=?", str(result)[:40_000], task_id)
             return None
         if status != "no_quota":
             return finish(task_id, status, str(result))

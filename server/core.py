@@ -16,7 +16,7 @@ KINDS = ("text", "code", "research")
 LEVELS = ("simple", "medium", "hard")
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 VALID_NAME = re.compile(r"^[A-Za-z0-9._ -]{1,60}$")
-VALID_MODEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,100}$")
+VALID_MODEL = re.compile(r"^[A-Za-z0-9~@][A-Za-z0-9._:/@-]{0,100}$")
 
 OFFLINE_AFTER = 120
 
@@ -40,6 +40,7 @@ def open_db():
     db.row_factory = sqlite3.Row
     db.executescript("""
       PRAGMA journal_mode=WAL;
+      PRAGMA secure_delete=ON;
       CREATE TABLE IF NOT EXISTS tasks(
         id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, prompt TEXT, context TEXT, edit INTEGER, computer TEXT,
         origin TEXT, status TEXT, stage TEXT DEFAULT 'do', executor TEXT, action TEXT, result TEXT, cancel INTEGER DEFAULT 0,
@@ -56,6 +57,9 @@ def open_db():
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS spending(month TEXT PRIMARY KEY, dollars REAL);
     """)
+    for table, column in (("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT")):  # columns added after the first version
+        if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
+            sql(f"ALTER TABLE {table} ADD COLUMN {column}")
     if not one("SELECT 1 FROM settings WHERE key='seeded'"):
         sql("INSERT INTO ais VALUES('Claude','claude',NULL,'text,code,research',1,1,NULL,NULL,0,0)")
         sql("INSERT INTO ais VALUES('ChatGPT','codex',NULL,'text,code,research',2,1,NULL,NULL,0,0)")

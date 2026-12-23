@@ -8,13 +8,15 @@ from datetime import datetime
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 
+from api import test_api
 from core import HERE, Refused, TZ, digest, hash_password, lock, one, setting, sql, token_owner
 from costs import cap, spent
 from mcp import answer_mcp
 from orchestrator import computers, explain, plan
+from providers import PRESETS
 from schedules import change_schedule, create_schedule, list_schedules
 from tasks import cancel_task, create_task, find_task, housekeeping
-from team import ais, enable_ai, pin_model, remove_ai, save_ai
+from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
 from workers import heartbeat, next_task, report
 
 SESSION_SECONDS = 7 * 86400
@@ -111,7 +113,7 @@ class WebHandler(Handler):
             return self.fail(401, "login", "log in first")
         if self.path == "/api/state":
             housekeeping()
-            columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens"
+            columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut"
             start = datetime.now(TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
             m = one("SELECT COUNT(*) n, COALESCE(SUM(cost=0),0) s, COALESCE(SUM(tokens),0) t FROM tasks WHERE status='done' AND created>=?", start)
             schedules = [dict(s, plan=s["plan"] and explain(s["plan"])) for s in list_schedules()]
@@ -120,6 +122,9 @@ class WebHandler(Handler):
                 "tasks": [dict(t) for t in sql(f"SELECT {columns} FROM tasks ORDER BY id DESC LIMIT 60")],
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"]},
                 "spent": spent(), "cap": cap(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
+        if self.path == "/api/providers":  # names only: a saved key never leaves the server
+            return self.send(200, {"presets": [{"name": k, "label": label, "key_page": page, "model": model, "local": url.startswith("http:")}
+                                               for k, (label, url, page, model) in PRESETS.items()]})
         m = re.fullmatch(r"/api/task/(\d{1,12})", self.path)
         row = m and one("SELECT result FROM tasks WHERE id=?", int(m[1]))
         self.send(200, {"result": row["result"]}) if row else self.fail(404, "not_found", "not found")
@@ -156,7 +161,12 @@ class WebHandler(Handler):
         if self.path == "/api/cancel":
             cancel_task(find_task(d.get("id"))["id"])
         elif self.path == "/api/ai":
-            save_ai(d.get("name"), d.get("model"), d.get("kinds"), d.get("level"), d.get("priority"), d.get("provider"), d.get("paid"))
+            save_ai(d.get("name"), d.get("model"), d.get("kinds"), d.get("level"), d.get("priority"), d.get("provider"), d.get("paid"),
+                    test_api)
+        elif self.path == "/api/provider":
+            return {"models": connect_provider(d.get("name"), d.get("key", ""), d.get("url"))}
+        elif self.path == "/api/provider/remove":
+            remove_provider(d.get("name"))
         elif self.path == "/api/ai/enable":
             enable_ai(d.get("name"), d.get("enabled"))
         elif self.path == "/api/ai/model":

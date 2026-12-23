@@ -45,25 +45,44 @@
     <h2 data-t="tasks"></h2><div class="list" id="tasks"></div>
     <h2 data-t="schedules"></h2><div class="list" id="schedules"></div>
     <h2 data-t="team"></h2><div class="list" id="ais"></div>
-    <p class="empty" id="noProvider" data-t="no_provider"></p><details id="addBox"><summary data-t="add_ai"></summary>
-      <form id="addAi">
-        <label><span data-t="name"></span><input id="aiName" maxlength="60" required></label>
-        <label><span data-t="model"></span><input id="aiModel" maxlength="100" autocapitalize="off" spellcheck="false" required></label>
-        <div class="grid">
-          <label><span data-t="provider"></span><select id="aiProvider"></select></label>
-          <label class="check"><input type="checkbox" id="aiFlat"><span data-t="flat"></span></label>
-          <label><span data-t="up_to"></span><select id="aiLevel" data-o="simple medium hard"></select></label>
-          <label><span data-t="priority"></span><input id="aiPriority" type="number" min="1" max="99" value="5" required></label>
+    <section id="connect">
+      <h2 id="connectTitle"></h2>
+      <p id="connectIntro" data-t="connect_intro"></p>
+      <form id="provider">
+        <label><span data-t="service"></span><select id="service"></select></label>
+        <div id="otherBox" class="grid" hidden>
+          <label><span data-t="name"></span><input id="otherName" maxlength="60" autocomplete="off"></label>
+          <label><span data-t="address"></span><input id="otherUrl" type="url" placeholder="https://example.com/v1" autocomplete="off"></label>
         </div>
-        <div class="checks"><label class="check"><input type="checkbox" class="kinds" value="text" checked><span data-t="text"></span></label><label class="check"><input type="checkbox" class="kinds" value="code"><span data-t="code"></span></label><label class="check"><input type="checkbox" class="kinds" value="research"><span data-t="research"></span></label></div>
-        <button class="main" data-t="add"></button><p class="error" id="aiError" role="alert"></p>
-      </form></details>
+        <label id="keyBox"><span id="keyLabel"></span><input id="key" type="password" maxlength="500" autocomplete="off" spellcheck="false"></label>
+        <small id="keyHelp"></small>
+        <div class="actions"><button class="main" id="next" data-t="next"></button><a id="keyPage" target="_blank" rel="noopener noreferrer" data-t="get_key"></a><button type="button" id="forget" data-t="forget_key"></button></div>
+        <p class="error" id="providerError" role="alert"></p>
+      </form>
+      <form id="addAi" hidden>
+        <p id="modelHelp" role="status"></p>
+        <label><span data-t="model"></span><input id="aiModel" list="models" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false" required></label>
+        <datalist id="models"></datalist>
+        <label><span data-t="name"></span><input id="aiName" maxlength="60" autocomplete="off" required></label>
+        <details><summary data-t="details"></summary>
+          <div class="grid">
+            <label><span data-t="up_to"></span><select id="aiLevel" data-o="simple medium hard"></select></label>
+            <label><span data-t="priority"></span><input id="aiPriority" type="number" min="1" max="99" value="5" required></label>
+            <label class="check"><input type="checkbox" id="aiFlat"><span data-t="flat"></span></label>
+          </div>
+          <div class="checks"><label class="check"><input type="checkbox" class="kinds" value="text" checked><span data-t="text"></span></label><label class="check"><input type="checkbox" class="kinds" value="code" checked><span data-t="code"></span></label><label class="check"><input type="checkbox" class="kinds" value="research" checked><span data-t="research"></span></label></div>
+        </details>
+        <div class="actions"><button class="main" id="addButton" data-t="test_add"></button><button type="button" id="back" data-t="back"></button></div>
+        <p class="error" id="aiError" role="alert"></p>
+      </form>
+    </section>
     <h2 data-t="computers"></h2><div class="list" id="computers"></div>
   </div>
 </main>
 <script src="text.js"></script>
 <script src="ui.js"></script>
 <script src="lists.js"></script>
+<script src="connect.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

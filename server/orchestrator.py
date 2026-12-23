@@ -37,7 +37,7 @@ def choose(kind, level, project=None, computer=None, ai=None, exclude=None, urge
     now, pcs = time.time(), [c for c in computers() if computer in (None, c["name"])]
     if project:
         pcs = [c for c in pcs if any(p["name"] == project for p in c["projects"])]
-    shared = project and not edit and any(p["share"] for c in pcs for p in c["projects"] if p["name"] == project)
+    shared = project and any(p.get("patch") if edit else p["share"] for c in pcs for p in c["projects"] if p["name"] == project)
 
     def usable(a):
         """Can this AI ever do it with the current setup?"""
@@ -52,7 +52,7 @@ def choose(kind, level, project=None, computer=None, ai=None, exclude=None, urge
         if row["via"] == "api" and not has_key(row):
             raise Refused("no_key", "The key of this provider is missing on the server.")
         if project and not usable(row):
-            raise Refused("needs_share", f"{ai} cannot open this project. Only Claude edits files; other AIs read projects marked as shared.")
+            raise Refused("needs_share", f"{ai} cannot open this project. AIs other than Claude need a project marked as shared.")
         return ai
     able = [a for a in ais() if a["enabled"] and a["name"] != exclude and (exclude or kind in a["kinds"]) and usable(a)]
     if project:  # Claude searches the files itself, so it needs less context than excerpts
@@ -87,7 +87,7 @@ def choose(kind, level, project=None, computer=None, ai=None, exclude=None, urge
     if exclude:
         raise Refused("no_reviewer", "No other AI is available to review.")
     if project:
-        raise Refused("no_project_ai", "No available AI can do this in the project. Editing needs Claude; reading with other AIs needs a shared project.")
+        raise Refused("no_project_ai", "No available AI can do this in the project. AIs other than Claude need a project marked as shared.")
     raise Refused("no_ai_ready", f"No AI is available for '{kind}'. Connect a computer, add an AI or check the monthly cap.")
 
 
@@ -122,7 +122,7 @@ def reassess():
     """Queued tasks are re-planned until they start, because quota, computers and AIs change."""
     for t in sql("SELECT * FROM tasks WHERE status='queued'"):
         reviewing = t["stage"] == "review"
-        if t["pinned"] and not reviewing:
+        if t["stage"] == "apply" or (t["pinned"] and not reviewing):
             continue
         try:
             if reviewing:

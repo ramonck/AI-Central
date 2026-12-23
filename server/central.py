@@ -14,9 +14,10 @@ import threading
 import time
 from http.server import ThreadingHTTPServer
 
-from api import PRESETS, work_api
+from api import work_api
 from core import VALID_NAME, digest, hash_password, open_db, setting, sql
 from orchestrator import reassess
+from providers import PRESETS, chat_url, preset_url
 from routes import ConnectorHandler, WebHandler
 from schedules import run_schedules
 from tasks import housekeeping
@@ -65,7 +66,7 @@ def main():
         sql("INSERT OR REPLACE INTO settings VALUES('password',?)", f"{salt}:{hash_password(password, salt)}")
         print("Password saved.")
     elif len(cmd) in (2, 3) and cmd[0] == "provider" and VALID_NAME.match(cmd[1]):
-        url = cmd[2] if len(cmd) == 3 else PRESETS.get(cmd[1])
+        url = chat_url(cmd[2]) if len(cmd) == 3 else preset_url(cmd[1])
         if not url or not re.match(r"https://|http://(127\.0\.0\.1|localhost)[:/]", url):
             sys.exit("Give the https:// address of its chat completions endpoint. Built in: " + ", ".join(PRESETS))
         key = ask_secret(f"Key for {cmd[1]} (hidden; empty if it needs none): ").strip()
