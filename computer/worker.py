@@ -4,11 +4,11 @@
 It only makes outgoing connections. Folders and permissions come from this computer's
 config.json: nothing the server sends can widen them.
 """
-import base64
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -20,13 +20,12 @@ from pathlib import Path
 
 from browser import find_browser, test_page
 from checks import AI_KEYS, changes, kill, run_tests, snapshot, syntax
-from commands import ESCALATE, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, codex_features, message
-from edits import FORMAT, Rejected, apply_edits
+from commands import ESCALATE, LOCATE, WITHOUT_PROJECT, claude_command, codex_command, codex_features, get_pictures, message, picture_files
+from edits import FORMAT, MAX_RESULT, save_edits
 from project import describe, excerpts, github_name, is_big, project_map, real_places, redact
 
 HERE = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
-MAX_RESULT = 200_000
 QUOTA = re.compile(r"(hit|reached) your (?:\w+ ){0,3}limit|usage limit|out of (?:extra )?(?:usage|credits)", re.I)
 
 
@@ -144,13 +143,9 @@ def work(server, c, programs, t):
         folder.mkdir()
         pictures = get_pictures(server, t)
         if codex:
-            files = []
-            for i, x in enumerate(pictures):
-                files.append(Path(temp) / (str(i) + "." + x["type"].split("/")[-1]))
-                files[-1].write_bytes(base64.b64decode(x["data"]))
             instructions = Path(temp) / "instructions.md"
             instructions.write_text(WITHOUT_PROJECT + (FORMAT if t["edit"] else ""), "utf-8")
-            cmd = codex_command(programs["codex"], c["codex_off"], instructions, t["web"], t["level"], files)
+            cmd = codex_command(programs["codex"], c["codex_off"], instructions, t["web"], t["level"], picture_files(temp, pictures))
         else:
             cmd = claude_command(programs["claude"], t["edit"], p.get("web") is True if p else t["web"], t.get("model"), bool(p), t["level"], pictures=bool(pictures))
         prompt = t["prompt"]
@@ -168,24 +163,6 @@ def work(server, c, programs, t):
             status, text, _, _ = save_edits(c["projects"][t["project"]]["folder"], text)
         text = redact(text)[:MAX_RESULT]
     return status, text, tokens, resets
-
-
-def get_pictures(server, t):
-    """The photos of this task. They stay in memory, or in the task's own temporary folder for Codex."""
-    found = []
-    while t.get("pictures") and len(found) < 20:
-        p = server.call("picture", {"id": t["id"], "n": len(found)}, 120)["picture"]
-        if not p:
-            break
-        found.append(p)
-    return found
-
-
-def save_edits(folder, text):
-    try:
-        return "done", redact(apply_edits(folder, text))[:MAX_RESULT], 0, None
-    except Rejected as e:
-        return "rejected", f"No file was changed: {e}.", 0, None
 
 
 def run(server, c, t, cmd, folder, prompt):
@@ -281,6 +258,7 @@ def run(server, c, t, cmd, folder, prompt):
 
 
 def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # leaves through `finally`, which ends the AI too
     c = load_config()
     programs = {v: c.get(v) or shutil.which(v) for v in ("claude", "codex") if c.get(v) is not False}
     programs = {v: path for v, path in programs.items() if path}

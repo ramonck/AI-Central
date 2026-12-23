@@ -9,7 +9,7 @@ server/
 - `quality.py`: after an answer: check (`judge`), correction (`again`), `question`: history first, then the owner
 - `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests; `advance` turns a finished spec draft into the request it was for. `history.py`: permanent record, `recall`
 - Creations, from the request to the tested result (rules in `docs/creation.md`): `creation.py`: flow. `stages.py`: prompts. `created.py`: evals, reads. `pages.py`: runs a page with its tests
-- Attached files: `attachments.py`: upload, what an AI gets (`text_for`, `pictures_for`), erasing. `extract.py`: text of Office files. `pdf.py`, `pdf_text.py`, `glyphs.py`: PDF. `boxes.py`: encrypted files read in pieces. `vision.py`: which AIs see
+- Attached files: `attachments.py`: upload, what an AI gets (`text_for`, `pictures_for`), erasing. `extract.py`: text of Office files. `pdf.py`, `pdf_text.py`, `glyphs.py`: PDF. `boxes.py`: encrypted files read in pieces. `uploads.py`: HTTP. `vision.py`: which AIs see
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
 - `github.py`: access per person, repositories, and the server acting as a computer: reads a repository, delivers edits as a pull request
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
@@ -22,7 +22,8 @@ server/web/ (new files are served automatically; link them in `index.html`)
 - `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `check.js`: texts and outcome of the quality check. `connect.js`: connects an AI. `projects.js`, `projects.css`: folders, spec, history, chat (texts in `text_projects.js`). `channels.js`, `channels.css`: channels (texts in `text-channels.js`). `create.html`, `create.js`, `create.css`: creations (texts in `text_create.js`). `attach.js`, `attach.css`: attaching files (texts in `text_attach.js`). `app.js`: refresh, forms. `people.js`, `people.css`, `account.html`: sign-in, account, invitations (texts in `text_people.js`). `style.css`
 
 computer/ (runs on the user's computer)
-- `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit (what changed, syntax, project tests). `browser.py`: opens a page isolated
+- `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit. `browser.py`: opens a page isolated
+- `install.py`: installer, menu. `background.py`: hidden process, start at login (Windows, Mac, Linux). `install_text.py`: its texts in 3 languages
 
 tests/: one file per area, `common.py` is the base. Run all: `python3 -m unittest discover tests`. Run one: `python3 -m unittest discover tests -p test_tasks.py`
 

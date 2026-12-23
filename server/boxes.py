@@ -19,7 +19,7 @@ def nonce(part, index, last):
 class Writer:
     def __init__(self, path, key, part):
         self.key, self.part, self.index, self.waiting = key, part, 0, b""
-        self.file = os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb")
+        self.file = os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "wb")
 
     def _put(self, piece, last):
         data, tag = vault.gcm(self.key, nonce(self.part, self.index, last), piece)

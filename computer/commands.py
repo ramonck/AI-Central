@@ -1,6 +1,8 @@
 """Prompts, command lines and permissions of Claude Code and Codex."""
+import base64
 import json
 import subprocess
+from pathlib import Path
 
 ESCALATE, ASK = "NEED_STRONGER_MODEL", "NEED_ANSWER"
 EFFORT = {"simple": "low", "medium": "medium", "hard": "high"}  # limits the thinking, which is paid as output
@@ -52,6 +54,25 @@ def message(prompt, pictures):
     """The prompt with its pictures, as Claude Code reads it with --input-format stream-json."""
     parts = [{"type": "image", "source": {"type": "base64", "media_type": p["type"], "data": p["data"]}} for p in pictures]
     return json.dumps({"type": "user", "message": {"role": "user", "content": [*parts, {"type": "text", "text": prompt}]}}) + "\n"
+
+
+def get_pictures(server, t):
+    """The photos of this task. They stay in memory, or in the task's own temporary folder for Codex."""
+    found = []
+    while t.get("pictures") and len(found) < 20:
+        p = server.call("picture", {"id": t["id"], "n": len(found)}, 120)["picture"]
+        if not p:
+            break
+        found.append(p)
+    return found
+
+
+def picture_files(folder, pictures):
+    """Codex reads pictures only from files."""
+    files = [Path(folder) / (str(i) + "." + p["type"].split("/")[-1]) for i, p in enumerate(pictures)]
+    for path, p in zip(files, pictures):
+        path.write_bytes(base64.b64decode(p["data"]))
+    return files
 
 
 def codex_features(program):

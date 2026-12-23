@@ -109,6 +109,8 @@ def syntax(folder, before, names):
 def run_tests(folder, command, beat, minutes=5):
     """Runs the command the owner wrote in config.json. Returns (passed, last lines). beat() is True when the task was cancelled."""
     args = shlex.split(command, posix=not WINDOWS)
+    if WINDOWS:  # this mode keeps the backslashes of paths, but also the quotes
+        args = [a[1:-1] if len(a) > 1 and a[0] == a[-1] and a[0] in "\"'" else a for a in args]
     args[0] = shutil.which(args[0]) or args[0]
     env = {k: v for k, v in os.environ.items() if k not in AI_KEYS} | {"PYTHONDONTWRITEBYTECODE": "1"}
     with tempfile.TemporaryFile() as out:

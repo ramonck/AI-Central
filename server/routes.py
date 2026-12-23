@@ -1,11 +1,9 @@
 """HTTP: connector port, web interface API, login and worker endpoints."""
 import json
 import re
-import shutil
 import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import quote
 
 import attachments
 import created
@@ -31,6 +29,7 @@ from signin import SignIn
 from tasks import cancel_task, delete_project, find_task, housekeeping, new_chat
 from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
 from pages import SANDBOX
+from uploads import Uploads
 from waiting import waiting
 from workers import heartbeat, locate, next_task, picture, report
 
@@ -110,7 +109,7 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';
 OPTIONS = ("attached", "project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
 
 
-class WebHandler(SignIn, Handler):
+class WebHandler(Uploads, SignIn, Handler):
     def do_GET(self):
         file = PAGES.get("index.html" if self.path == "/" else self.path[1:])
         if file:
@@ -211,24 +210,6 @@ class WebHandler(SignIn, Handler):
         except OSError:  # the upload stopped halfway
             return self.fail(400, "bad_request", "the upload stopped")
         self.send(200, reply)
-
-    def receive(self):
-        size = self.headers.get("Content-Length", "")
-        return attachments.receive(self.rfile, int(size) if size.isdigit() and len(size) < 12 else 0, self.headers.get("X-Name"))
-
-    def send_attached(self, file_id):
-        try:
-            f, file, kind = attachments.original(file_id)
-        except (Refused, OSError):
-            return self.fail(404, "not_found", "not found")
-        with file:
-            self.send_response(200)
-            for k, v in (("Content-Type", kind), ("Content-Length", str(f["size"])), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
-                         ("Content-Security-Policy", "default-src 'none'; sandbox"),  # it came from outside: it never opens as a page of Skynet
-                         ("Content-Disposition", ("inline" if f["kind"] == "image" else "attachment") + "; filename*=UTF-8''" + quote(f["name"], safe=""))):
-                self.send_header(k, v)
-            self.end_headers()
-            shutil.copyfileobj(file, self.wfile, 65536)
 
     def act(self, d):
         options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}

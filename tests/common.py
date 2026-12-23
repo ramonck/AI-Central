@@ -41,7 +41,8 @@ class Base(unittest.TestCase):
         signin.bad_logins.clear()
 
     def tearDown(self):
-        core.db.close()
+        with core.lock:  # closing while a server thread still reads would crash Python
+            core.db.close()
 
     def connect(self, vias=("claude", "codex")):
         return workers.next_task("pc", PROJECTS, list(vias))

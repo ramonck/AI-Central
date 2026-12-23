@@ -11,6 +11,7 @@ It works with a single AI or with many. None is mandatory.
 **Set it up:** [what the server needs](#what-the-server-needs) · [how it fits together](#how-it-fits-together) · [the steps, with links](#the-steps)
 
 - **Small server:** Python only, no dependencies. It used 30 to 46 MB of memory in tests.
+- **Files in a request:** photos, PDF, Word, Excel, PowerPoint and text, up to 25 MB each, by button, drag or paste, also on the phone. The AI receives only the text that matters to the request, and pictures go only to an AI that proved it can see them. Files are encrypted, belong only to who attached them, and are erased with their task (30 days) or with the schedule that uses them.
 - **Schedules:** daily or weekly tasks, showing in advance which AIs will work.
 - **Reviews:** a second AI can check the result.
 - **Languages:** English, Portuguese and Spanish.
@@ -192,23 +193,21 @@ Open the address shown by `sudo tailscale serve status`. Then turn Tailscale off
 
 **Subscriptions (Claude or ChatGPT), on your computer:**
 
-1. Install Python 3.9+ and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), or both. Log in once.
+1. Install [Python 3.9+](https://www.python.org/downloads/) (on Windows, not the Microsoft Store one) and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), or both. Log in once.
 2. On the page, under "Computers", type a name and create a token. It is shown once.
-3. Copy the `computer` folder to a place outside your projects, and copy `config.example.json` to `config.json`.
-4. Fill in the address, the token and your folders. On Windows use `C:/Projects/my-site`.
-5. Run it and keep the window open:
+3. [Download this repository](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), unzip it and open the `computer` folder.
+4. Windows: double-click `install.py`. Mac or Linux: run `python3 install.py` in that folder.
+5. Answer the questions: address, token and project folders.
 
-```
-python3 worker.py     (Mac, Linux)
-python worker.py      (Windows)
-```
+It then runs without a window and starts by itself when you log in. No administrator needed. Open `install.py` again to stop it, change settings, see the log or uninstall it. `python3 install.py stop`, `start`, `status`, `log` and `uninstall` also work.
+
+If you used `worker.py` in an open window before, close that window.
 
 **APIs, with no computer needed.** Open the web page: it asks for the service and its key, checks the key, shows the models and tests the one you choose with one tiny question.
 
 DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok and Ollama (free models on the same machine) are built in. Qwen, Kimi, GLM and MiniMax have separate options for accounts in China. Any other service with an OpenAI-style chat completions endpoint works by its `https://` address. An address inside your own network can only be added on the server: `sudo skynet provider my-ai http://127.0.0.1:1234/v1`
 
 The page never shows a saved key again. The monthly cap, `sudo skynet cap 5`, adds up the cost the provider reports. OpenRouter reports it; DeepSeek and others may not. So **always set a spending limit at the provider too**.
-
 
 ### 4. Optional: talk through an assistant
 
@@ -223,7 +222,7 @@ Give the assistant `https://YOUR-SERVER.YOUR-TAILNET.ts.net:8443/mcp` with Beare
 
 ## Project settings
 
-In `config.json`, for each project:
+The installer keeps `config.json` in `~/.skynet` (Windows: `%LOCALAPPDATA%\Skynet`). After changing it, stop and start Skynet. For each project:
 
 - `edit`: AIs may change files. Only works in Git folders, so you can undo. Commit first. AIs other than Claude also need `share`.
 - `web`: Claude may search the web.
@@ -279,6 +278,6 @@ Every post carries the network's label for content made with AI where the networ
 
 ## Status
 
-Early version. It was tested on Linux with the real Claude Code and Codex programs and simulated model answers. The API providers were tested against a simulated service only. Windows, Mac, Tailscale and real accounts still need testing. Images and video are not supported yet.
+Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code and Codex programs were tested only on Linux, with simulated model answers. The API providers were tested against a simulated service only. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing. Images and video are not supported yet.
 
 Tests: `python3 -m unittest discover tests`

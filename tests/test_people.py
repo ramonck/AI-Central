@@ -1,5 +1,7 @@
 """Several people on one server: who may come in, and that nobody reaches what belongs to another, by any address."""
+import contextlib
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -28,6 +30,7 @@ from test_http import Server
 MARK = "ANAS-PRIVATE"
 OTHER = "BRUNOS-OWN"
 PASSWORD = "a long password"
+WINDOWS = {k: v for k, v in os.environ.items() if k.upper() in ("SYSTEMROOT", "TEMP", "TMP")}  # Python does not start there without them
 
 
 class People(Server):
@@ -322,18 +325,22 @@ class Apart(People):
 
         def loop():
             seen.add(core.person())
+        stop = threading.Event()
         with mock.patch.object(central, "LOOPS", (loop,)):
-            threading.Thread(target=central.supervise, daemon=True).start()
+            supervisor = threading.Thread(target=central.supervise, args=(stop,), daemon=True)
+            supervisor.start()
             for _ in range(100):
                 if len(seen) == 2:
                     break
                 time.sleep(0.05)
+            stop.set()  # left running, it would work on the databases of the next tests
+            supervisor.join()
         self.assertEqual(seen, set(people.everyone()))
 
 
 class Upgrade(unittest.TestCase):
     def run_in(self, folder, code):
-        env = {"SKYNET_DB": str(Path(folder) / "central.db"), "SKYNET_KEY": str(Path(folder) / "k"), "PATH": ""}
+        env = {"SKYNET_DB": str(Path(folder) / "central.db"), "SKYNET_KEY": str(Path(folder) / "k"), "PATH": "", **WINDOWS}
         p = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'server')!r})\n{code}"], env=env, capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stderr)
         return p.stdout
@@ -368,7 +375,7 @@ print("good")
     def test_commands(self):
         with tempfile.TemporaryDirectory() as folder:
             def skynet(*args, text=""):
-                env = {"SKYNET_DB": str(Path(folder) / "central.db"), "SKYNET_KEY": str(Path(folder) / "k"), "PATH": ""}
+                env = {"SKYNET_DB": str(Path(folder) / "central.db"), "SKYNET_KEY": str(Path(folder) / "k"), "PATH": "", **WINDOWS}
                 p = subprocess.run([sys.executable, str(ROOT / "server" / "central.py"), *args], env=env, input=text, capture_output=True, text=True)
                 return p.returncode, p.stdout + p.stderr
             self.assertEqual(skynet("password", text="short\n")[0], 1)
@@ -381,7 +388,10 @@ print("good")
             self.assertIn("2. Bruno", skynet("people")[1])
             self.assertEqual(skynet("as", "bruno", "password", text="another password\n")[0], 0)
             self.assertEqual(skynet("as", "bruno", "provider", "mine", "http://127.0.0.1:1/v1", text="\n")[0], 0)
-            count = lambda f: sqlite3.connect(Path(folder) / f).execute("SELECT COUNT(*) FROM providers").fetchone()[0]
+
+            def count(f):
+                with contextlib.closing(sqlite3.connect(Path(folder) / f)) as db:  # left open, Windows could not delete the folder
+                    return db.execute("SELECT COUNT(*) FROM providers").fetchone()[0]
             self.assertEqual((count("central.db"), count("people/2.db")), (0, 1))
             self.assertEqual(skynet("as", "Bruno", "decrypt", str(Path(folder) / "copy.db"))[0], 0)
             self.assertEqual(skynet("revoke", "pc")[0], 0)

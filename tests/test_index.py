@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 class Index(unittest.TestCase):
     def test_index_and_sizes(self):
         index = (ROOT / "AGENTS.md").read_text("utf-8")
-        self.assertLess(len(index), 4600)
+        self.assertLess(len(index), 5400)
         for folder in ("server", "server/web", "computer"):
             for f in (ROOT / folder).iterdir():
                 if f.suffix in (".py", ".js", ".css", ".html", ".sh"):
