@@ -71,8 +71,10 @@ class Push(Base):
         self.finished(origin="channel")
         self.finished(project="site", purpose="spec_ok")
         self.finished(seconds=0)  # too recent: may still become a question
+        for status in ("running", "question", "doubt"):
+            core.sql("INSERT INTO creations(project_id,title,request,status,updated) VALUES(?,'Game','x',?,?)", site, status, time.time() - 15)
         push.engine()
-        self.assertEqual([(n["kind"], n["place"]) for n in push.news()["news"]], [("failed", site), ("question", "chat"), ("question", site)])
+        self.assertEqual([(n["kind"], n["place"]) for n in push.news()["news"]], [("failed", site), ("question", "chat"), ("question", site), ("question", site), ("ready", site)])
 
     def test_a_device_that_is_gone_is_forgotten(self):
         self.on()

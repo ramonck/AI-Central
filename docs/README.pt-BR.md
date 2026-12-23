@@ -15,6 +15,21 @@ Funciona com uma IA só ou com várias. Nenhuma é obrigatória.
 - **Revisão:** uma segunda IA pode conferir o resultado.
 - **Idiomas:** inglês, português e espanhol.
 
+## Criar do início ao fim
+
+![Uma criação, da análise à prova de cada critério, com respostas inventadas](creation.png)
+
+Diga o que você quer: um app, uma animação, um desenho, um documento ou uma mudança em um projeto. A Skynet faz o resto sem perguntar:
+
+1. **Análise:** compara abordagens, escolhe uma e olha o histórico do projeto para completar o que você não disse.
+2. **Protótipo:** quando ajuda, um rascunho ou um gêmeo digital que simula a situação real. O que ele mostra entra na especificação.
+3. **Especificação e testes:** o escopo completo e os critérios que decidem se o resultado está certo. Os testes são escritos antes do resultado.
+4. **Criação e prova:** as páginas abrem em um navegador isolado e os testes rodam de verdade. Falhas voltam para correção. O que código não consegue provar é conferido por IA.
+
+Ela só pergunta quando qualquer suposição deixaria o resultado inútil. "Pronto e comprovado" significa que todos os critérios passaram; se não, ela diz quais faltam. O teto de gasto e as permissões das pastas sempre valem.
+
+Os testes rodam no navegador de um computador conectado (Chrome, Edge ou Chromium; `"browser": false` no `config.json` desliga). Sem um, rodam na página da Skynet enquanto a criação estiver visível. Uma criação faz cerca de 4 a 12 chamadas de IA.
+
 ## Veja as IAs trabalhando
 
 ![Custos ao vivo e a conversa entre as IAs, com dados inventados](live.png)
@@ -29,7 +44,7 @@ Quando um provedor não informa o custo, preencha os preços ao adicionar a IA e
 
 ![A barra lateral com os projetos, nos temas claro e escuro, com dados inventados](themes.png)
 
-Os projetos ficam à esquerda: clique em um para abrir, ou em "Novo projeto" para começar outro. Cada um tem repositório, contexto, especificação e histórico próprios. O botão no pé da barra alterna entre o tema claro e o escuro.
+Os projetos ficam à esquerda: clique em um para abrir, ou em "Novo projeto" para começar outro. Cada um tem repositório, contexto, especificação e histórico próprios. O botão no pé da barra alterna entre o tema claro e o escuro. Em "Configurações" você adiciona, muda, testa e remove IAs quando quiser.
 
 - **Começa pelo GitHub:** cole o endereço de um repositório privado ou público, ou escolha na lista depois de conectar o GitHub na página. Os públicos podem ser lidos sem conectar.
 - **Não precisa de computador:** as IAs por API leem o repositório direto do GitHub. As mudanças vão para uma branch separada e chegam em um pull request, nunca na branch principal. O Claude Code e o Codex continuam trabalhando no seu computador: quando uma pasta conectada vem do mesmo repositório, o Skynet reconhece, e as mudanças são salvas nessa pasta.

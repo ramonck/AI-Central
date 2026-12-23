@@ -127,6 +127,8 @@ def happened(since, until):
     for e in sql("SELECT c.name, e.stage, e.finished FROM episodes e JOIN channels c ON c.id=e.channel WHERE e.finished>? AND e.finished<=? AND e.trial=0 "
                  "AND e.stage IN ('done','failed')", since, until):
         out.append((e["finished"], "posted" if e["stage"] == "done" else "failed", e["name"], "channels"))
+    for c in sql("SELECT title, request, status, project_id, updated FROM creations WHERE updated>? AND updated<=? AND status IN ('done','doubt','failed','question')", since, until):
+        out.append((c["updated"], {"done": "ready", "doubt": "ready"}.get(c["status"], c["status"]), c["title"] or c["request"], c["project_id"]))
     return [{"at": at, "kind": kind, "title": " ".join(title.split())[:120], "place": place} for at, kind, title, place in sorted(out, key=lambda x: x[0])]
 
 

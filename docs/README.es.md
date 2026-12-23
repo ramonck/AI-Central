@@ -15,6 +15,21 @@ Funciona con una sola IA o con varias. Ninguna es obligatoria.
 - **Revisión:** una segunda IA puede comprobar el resultado.
 - **Idiomas:** inglés, portugués y español.
 
+## Crear de principio a fin
+
+![Una creación, del análisis a la prueba de cada criterio, con respuestas inventadas](creation.png)
+
+Di lo que quieres: una app, una animación, un dibujo, un documento o un cambio en un proyecto. Skynet hace el resto sin preguntar:
+
+1. **Análisis:** compara enfoques, elige uno y mira el historial del proyecto para completar lo que no dijiste.
+2. **Prototipo:** cuando ayuda, un boceto o un gemelo digital que simula la situación real. Lo que muestra entra en la especificación.
+3. **Especificación y pruebas:** el alcance completo y los criterios que deciden si el resultado es correcto. Las pruebas se escriben antes del resultado.
+4. **Creación y comprobación:** las páginas se abren en un navegador aislado y las pruebas se ejecutan de verdad. Los fallos vuelven para corregirse. Lo que el código no puede probar lo revisa una IA.
+
+Solo pregunta cuando cualquier suposición haría inútil el resultado. "Listo y comprobado" significa que todos los criterios pasaron; si no, dice cuáles faltan. El límite de gasto y los permisos de las carpetas siempre se respetan.
+
+Las pruebas se ejecutan en el navegador de una computadora conectada (Chrome, Edge o Chromium; `"browser": false` en `config.json` lo desactiva). Sin una, se ejecutan en la página de Skynet mientras la creación esté visible. Una creación hace unas 4 a 12 llamadas de IA.
+
 ## Mira a las IA trabajando
 
 ![Costos en vivo y la conversación entre las IA, con datos inventados](live.png)
@@ -29,7 +44,7 @@ Cuando un proveedor no informa el costo, completa los precios al añadir la IA y
 
 ![La barra lateral con los proyectos, en los temas claro y oscuro, con datos inventados](themes.png)
 
-Los proyectos están a la izquierda: haz clic en uno para abrirlo, o en "Nuevo proyecto" para empezar otro. Cada uno tiene su repositorio, contexto, especificación e historial. El botón al pie de la barra cambia entre el tema claro y el oscuro.
+Los proyectos están a la izquierda: haz clic en uno para abrirlo, o en "Nuevo proyecto" para empezar otro. Cada uno tiene su repositorio, contexto, especificación e historial. El botón al pie de la barra cambia entre el tema claro y el oscuro. En "Ajustes" agregas, cambias, pruebas y quitas IA cuando quieras.
 
 - **Empieza en GitHub:** pega la dirección de un repositorio privado o público, o elígelo de la lista después de conectar GitHub en la página. Los públicos se pueden leer sin conectar.
 - **No hace falta una computadora:** las IA por API leen el repositorio directamente de GitHub. Los cambios van a una rama separada y llegan en un pull request, nunca a la rama principal. Claude Code y Codex siguen trabajando en tu computadora: cuando una carpeta conectada viene del mismo repositorio, Skynet la reconoce, y los cambios se guardan en esa carpeta.

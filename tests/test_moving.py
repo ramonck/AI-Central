@@ -29,6 +29,8 @@ class Moving(Base):
         self.assertTrue(context().endswith("Request:\n"))
         self.assertIn("dentist", context(project="site", origin="schedule"))
         self.assertFalse(context(origin="channel"))
+        self.assertIn("dentist", context(project="site", origin="creation", purpose="create", step="spec"))
+        self.assertNotIn("dentist", context(project="site", origin="creation", purpose="create", step="build"))
         first, _ = tasks.create_task("First", project="site")
         self.assertTrue(context(parent=first).endswith("New request:\n"))
         self.assertIs(type(core.db.execute("SELECT text FROM about").fetchone()[0]), bytes)

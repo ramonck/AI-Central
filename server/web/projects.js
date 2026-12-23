@@ -53,7 +53,7 @@ function go(to) {
   draw();
   syncTalk();
   preview();
-  if (to === 'new') $('projectRepo').focus();
+  if (to === 'new') $('createPrompt').focus();
 }
 function drawProjects() {
   const list = data.projects;
@@ -61,10 +61,8 @@ function drawProjects() {
   if (place === null) place = list.length ? list[0].id : 'new';
   drawNav();
   const p = here();
-  $('newProject').hidden = place !== 'new';
   $('chatPanel').hidden = place !== 'chat';
   $('projectPanel').hidden = !p || shown.id !== p.id; // never another project's spec
-  $('new').hidden = !p && place !== 'chat';
   $('project').value = p ? p.name : '';
   for (const id of ['editBox', 'respecBox', 'whenBox']) $(id).hidden = !p;
   if (!p) {
@@ -75,10 +73,13 @@ function drawProjects() {
     $('edit').checked = false;
     $('editBox').hidden = true;
   }
+  drawCreations();
   if (place === 'new') githubLogin === undefined ? loadGithub() : drawGithub();
   if (!p) return;
   $('projectInfo').textContent =
-    p.repo + (p.github ? (p.push || offered(p) ? '' : ` (${t('read_only_tag')})`) : isAddress(p.repo) ? ` (${t('only_address')})` : p.connected ? '' : ` (${t('not_connected')})`);
+    !p.repo
+      ? t('repo_server')
+      : p.repo + (p.github ? (p.push || offered(p) ? '' : ` (${t('read_only_tag')})`) : isAddress(p.repo) ? ` (${t('only_address')})` : p.connected ? '' : ` (${t('not_connected')})`);
   $('projectPull').hidden = !(p.github && p.pull);
   if (p.pull) $('projectPull').href = `${p.repo}/pull/${Number(p.pull)}`;
   $('takeProject').href = '/api/take/' + p.id;

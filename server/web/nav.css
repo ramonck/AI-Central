@@ -29,6 +29,8 @@
 #app[data-view='account'] [data-in]:not([data-in~='account']), #app[data-view='moving'] [data-in]:not([data-in~='moving']) { display: none !important }
 #app[data-view='new'] #columns, #app[data-view='channels'] #columns, #app[data-view='moving'] #columns { grid-template-columns: minmax(0, 760px) }
 #app[data-view='team'] section:has(> #ais) > h2 { margin-top: 0 }
+#app[data-view='new'] #columns > div:first-child { display: contents }
+#app[data-view='new'] #projects { order: 3 }
 @media (max-width: 1179px) { #connect[data-in~='work'] { order: 0 } #app[data-view='work'] #projects { order: 0 } #app[data-view='team'] #side { order: 3 } }
 @media (max-width: 859px) {
   #app { grid-template-columns: minmax(0, 1fr) }

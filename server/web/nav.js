@@ -1,6 +1,7 @@
 // The sidebar: projects, the other places of the page, theme. One place is open at a time.
 let before = null; // where "Back" returns to from a new project
-const texts = {}, // a request typed but not sent stays in its own project
+const REQUESTS = ['prompt', 'createPrompt'],
+  texts = {}, // a request typed but not sent stays in its own project
   isProject = () => typeof place === 'number',
   view = () => (isProject() || place === 'chat' ? 'work' : place);
 // a schedule whose project is gone, or that never had one, shows in the chat
@@ -12,8 +13,8 @@ function leave(to) {
   if (typed.length && !confirm(t('sure_leave'))) return false;
   for (const id of typed) delete $(id).dataset.dirty;
   if (place !== 'new') before = place;
-  texts[place] = $('prompt').value;
-  $('prompt').value = texts[to] || '';
+  texts[place] = REQUESTS.map((id) => $(id).value);
+  REQUESTS.forEach((id, i) => ($(id).value = texts[to]?.[i] || ''));
   watched = open = null;
   $('edit').checked = $('respec').checked = $('urgent').checked = false;
   return true;
@@ -30,9 +31,11 @@ function placeButton(id, name, note, cls) {
   return b;
 }
 function drawNav() {
-  const busy = new Set(data.tasks.filter((k) => k.status === 'running').map((k) => k.project_id || 'chat')),
+  const of = (list, status) => list.filter((x) => x.status === status).map((x) => x.project_id || 'chat'),
+    busy = new Set([...of(data.tasks, 'running'), ...of(data.creations, 'running')]),
+    asks = new Set(of(data.creations, 'question')),
     list = data.projects.map((p) =>
-      p.draft ? placeButton(p.id, p.name, t('draft_ready'), 'wait') : placeButton(p.id, p.name, busy.has(p.id) && t('running'), 'running'),
+      p.draft || asks.has(p.id) ? placeButton(p.id, p.name, t('draft_ready'), 'wait') : placeButton(p.id, p.name, busy.has(p.id) && t('running'), 'running'),
     );
   $('folders').replaceChildren(...(list.length ? list : [el('small', '', t('no_projects_yet'))]));
   $('places').replaceChildren(

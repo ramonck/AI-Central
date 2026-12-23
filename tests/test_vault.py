@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from common import Base, TEMP
+import central
 import core
 import tasks
 import vault
@@ -87,8 +88,8 @@ class Vault(Base):
                 self.assertEqual(core.one("SELECT COUNT(*) n FROM history")["n"], 30)
 
                 copy = Path(folder) / "copy.db"
-                core.decrypted_copy(copy)
-                self.assertRaises(FileExistsError, core.decrypted_copy, copy)
+                central.decrypted_copy(copy)
+                self.assertRaises(FileExistsError, central.decrypted_copy, copy)
                 plain = sqlite3.connect(copy)
                 self.assertEqual(plain.execute("SELECT prompt FROM tasks ORDER BY id").fetchall(), [(f"{SECRET} {i}",) for i in range(30)])
                 self.assertEqual(plain.execute("SELECT prompt FROM schedules").fetchone(), (SECRET,))

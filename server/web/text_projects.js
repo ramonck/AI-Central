@@ -1,7 +1,13 @@
 // Texts of projects, spec, history and chat. Same format as text.js.
 Object.assign(TEXT, {
 projects:'Projects|Projetos|Proyectos',
-where_team:'AIs and computers|IAs e computadores|IA y computadoras',
+change:'Change|Mudar|Cambiar',
+change_ai:'Change {0}|Mudar {0}|Cambiar {0}',
+test:'Test|Testar|Probar',
+test_save:'Test and save|Testar e salvar|Probar y guardar',
+test_ok:'It answered.|Respondeu.|Respondió.',
+test_bad:'Test failed: {0}|O teste falhou: {0}|La prueba falló: {0}',
+where_team:'Settings|Configurações|Ajustes',
 where_channels:'Channels|Canais|Canales',
 to_light:'Light theme|Tema claro|Tema claro',
 to_dark:'Dark theme|Tema escuro|Tema oscuro',

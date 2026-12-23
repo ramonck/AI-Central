@@ -7,7 +7,7 @@ function draw() {
   drawProjects();
   fillList(
     'tasks',
-    d.tasks.filter(isHere).map((k) => {
+    d.tasks.filter((k) => isHere(k) && !k.creation).map((k) => {
       const x = el('div', 'task'),
         b = el('button'),
         s = el('span');
@@ -52,6 +52,7 @@ function draw() {
           if (k.cut) box.append(el('p', 'warning', t('cut_help')));
           const f = el('button', '', t(k.cut ? 'cut_continue' : k.status === 'question' ? 'reply' : 'follow_up'));
           f.onclick = () => {
+            $('quick').open = true;
             parent = k.id;
             $('follow').hidden = false;
             $('followText').textContent = t('following', k.prompt.slice(0, 80));
@@ -98,6 +99,7 @@ function draw() {
       off = a.via !== 'api' && !d.computers.some((c) => c.vias.includes(a.via)),
       asleep = a.via !== 'api' && !d.computers.some((c) => c.online && c.vias.includes(a.via)),
       actions = [button(t(a.enabled ? 'disable' : 'enable'), '/api/ai/enable', { name: a.name, enabled: !a.enabled })];
+    if (a.via === 'api') actions.unshift(...changeButtons(a));
     if (a.via === 'api') actions.push(button(t('remove'), '/api/ai/remove', { name: a.name }, t('sure_remove', a.name)));
     if (a.via === 'claude') {
       const m = el('select');
@@ -133,6 +135,7 @@ function draw() {
             .filter(Boolean)
             .join(', '),
         ),
+        ...(tried[a.name] ? [el('small', tried[a.name].ok ? 'good' : 'failed', tried[a.name].text())] : []),
       ],
       actions,
     );
