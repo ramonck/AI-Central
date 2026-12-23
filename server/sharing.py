@@ -111,7 +111,7 @@ def deliver():
                 continue
             if t["status"] != "done":
                 continue
-            name = people.find(person())["name"]
+            name = people.current()["name"]
             with acting(s["owner"]):
                 asked = history.remember(p["id"], "request", name, t["prompt"])
                 sql("UPDATE history SET task_id=? WHERE id IN (?,?)", -asked, asked, history.remember(p["id"], "answer", t["ai"], t["result"]))

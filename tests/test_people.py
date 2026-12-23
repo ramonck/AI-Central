@@ -118,6 +118,12 @@ class Accounts(People):
         self.assertEqual([self.ask(c, "/api/state")[0] for c in (ana, bruno, carla)], [200, 401, 401])
         self.assertEqual(self.call(self.web, "POST", "/worker/next", {}, Authorization="Bearer " + token)[0], 401)
         self.assertFalse(home.exists() or list((core.DB_PATH.parent / "people").glob("*")))
+        with core.acting(ids["Bruno"]):  # work that was still running stops, and leaves nothing behind
+            for late in (core.home, people.me, lambda: core.sql("SELECT 1")):
+                self.assertRaises(core.Gone, late)
+        home.mkdir(parents=True)
+        people.start()
+        self.assertFalse(home.exists())
         self.newcomer(ana, "Bruno")
         self.assertNotIn(people.by_name("Bruno")["id"], ids.values())  # never inherits an old number
 
