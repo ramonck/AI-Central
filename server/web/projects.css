@@ -30,3 +30,9 @@
 #shareForm { border: 0; padding: 0; background: none; align-items: end }
 #guests { background: var(--bg); margin-bottom: 14px }
 #sharedPanel > button { margin-top: 10px }
+#renameForm, #moreForm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border: 0; padding: 0; margin: 0; background: none }
+#renameForm { flex: 1 }
+#renameForm input, #moreForm input { flex: 1 1 200px; width: auto; margin: 0 }
+#moreForm { margin-bottom: 14px }
+.more { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px }
+.more .link { min-width: 0; overflow-wrap: anywhere }

@@ -8,7 +8,7 @@ from datetime import datetime
 import history
 from core import TZ, Refused, insert, lock, one, sql
 from project import redact
-from projects import by_id
+from projects import by_id, others
 
 MAX_ABOUT = 3_000  # goes with every request, so it costs tokens every time
 MAX_CHAT = 20_000
@@ -68,7 +68,7 @@ def bring(project_id, source, chats):
 def take(project_id):
     """Everything a project knows, as one Markdown text that any person or AI can read. Gives it in pieces: a history can be larger than the memory."""
     p = by_id(project_id)
-    parts = [f"# {p['name']}", p["repo"] or "", f"## Context\n\n{p['context']}" if p["context"] else "", f"## Spec\n\n{p['spec']}" if p["spec"] else "", "## History"]
+    parts = [f"# {p['name']}", "\n".join([p["repo"] or "", *others(p)]).strip(), f"## Context\n\n{p['context']}" if p["context"] else "", f"## Spec\n\n{p['spec']}" if p["spec"] else "", "## History"]
     entries = [h["id"] for h in sql("SELECT id FROM history WHERE project_id=? ORDER BY created, id", project_id)]
 
     def pieces():

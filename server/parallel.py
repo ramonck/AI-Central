@@ -118,7 +118,9 @@ def state(group):
 
 
 def held(t):
-    """Why a task must not start yet: 'parts' (another part comes first), 'tidy' (the repository is optimized first), or None."""
+    """Why a task must not start yet: 'repos' (extras.py brings the other repositories), 'parts' (another part comes first), 'tidy' (the repository is optimized first), or None."""
+    if t["fetch"]:
+        return "repos"
     if t["stage"] != "do" or t["rounds"] or t["started"]:
         return None
     if t["needs"] and one(f"SELECT 1 FROM tasks WHERE id IN ({','.join(str(int(i)) for i in json.loads(t['needs']))}) AND finished IS NULL"):

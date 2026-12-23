@@ -5,6 +5,7 @@ import subprocess
 import tarfile
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,6 +13,7 @@ from pathlib import Path
 from common import Base
 import core
 import creation
+import extras
 import github
 import job
 import project
@@ -51,11 +53,13 @@ class FakeGitHub(BaseHTTPRequestHandler):
             return self.answer(401)
         if path == "/user":
             return self.answer(200, {"login": "ana"})
-        repo = {"full_name": "Ana/Shop", "private": True, "permissions": {"push": s["push"]}, "default_branch": "main"}
+        repo = {"full_name": "Ana/Shop", "private": s.get("private", True), "permissions": {"push": s["push"]}, "default_branch": "main"}
         if path.startswith("/user/repos"):
             return self.answer(200, [repo])
         if path == "/repos/open/source":
             return self.answer(200, {"full_name": "open/source", "private": False, "default_branch": "main"})
+        if path.startswith("/repos/open/source/"):
+            return self.answer(200, {"sha": "o0"}) if "/commits/" in path else self.answer(302, None, Location="https://codeload.github.com/open")
         if path.lower() == "/repos/ana/old":
             return self.answer(301, None, Location=github.API + "/repositories/7")
         if not key or not (path.lower().startswith("/repos/ana/shop") or path == "/repositories/7"):
@@ -103,7 +107,7 @@ class GitHub(Base):
     def setUp(self):
         super().setUp()
         self.s = FakeGitHub.state
-        self.s.update(calls=[], push=True, pulls=True, pull="open", branch="", n=0)
+        self.s.update(calls=[], private=True, push=True, pulls=True, pull="open", branch="", n=0)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeGitHub)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.keep = github.API, github.open_files
@@ -357,6 +361,107 @@ class GitHub(Base):
         c = creation.start("Fix the bot", "Shop")
         creation.advance()
         self.assertEqual((creation.find(c)["task"], json.loads(creation.find(c)["wait"])["code"]), (None, "no_project_ai"))
+
+    # ---- the other repositories, and the way back
+
+    def with_source(self):
+        """Shop, plus open/source to read. Each address delivers its own files."""
+        made = self.shop()
+        extras.change(made, "https://github.com/open/source")
+        github.open_files = lambda address: io.BytesIO(pack([("lib.py", b"def shared_rule():\n    return 42\n"), (".env", b"KEY=2")] if address.endswith("/open") else self.files))
+        return made
+
+    def test_other_repositories_reach_every_ai_only_to_read(self):
+        made = self.with_source()
+        self.assertEqual(projects.overview()[0]["more"], ["open/source"])
+        for name, via in (("Any", None), ("Claude", "claude"), ("ChatGPT", "codex")):
+            self.mac(*[via] if via else [])
+            _, a, _ = spec.request("Use the shared rule in app.py print", project="Shop", kind="code", edit=True, level="simple", ai=name)
+            self.assertEqual(waiting.waiting(self.task(a)), {"code": "repos"})
+            self.assertFalse(github.work())  # nobody starts before
+            self.assertTrue(extras.gather())
+            self.assertFalse(extras.gather())
+            github.work()
+            said = tasks.full_prompt(self.task(a))
+            self.assertIn("=== open/source: lib.py ===", said)
+            self.assertIn("return 42", said)
+            self.assertIn("print('old')", said)
+            self.assertNotIn("KEY=2", said)
+            tasks.cancel_task(a)
+        extras.change(made, remove="open/source")
+        self.assertEqual(self.task(tasks.create_task("x", "Shop")[0])["fetch"], 0)
+
+    def test_folder_and_project_without_repository_read_them_too(self):
+        self.with_source()
+        workers.next_task("pc", [{"name": "site", "edit": True}], ["claude"])
+        for made, name in ((projects.create("Site", "site"), "Site"), (projects.create("Idea", None), "Idea")):
+            extras.change(made, "open/source")
+            a, _ = tasks.create_task("Explain the shared rule", name, ai="Claude")
+            extras.gather()
+            t = workers.next_task("pc", [{"name": "site", "edit": True}], ["claude"])
+            self.assertEqual((t["id"], t["project"]), (a, "site" if name == "Site" else None))
+            self.assertIn("return 42", t["prompt"])
+            workers.report("pc", a, "cancelled")
+
+    def test_repository_that_cannot_be_read_stops_the_task(self):
+        made = self.with_source()
+        core.sql("UPDATE projects SET more=? WHERE id=?", json.dumps(["gone/away"]), made)
+        a, _ = tasks.create_task("x", "Shop")
+        extras.gather()
+        self.assertEqual((self.task(a)["status"], self.task(a)["result"][:10]), ("failed", "gone/away:"))
+        a, _ = tasks.create_task("x", "Shop")
+        tasks.cancel_task(a)
+        self.assertFalse(extras.gather())
+
+    def test_limits_of_the_other_repositories(self):
+        made = self.with_source()
+        self.refused("repo_same", extras.change, made, "ana/shop")
+        extras.change(made, "open/source")  # again: nothing changes
+        self.assertEqual(projects.others(projects.by_id(made)), ["open/source"])
+        core.sql("UPDATE projects SET more=? WHERE id=?", json.dumps(["a/" + str(n) for n in range(5)]), made)
+        self.refused("repos_full", extras.change, made, "open/source")
+
+    def test_choose_the_repository_that_saves(self):
+        self.shop()
+        made = projects.create("Mix", "open/source")
+        extras.change(made, "ana/shop")
+        extras.save_in(made, "Ana/Shop")
+        p = projects.by_id(made)
+        self.assertEqual((p["repo"], p["push"], projects.others(p)), ("https://github.com/Ana/Shop", 1, ["open/source"]))
+        self.refused("repo_no_push", extras.save_in, made, "open/source")
+        self.refused("bad_request", extras.save_in, made, "ana/other")
+        idea = projects.create("Idea", None)
+        extras.change(idea, "ana/shop")
+        extras.save_in(idea, "Ana/Shop")
+        self.assertEqual((projects.by_id(idea)["push"], projects.others(projects.by_id(idea))), (1, []))
+
+    def creation(self, made, **more):
+        values = dict(project_id=made, title="Plan A", type="document", status="done", result="# Plan", finished=time.time(), **more)
+        return core.insert(f"INSERT INTO creations({','.join(values)}) VALUES({','.join('?' * len(values))})", *values.values())
+
+    def test_results_go_back_to_the_repository(self):
+        made = self.shop()
+        c = self.creation(made)
+        self.assertTrue(extras.keep())
+        sent = [b for m, p, b in self.s["calls"] if p.endswith("/git/trees")]
+        self.assertEqual((sent[0]["tree"][0]["path"], sent[0]["tree"][0]["content"]), (f"docs/skynet/{c}-plan-a.md", "# Plan"))
+        self.assertFalse(extras.keep())
+        core.sql("UPDATE creations SET finished=finished+1")  # changed later: the same file, in the same pull request
+        self.s["calls"].clear()
+        self.assertTrue(extras.keep())
+        self.assertIn("PATCH", [m for m, _, _ in self.s["calls"]])
+        self.assertIn("/pull/5", core.sql("SELECT text FROM history ORDER BY id DESC LIMIT 1")[0]["text"])
+
+    def test_results_are_never_published_nor_sent_late(self):
+        made = self.shop()
+        self.s["private"] = False
+        self.creation(made)
+        extras.keep()
+        self.s["private"] = True
+        old = self.creation(made)
+        core.sql("UPDATE creations SET finished=1 WHERE id=?", old)
+        self.assertFalse(extras.keep())
+        self.assertEqual([m for m, _, _ in self.s["calls"] if m != "GET"], [])
 
 
 class Remote(unittest.TestCase):

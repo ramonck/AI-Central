@@ -9,6 +9,7 @@ import created
 import creation
 import balance
 import channels
+import extras
 import github
 import film
 import history
@@ -249,7 +250,7 @@ class WebHandler(Uploads, Computers, SignIn, Handler):
 
     def act(self, d):
         options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}
-        for actions in (people.ACTIONS, moving.ACTIONS, push.ACTIONS, sharing.ACTIONS, window.ACTIONS, pairing.ACTIONS):
+        for actions in (people.ACTIONS, moving.ACTIONS, push.ACTIONS, sharing.ACTIONS, window.ACTIONS, pairing.ACTIONS, extras.ACTIONS):
             if self.path in actions:
                 return actions[self.path](d) or {"ok": True}
         if self.path == "/api/task":

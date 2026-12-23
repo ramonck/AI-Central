@@ -84,6 +84,7 @@ function drawProjects() {
       : p.repo + (p.github ? (p.push || offered(p) ? '' : ` (${t('read_only_tag')})`) : isAddress(p.repo) ? ` (${t('only_address')})` : p.connected ? '' : ` (${t('not_connected')})`);
   $('projectPull').hidden = !(p.github && p.pull);
   if (p.pull) $('projectPull').href = `${p.repo}/pull/${Number(p.pull)}`;
+  drawMore(p);
   $('takeProject').href = '/api/take/' + p.id;
   $('historyCount').textContent = `(${p.entries})`;
   const now = [p.id, p.version, p.entries, p.draft, p.prep, p.measured, lang].join();

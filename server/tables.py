@@ -61,4 +61,6 @@ COLUMNS = (  # added after the first version
     ("projects", "prep TEXT"), ("projects", "ready TEXT"), ("projects", "measured REAL"), ("computers", "slots INTEGER DEFAULT 1"), ("computers", "can TEXT DEFAULT ''"),
     ("creations", "parts TEXT"), ("tasks", "pictures INTEGER DEFAULT 0"), ("tasks", "creation INTEGER"), ("tasks", "step TEXT"),  # a stage of a creation
     ("tasks", "shared INTEGER"), ("tasks", "delivered INTEGER DEFAULT 0"),  # a request in a project of another person
-    ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"), ("ais", "price_in REAL"), ("ais", "price_out REAL"))
+    ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"),
+    ("projects", "more TEXT"), ("tasks", "refs TEXT"), ("tasks", "fetch INTEGER DEFAULT 0"), ("creations", "kept REAL"),  # see extras.py
+    ("ais", "price_in REAL"), ("ais", "price_out REAL"))
