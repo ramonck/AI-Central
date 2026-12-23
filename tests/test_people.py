@@ -21,6 +21,7 @@ import networks
 import people
 import projects
 import schedules
+import sharing
 import spec
 import tasks
 import workers
@@ -120,6 +121,12 @@ class Accounts(People):
         self.assertEqual([self.ask(c, "/api/state")[0] for c in (ana, bruno, carla)], [200, 401, 401])
         self.assertEqual(self.call(self.web, "POST", "/worker/next", {}, Authorization="Bearer " + token)[0], 401)
         self.assertFalse(home.exists() or list((core.DB_PATH.parent / "people").glob("*")))
+        with core.acting(ids["Bruno"]):  # work that was still running stops, and leaves nothing behind
+            for late in (core.home, people.me, lambda: core.sql("SELECT 1")):
+                self.assertRaises(core.Gone, late)
+        home.mkdir(parents=True)
+        people.start()
+        self.assertFalse(home.exists())
         self.newcomer(ana, "Bruno")
         self.assertNotIn(people.by_name("Bruno")["id"], ids.values())  # never inherits an old number
 
@@ -202,6 +209,10 @@ class Apart(People):
             "/api/account/instagram": [{"token": "x" * 30}],
             "/api/account/remove": [{"id": a["account"]}],
             "/api/media": [{"address": "https://127.0.0.1:1"}],
+            "/api/share": [{"id": p, "name": "Bruno", "role": "ask"}, {"id": p, "name": "Ana", "role": "ask"}],
+            "/api/share/remove": [{"id": p, "person": 1}],
+            "/api/shared/ask": [{"id": i, "prompt": "x"} for i in range(1, 5)],
+            "/api/shared/leave": [{"id": i} for i in range(1, 5)],
             "/api/invite": [{}],
             "/api/invite/cancel": [{"id": 1}],
             "/api/person/remove": [{"id": a["who"], "password": PASSWORD}],
@@ -218,7 +229,8 @@ class Apart(People):
         n = {"talk": "task", "task": "task", "project": "project", "post": "episode", "creation": "creation"}
         ids = lambda kind: {a[n[kind]]} if kind in n else set(range(1, 40))
         return ["/api/state", "/api/providers", "/api/hello", "/api/github"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post", "creation") for i in ids(k) | set(range(1, 9))] + \
-            [f"/made/{i}/{x}" for i in {a["creation"]} | set(range(1, 9)) for x in ("page", "prototype", "run")]
+            [f"/made/{i}/{x}" for i in {a["creation"]} | set(range(1, 9)) for x in ("page", "prototype", "run")] + \
+            [f"/api/shared/{i}{end}" for i in range(1, 5) for end in ("", "/1", "?before=99")]
 
     def attack(self, cookie, a, mark):
         before, account = self.everything(a["who"]), tuple(people.find(a["who"]))
@@ -252,7 +264,7 @@ class Apart(People):
             with core.acting(x["who"]):
                 x["state"] = re.search(r"state=([\w-]+)", networks.start("youtube", "client-id", "client-secret"))[1]
         known = set(self.bodies(a, MARK)) | {"/api/login", "/api/join", "/api/hello", "/api/state", "/api/providers"}
-        exact = set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS)
+        exact = (set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS) | set(sharing.ACTIONS)) - {"/api/shared/"}
         self.assertEqual(exact - known, set(), "add the new endpoint to Apart.bodies")
         patterns = {x for m in re.findall(r'fullmatch\(r"/api/\(?([a-z|]+)', source) for x in m.split("|")}
         self.assertEqual(patterns, {"talk", "task", "project", "history", "post", "creation"}, "add the new address to Apart.gets")

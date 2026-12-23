@@ -53,4 +53,5 @@ COLUMNS = (  # added after the first version
     ("tasks", "grp INTEGER"), ("tasks", "part INTEGER"), ("tasks", "parts INTEGER"), ("tasks", "needs TEXT"), ("tasks", "rules TEXT"),
     ("projects", "prep TEXT"), ("projects", "ready TEXT"), ("projects", "measured REAL"), ("computers", "slots INTEGER DEFAULT 1"), ("computers", "can TEXT DEFAULT ''"),
     ("creations", "parts TEXT"), ("tasks", "creation INTEGER"), ("tasks", "step TEXT"),  # a stage of a creation
+    ("tasks", "shared INTEGER"), ("tasks", "delivered INTEGER DEFAULT 0"),  # a request in a project of another person
     ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"), ("ais", "price_in REAL"), ("ais", "price_out REAL"))

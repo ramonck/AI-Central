@@ -118,6 +118,7 @@ One server serves up to 50 people, and each has their own things.
 - **Coming in:** the page asks who you are. Whoever installed the server chooses a name at the first sign-in, with the password created during installation. By default the session ends with the browser; "Only I use this device" keeps it for 7 days.
 - **Who can have an account:** only people invited by whoever installed the server. Click your name, then "Invite someone": the link works once, for 7 days.
 - **What is yours:** projects, history, AI keys, GitHub access, computers, assistants, channels, language, spending and cap. Each person has a separate database file. Nobody sees or uses what is yours on the page, not even whoever installed the server.
+- **Sharing a project:** off until you turn it on, in the project, one person at a time. "Only see" shows the context, spec and history. "See and send requests" also lets the person ask: the request runs on their AIs and their cap, and the answer goes into the history of the project. Guests do not change files or your spec.
 - **The limit of that:** whoever controls the machine as root can read everything on it. Only join a server of someone you trust. Free models installed on the server itself, such as Ollama, can be used by everyone.
 - **Private network:** each person needs Tailscale access to the server. Share only this machine with them.
 - **Forgotten password:** `sudo skynet as NAME password`. Other commands also accept `as NAME`; without it, they are for whoever installed the server. `sudo skynet people` lists the accounts.

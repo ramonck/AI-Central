@@ -3,26 +3,26 @@ Python 3.9+ and plain JavaScript, no dependencies, no build. Find the file here,
 
 server/
 - `core.py`: settings, limits, `Refused`, one database per person: `sql`, `one`, `insert` act on whoever `acting(id)` set for this thread (tables in `tables.py`; `home()` for files; `SECRET` lists the encrypted columns). `vault.py`: AES-256-GCM and the key
-- `team.py`: the AIs and their providers (connect, add, enable). `costs.py`: spending, cap, `reserve`, use and quota per AI. `rates.py`: dollar rate, to show costs in reais
+- `team.py`: the AIs and their providers. `costs.py`: spending, cap, `reserve`, use and quota per AI. `rates.py`: dollar rate, to show costs in reais
 - `orchestrator.py`: `choose` picks the AI, `guess_level`, `checker`, `locator`, `plan`, `reassess`
 - `tasks.py`: create, cancel, `full_prompt`, `finish`. `schedules.py`: daily and weekly
 - `quality.py`: after an answer: check (`judge`), correction (`again`), `question`: history first, then the owner
-- `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests; `advance` turns a finished spec draft into the request it was for. `history.py`: permanent record, `recall`
-- `optimize.py`: each repository is measured (free) and optimized before other work. `parallel.py`: divides a request among AIs; `held`: why a task must wait for another
-- Creations, from the request to the tested result (rules in `docs/creation.md`): `creation.py`: flow. `stages.py`: prompts. `created.py`: evals, reads. `pages.py`: runs a page with its tests
+- `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests. `history.py`: permanent record, `recall`
+- `optimize.py`: measures (free) and optimizes each repository first. `parallel.py`: divides a request among AIs
+- Creations (rules in `docs/creation.md`): `creation.py`: flow. `stages.py`: prompts. `created.py`: evals, reads. `pages.py`: runs a page with its tests
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
-- `github.py`: access per person, repositories; the server as a computer: reads a repository, delivers edits as a pull request
+- `github.py`: access per person, repositories; the server as a computer, edits become a pull request
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
 - Channels: `channels.py`: create, change, state. `posts.py`: plan > write > make > publish. `script.py`: prompts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: social networks. `media.py`: public port. `fetch.py`: HTTP call to a service
-- `people.py`: accounts, invitations, tokens (`people.db`). `signin.py`: login, sessions
-- `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`
+- `people.py`: accounts, invitations, tokens (`people.db`). `signin.py`: login, sessions. `sharing.py`: a project shared with a guest
+- `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`. `state.py`: what the page shows
 - `central.py`: start, `LOOPS` (a pass per person, shared threads), commands. `install.sh`: systemd. `demo.py`: page with invented data (`demo_creation.py`)
 
 server/web/ (new files are served automatically; link them in `index.html`)
-- `text.js`: texts in English|Portuguese|Spanish (also `text_projects.js`, `text-channels.js`, `text_create.js`, `text_people.js`). `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: costs and AI conversation. `check.js`: quality check. `connect.js`: adds, changes, tests an AI. `projects.js`, `projects.css`: spec, history, chat. `ready.js`: is the repository ready for AI. `channels.html`, `channels.js`, `channels.css`: channels. `create.html`, `create.js`, `create.css`: creations. `account.html`, `people.js`, `people.css`: sign-in, account. `nav.js`, `nav.css`: sidebar, places (`data-in`: where a block appears). `theme.js`: light or dark. `app.js`: refresh, forms. `style.css`: colours, always variables
+- `text.js`: texts in English|Portuguese|Spanish (also `text_projects.js`, `text-channels.js`, `text_create.js`, `text_people.js`, `text_sharing.js`). `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: costs and AI conversation. `check.js`: quality check. `connect.js`: adds, changes, tests an AI. `projects.js`, `projects.css`: spec, history, chat. `ready.js`: ready for AI? `channels.html`, `channels.js`, `channels.css`: channels. `create.html`, `create.js`, `create.css`: creations. `account.html`, `people.js`, `people.css`: sign-in, account. `sharing.js`, `share.html`, `shared.html`: sharing. `nav.js`, `nav.css`: sidebar, places (`data-in`: where a block appears). `theme.js`: light or dark. `app.js`: refresh, forms. `style.css`: colours, always variables
 
 computer/ (runs on the user's computer)
-- `worker.py`: loop, config. `job.py`: one task: copy, work, checks, delivery. `run.py`: runs Claude Code or Codex. `copies.py`: a copy of the project per task, `undo`. `readiness.py`: is a repository ready for AI? `rules.py`: checks of an optimization. `commands.py`: their prompts and permissions. `browser.py`: page tests in the browser. `edits.py`: applies edits of AIs that cannot open files. `project.py`: project map, excerpts, secret removal. `checks.py`: checks after an edit (syntax, project tests)
+- `worker.py`: loop, config. `job.py`: one task: copy, work, checks, delivery. `run.py`: runs Claude Code or Codex. `copies.py`: a copy per task, `undo`. `readiness.py`: is a repository ready for AI? `rules.py`: checks of an optimization. `commands.py`: their prompts and permissions. `browser.py`: page tests in the browser. `edits.py`: applies edits of AIs that cannot open files. `project.py`: map, excerpts, secret removal. `checks.py`: checks after an edit (syntax, project tests)
 - `install.py`: installer, menu. `background.py`: hidden process, start at login (Windows, Mac, Linux). `install_text.py`: its texts in 3 languages
 
 tests/: one file per area, `common.py` is the base. Run: `python3 -m unittest discover tests` (one: add `-p test_tasks.py`)
