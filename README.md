@@ -148,6 +148,28 @@ In `config.json`, for each project:
 
 The server cannot change these permissions.
 
+## Channels that post by themselves
+
+Tell the idea once: a starting story with characters, a subject, or one drawing per day. Every day Skynet writes the script, checks it, makes the pictures, voice and subtitles, checks the result and posts, without asking you. Characters keep the same look, and stories can continue from one post to the next. If a post does not pass the checks, nothing goes out that day and the page says why. Try it first with **Test without posting**.
+
+![A channel on the page, with invented data](docs/channels.png)
+
+What you need:
+
+- **Pictures and voice:** one Gemini key with billing on, or another service in the OpenAI format. With the suggested models, a video of 6 scenes costs about US$ 0.22, plus the text if that AI is pay per use. One per day is about US$ 7 per month, above the default cap of US$ 5: `sudo skynet cap 10`.
+- **An AI that sees pictures** (optional, recommended): it checks the pictures before posting. Without one, they go out unchecked and the page warns you.
+- **ffmpeg** on the server. `install.sh` installs it.
+
+| Network | Posts by itself | What it asks for |
+|---|---|---|
+| YouTube | yes, in public | a free Google app in Personal mode |
+| Instagram | yes, in public | a professional account, a Meta app for your own account and a public address for the files |
+| TikTok | no: the video arrives in your TikTok app and you tap to post | an app with the Content Posting API |
+
+TikTok keeps posts of unaudited apps private, and its rules refuse private tools made for your own accounts. Instagram downloads the file from your server: `sudo tailscale funnel --bg --https=10000 http://127.0.0.1:8789` publishes only port 8789, which serves only files being posted, under secret names.
+
+Every post carries the network's label for content made with AI where the network's API has one. YouTube accepts AI videos but does not pay for channels that look mass produced or repetitive, so an original idea matters.
+
 ## Spending fewer tokens
 
 - Claude gets a short prompt, only the tools it needs and a small project map. In one test the starting context fell from 97,000 to about 12,000 characters.
