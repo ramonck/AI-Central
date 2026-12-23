@@ -14,6 +14,7 @@ from pathlib import Path
 import common
 import commands
 import core
+import people
 import routes
 import tasks
 
@@ -50,7 +51,7 @@ class Install(common.Base):
         shutil.copytree(common.ROOT / "computer", self.source, ignore=shutil.ignore_patterns("config.json", "__pycache__"))
         (self.temp / "My site").mkdir()
         self.env = dict(os.environ, PATH=f"{programs}{os.pathsep}{os.environ['PATH']}", LANG="en_US.UTF-8", LC_ALL="")
-        core.sql("INSERT INTO tokens(name, type, hash) VALUES('pc','computer',?)", core.digest("good-token"))
+        people.rows("INSERT INTO tokens VALUES(?,1,'pc','computer')", core.digest("good-token"))
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), routes.WebHandler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.server.server_port}"

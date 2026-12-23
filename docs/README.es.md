@@ -30,7 +30,9 @@ Cuando un proveedor no informa el costo, completa los precios al añadir la IA y
 
 Cada proyecto es una carpeta en la página, con su repositorio, contexto, especificación e historial.
 
-- **Repositorio:** una carpeta conectada de tu computadora, o solo una dirección. Solo con la dirección, las IA no abren los archivos.
+- **Empieza en GitHub:** pega la dirección de un repositorio privado o público, o elígelo de la lista después de conectar GitHub en la página. Los públicos se pueden leer sin conectar.
+- **No hace falta una computadora:** las IA por API leen el repositorio directamente de GitHub. Los cambios van a una rama separada y llegan en un pull request, nunca a la rama principal. Claude Code y Codex siguen trabajando en tu computadora: cuando una carpeta conectada viene del mismo repositorio, Skynet la reconoce, y los cambios se guardan en esa carpeta.
+- **Clave de GitHub:** la página abre GitHub con los permisos ya completados (contenido y pull requests). Elige solo los repositorios que quieras. La clave queda cifrada en el servidor y nunca va a una IA ni a una computadora.
 - **Primero la especificación:** antes del primer cambio en los archivos, una IA escribe la especificación del proyecto, registra lo que supuso y sigue sola. Solo pregunta cuando el contexto y el historial no bastan. Puedes leer y cambiar la especificación cuando quieras.
 - **Historial:** pedidos, respuestas, preguntas y cada versión de la especificación se guardan hasta que elimines el proyecto. Cada pedido nuevo lleva solo las partes que importan, elegidas sin gastar tokens.
 - **Chat sin historial:** para cosas rápidas fuera de un proyecto. "Nuevo chat" lo borra todo, y 24 horas también. Para algo simple, tu IA de siempre es más rápida.
@@ -76,6 +78,18 @@ Skynet verifica el trabajo antes de entregarlo. El esfuerzo acompaña a la tarea
 - La página muestra el costo de las verificaciones en cada tarea y en el mes.
 - La verificación reduce errores. No garantiza que no haya ninguno.
 
+## Varias personas
+
+Un servidor atiende hasta 50 personas, y cada una tiene sus propias cosas.
+
+- **Entrar:** la página pregunta quién eres. Quien instaló el servidor elige un nombre la primera vez, con la contraseña creada en la instalación. Por defecto la sesión termina con el navegador; "Solo yo uso este dispositivo" la mantiene 7 días.
+- **Quién puede tener cuenta:** solo quien reciba una invitación de quien instaló el servidor. Haz clic en tu nombre y en "Invitar a alguien": el enlace sirve una vez, durante 7 días.
+- **Lo que es tuyo:** proyectos, historial, claves de IA, acceso a GitHub, computadoras, asistentes, canales, idioma, gastos y tope. Cada persona tiene un archivo de base de datos separado. En la página, nadie ve ni usa lo tuyo, ni siquiera quien instaló el servidor.
+- **El límite de eso:** quien controla la máquina como root puede leer todo en ella. Entra solo en el servidor de alguien de confianza. Los modelos gratuitos instalados en el propio servidor, como los de Ollama, los pueden usar todos.
+- **Red privada:** cada persona necesita acceso al servidor por Tailscale. Comparte con ella solo esta máquina.
+- **Contraseña olvidada:** `sudo skynet as NOMBRE password`. Los demás comandos también aceptan `as NOMBRE`; sin eso, son para quien instaló el servidor. `sudo skynet people` lista las cuentas.
+- **Actualizar desde una versión anterior:** todo lo que ya existe queda para la primera persona, con la misma contraseña y los mismos tokens.
+
 ## Instalación
 
 ### 1. Servidor
@@ -106,7 +120,7 @@ Abre la dirección que muestra `sudo tailscale serve status`. Después apaga Tai
 **Suscripciones (Claude o ChatGPT), en tu computadora:**
 
 1. Instala [Python 3.9+](https://www.python.org/downloads/) (en Windows, no uses el de Microsoft Store) y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) o ambos. Inicia sesión una vez.
-2. En el servidor, ejecuta `sudo skynet token computer mi-pc`. El token aparece una sola vez.
+2. En la página, en "Computadoras", escribe un nombre y crea el token. Se muestra una sola vez.
 3. [Descarga este repositorio](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), descomprímelo y abre la carpeta `computer`.
 4. Windows: haz doble clic en `install.py`. Mac o Linux: ejecuta `python3 install.py` en esa carpeta.
 5. Responde las preguntas: dirección, token y carpetas de los proyectos.
@@ -183,8 +197,8 @@ Cada publicación lleva el aviso de contenido hecho con IA, en las redes cuya AP
 - Los secretos en formatos comunes se eliminan de los resultados y fragmentos. El filtro no detecta todo, así que no guardes secretos en los proyectos.
 - Quien controle el servidor puede leer las tareas y crear otras, dentro de los límites de cada `config.json`.
 - ¿Perdiste un token? Créalo de nuevo con el mismo nombre o ejecuta `sudo skynet revoke NOMBRE`.
-- **Cifrado:** pedidos, respuestas, especificaciones, contexto e historial se cifran en la base de datos (AES-256-GCM). La clave está en `/etc/skynet/history.key`, fuera de la carpeta de datos. **Guarda una copia en un gestor de contraseñas: sin ella, nadie puede recuperar el historial.**
-- **Qué protege el cifrado:** quien consiga solo la base de datos, o una copia de ella, no puede leer los textos. No protege contra quien controle el servidor encendido o sepa la contraseña de la página, y las IA que usas reciben el texto en el que trabajan. Nombres de proyectos, fechas, costos y claves de API no se cifran.
+- **Cifrado:** pedidos, respuestas, especificaciones, contexto e historial se cifran en la base de datos de cada persona (AES-256-GCM). La clave está en `/etc/skynet/history.key`, fuera de la carpeta de datos. **Guarda una copia en un gestor de contraseñas: sin ella, nadie puede recuperar el historial.**
+- **Qué protege el cifrado:** quien consiga solo la base de datos, o una copia de ella, no puede leer los textos. No protege contra quien controle el servidor encendido o sepa la contraseña de la página, y las IA que usas reciben el texto en el que trabajan. La clave de GitHub también se cifra. Nombres de proyectos, fechas, costos y las claves de los proveedores de IA no.
 - **Actualizar desde una versión anterior:** los textos existentes se cifran la primera vez que Skynet inicia. Las copias hechas antes siguen legibles, así que bórralas. Para volver atrás, `sudo skynet decrypt ARCHIVO` guarda una copia legible de la base de datos.
 - Las tareas salen de la lista después de 30 días. El historial de un proyecto queda hasta que elimines el proyecto.
 

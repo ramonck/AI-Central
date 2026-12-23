@@ -2,6 +2,7 @@
 import re
 import time
 
+import github
 import history
 from core import Refused, insert, lock, one, sql
 from orchestrator import computers
@@ -12,7 +13,7 @@ ADDRESS = re.compile(r"(https://|git@)[^\s]{3,300}")
 
 
 def folders():
-    return sorted({p["name"] for c in computers() for p in c["projects"]})
+    return sorted({p["name"] for c in computers() for p in c["projects"] if "/" not in p["name"]})
 
 
 def find(name):
@@ -41,10 +42,12 @@ def names():
 
 
 def folder(name, edit=False):
-    """The connected folder behind a project, or None when its repository is only an address."""
+    """What the computers call a project: 'owner/name' on GitHub, or a folder. None when it is only an address elsewhere."""
     row = find(name) if name else None
     if not row:
         return name or None
+    if "/" in row["repo"] and github.name_of(row["repo"]):
+        return github.name_of(row["repo"]).lower()
     if not ADDRESS.fullmatch(row["repo"]):
         return row["repo"]
     if edit:
@@ -53,10 +56,11 @@ def folder(name, edit=False):
 
 
 def check_repo(repo):
-    if not isinstance(repo, str) or not (repo in folders() or ADDRESS.fullmatch(repo)):
-        raise Refused("needs_repo", "Choose a connected folder or give the https:// address of the repository.")
-    if re.match(r"https://[^/]*@", repo):
-        raise Refused("needs_repo", "Give the address without a user or password.")
+    """A project starts from a GitHub repository. Returns (address to save, may Skynet change it?). A connected folder also works."""
+    if repo in folders():
+        return repo, 0
+    found = github.look(repo)
+    return "https://github.com/" + found["name"], int(found["push"])
 
 
 def check_context(context):
@@ -68,25 +72,30 @@ def create(name, repo, context=""):
     name = name.strip() if isinstance(name, str) else ""
     if not 1 <= len(name) <= 60 or not name.isprintable():
         raise Refused("no_name", "Give the project a name of up to 60 characters.")
-    check_repo(repo)
     check_context(context)
+    repo, push = check_repo(repo)
     with lock:
         if find(name):
             raise Refused("name_taken", "That name is already in use.")
-        return insert("INSERT INTO projects(name,repo,context,created) VALUES(?,?,?,?)", name, repo, context.strip(), time.time())
+        made = insert("INSERT INTO projects(name,repo,context,created,push) VALUES(?,?,?,?,?)", name, repo, context.strip(), time.time(), push)
+        github.announce()
+        return made
 
 
 def save(project_id, repo, context):
-    if repo != by_id(project_id)["repo"]:  # the folder of a removed computer may stay as it is
-        check_repo(repo)
+    row = by_id(project_id)
     check_context(context)
-    sql("UPDATE projects SET repo=?, context=? WHERE id=?", repo, context.strip(), project_id)
+    if repo != row["repo"]:  # the folder of a removed computer may stay as it is
+        repo, push = check_repo(repo)
+        sql("UPDATE projects SET repo=?, push=?, pull=NULL WHERE id=?", repo, push, project_id)
+        github.announce()
+    sql("UPDATE projects SET context=? WHERE id=?", context.strip(), project_id)
 
 
 def overview():
     known = folders()
-    return [dict(p, connected=p["repo"] in known) for p in sql(
-        "SELECT p.id, p.name, p.repo, p.version, COUNT(h.id) entries, COALESCE(MAX(h.created),p.created) last, "
+    return [dict(p, connected=p["repo"] in known, github=bool("/" in p["repo"] and github.name_of(p["repo"]))) for p in sql(
+        "SELECT p.id, p.name, p.repo, p.push, p.pull, p.version, COUNT(h.id) entries, COALESCE(MAX(h.created),p.created) last, "
         "(SELECT MAX(id) FROM tasks WHERE project_id=p.id AND purpose IN ('ask','held')) draft "
         "FROM projects p LEFT JOIN history h ON h.project_id=p.id GROUP BY p.id ORDER BY last DESC")]
 

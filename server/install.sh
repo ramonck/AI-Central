@@ -18,7 +18,7 @@ if [ -d /var/lib/ai-central ] && [ ! -e /var/lib/skynet ]; then
 fi
 rm -rf /opt/skynet
 install -d -m 755 /opt/skynet/web
-install -m 644 ./*.py /opt/skynet/
+install -m 644 ./*.py ../computer/checks.py ../computer/edits.py ../computer/project.py /opt/skynet/
 install -m 644 web/* /opt/skynet/web/
 install -d -m 700 -o skynet -g skynet /var/lib/skynet
 # The key that encrypts the history stays outside the data folder, so a copy of the data alone cannot be read
@@ -30,9 +30,11 @@ if [ ! -f /etc/skynet/history.key ]; then
 fi
 cat > /usr/local/bin/skynet <<'S'
 #!/bin/sh
-[ $# -gt 0 ] || { echo "Usage: skynet password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS | decrypt NEW_FILE"; exit 1; }
+[ $# -gt 0 ] || { echo "Usage: skynet people | [as PERSON] password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS | decrypt NEW_FILE"; exit 1; }
+WHAT="$1"
+[ "$1" != as ] || WHAT="${3:-}"
 # only this command needs the key, so only it runs as root
-[ "$1" != decrypt ] || exec env SKYNET_DB=/var/lib/skynet/central.db SKYNET_KEY=/etc/skynet/history.key python3 /opt/skynet/central.py "$@"
+[ "$WHAT" != decrypt ] || exec env SKYNET_DB=/var/lib/skynet/central.db SKYNET_KEY=/etc/skynet/history.key python3 /opt/skynet/central.py "$@"
 exec runuser -u skynet -- env SKYNET_DB=/var/lib/skynet/central.db python3 /opt/skynet/central.py "$@"
 S
 chmod 755 /usr/local/bin/skynet
@@ -48,7 +50,7 @@ LoadCredential=history.key:/etc/skynet/history.key
 ExecStart=/usr/bin/python3 /opt/skynet/central.py
 Restart=on-failure
 MemoryMax=800M
-TasksMax=64
+TasksMax=512
 UMask=0077
 NoNewPrivileges=yes
 CapabilityBoundingSet=

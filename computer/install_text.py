@@ -39,9 +39,9 @@ TEXT = {
     "installed": ("Installed. It starts by itself when you log in. You can close this window.", "Instalado. Ele inicia sozinho quando você entra no computador. Pode fechar esta janela.",
                   "Instalado. Se inicia solo cuando entras a la computadora. Puedes cerrar esta ventana."),
     "stopped": ("Stopped until you start it or log in again.", "Parado até você iniciar ou entrar de novo no computador.", "Detenido hasta que lo inicies o vuelvas a entrar."),
-    "removed": ("Uninstalled, token included. On the server, also run: sudo skynet revoke COMPUTER-NAME",
-                "Desinstalado, inclusive o token. No servidor, rode também: sudo skynet revoke NOME-DO-COMPUTADOR",
-                "Desinstalado, incluido el token. En el servidor, ejecuta también: sudo skynet revoke NOMBRE-DE-LA-COMPUTADORA"),
+    "removed": ("Uninstalled, token included. On the web page, also disconnect this computer.",
+                "Desinstalado, inclusive o token. Na página web, desconecte também este computador.",
+                "Desinstalado, incluido el token. En la página web, desconecta también esta computadora."),
     "stuck": ("It did not respond in time. See the log.", "Não respondeu a tempo. Veja o registro.", "No respondió a tiempo. Mira el registro."),
 }
 

@@ -9,15 +9,16 @@ Standard library only (Python 3.9+). Three ports, all bound to 127.0.0.1:
 import getpass
 import os
 import re
-import secrets
 import sys
 import threading
 import time
 from http.server import ThreadingHTTPServer
 
+import github
+import people
 import posts
 from api import work_api
-from core import VALID_NAME, decrypted_copy, digest, hash_password, open_db, setting, sql
+from core import Gone, Refused, VALID_NAME, acting, decrypted_copy, is_open, sql
 from media import MediaHandler
 from orchestrator import reassess
 from providers import PRESETS, chat_url, preset_url
@@ -33,20 +34,44 @@ MEDIA_PORT = int(os.environ.get("SKYNET_MEDIA_PORT", 8789))
 
 
 def engine():
-    while True:
+    """One pass for one person. True when there may be more to do right away."""
+    housekeeping()
+    run_schedules(request)
+    advance()
+    reassess()
+    return work_api()
+
+
+LOOPS = (engine, github.work, posts.engine)  # each runs in its own thread for each person, who is already set; so nobody waits for another's work, nor a task for files or a video
+
+
+def run(loop, who):
+    while is_open(who):
         try:
-            housekeeping()
-            run_schedules(request)
-            advance()
-            reassess()
-            if work_api():
-                continue
+            with acting(who):
+                again = loop()
+        except Gone:  # the account was removed
+            return
         except Exception as e:
-            print(f"engine: {type(e).__name__}", file=sys.stderr, flush=True)
+            print(f"{loop.__name__}: {type(e).__name__}", file=sys.stderr, flush=True)
+            again = False
+        if not again:
+            time.sleep(3)
+
+
+def supervise():
+    """Starts the loops of everyone, including who joins later."""
+    started = set()
+    while True:
+        now = {(loop, who) for who in people.everyone() for loop in LOOPS}
+        for loop, who in now - started:
+            threading.Thread(target=run, args=(loop, who), daemon=True).start()
+        started = now
         time.sleep(3)
 
 
-USAGE = "Usage: skynet password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | cap DOLLARS | decrypt NEW_FILE"
+USAGE = ("Usage: skynet people | [as PERSON] password | token computer NAME | token connector NAME | revoke NAME | provider NAME [URL] | "
+         "cap DOLLARS | decrypt NEW_FILE. Without `as`, it is for who installed the server.")
 
 
 def ask_secret(question):
@@ -54,27 +79,42 @@ def ask_secret(question):
 
 
 def main():
-    cmd = sys.argv[1:]
+    cmd, name = sys.argv[1:], None
+    if len(cmd) > 2 and cmd[0] == "as":
+        name, cmd = cmd[1], cmd[2:]
     try:
-        open_db(unlock=not cmd or cmd[0] == "decrypt")
+        people.start(unlock=not cmd or cmd[0] == "decrypt")
     except VaultError as e:
         sys.exit(str(e))
     if not cmd:
-        if not setting("password"):
-            sys.exit("Set the web password first: central.py password")
-        for port, handler in ((CONNECTOR_PORT, ConnectorHandler), (WEB_PORT, WebHandler), (MEDIA_PORT, MediaHandler)):
-            server = ThreadingHTTPServer(("127.0.0.1", port), handler)
-            server.daemon_threads = True
-            threading.Thread(target=server.serve_forever).start()
-        threading.Thread(target=engine, daemon=True).start()
-        threading.Thread(target=posts.engine, daemon=True).start()  # apart, because a video takes minutes
-        print("Skynet is running.", flush=True)
+        return serve()
+    p = people.by_name(name) if name else people.find(1)
+    if not p:
+        sys.exit("Nobody here has that name. See: skynet people")
+    try:
+        with acting(p["id"]):
+            command(cmd)
+    except Refused as e:
+        sys.exit(str(e))
+
+
+def serve():
+    if not people.find(1)["password"]:
+        sys.exit("Set the web password first: central.py password")
+    for port, handler in ((CONNECTOR_PORT, ConnectorHandler), (WEB_PORT, WebHandler), (MEDIA_PORT, MediaHandler)):
+        server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever).start()
+    threading.Thread(target=supervise, daemon=True).start()
+    print("Skynet is running.", flush=True)
+
+
+def command(cmd):
+    if cmd == ["people"]:
+        for p in map(people.find, people.everyone()):
+            print(f"{p['id']}. {p['name'] or '(chooses a name at the first sign-in)'}")
     elif cmd == ["password"]:
-        password = ask_secret("Web password (at least 12 characters): ")
-        if len(password) < 12:
-            sys.exit("Use at least 12 characters.")
-        salt = secrets.token_hex(16)
-        sql("INSERT OR REPLACE INTO settings VALUES('password',?)", f"{salt}:{hash_password(password, salt)}")
+        people.set_password(people.person(), ask_secret("Web password (at least 12 characters): "))
         print("Password saved.")
     elif len(cmd) in (2, 3) and cmd[0] == "provider" and VALID_NAME.match(cmd[1]):
         url = chat_url(cmd[2]) if len(cmd) == 3 else preset_url(cmd[1])
@@ -84,11 +124,10 @@ def main():
         sql("INSERT OR REPLACE INTO providers VALUES(?,?,?)", cmd[1], url, key)
         print("Provider saved. Add its AIs in the web interface.")
     elif len(cmd) == 2 and cmd[0] == "cap" and re.fullmatch(r"\d{1,4}(\.\d{1,2})?", cmd[1]):
-        sql("INSERT OR REPLACE INTO settings VALUES('cap',?)", cmd[1])
+        people.set_cap(float(cmd[1]))
         print(f"Monthly pay-per-use cap: US$ {cmd[1]}")
-    elif len(cmd) == 3 and cmd[0] == "token" and cmd[1] in ("connector", "computer") and VALID_NAME.match(cmd[2]):
-        token = secrets.token_urlsafe(32)
-        sql("INSERT OR REPLACE INTO tokens VALUES(?,?,?)", cmd[2], cmd[1], digest(token))
+    elif len(cmd) == 3 and cmd[0] == "token":
+        token = people.new_token(cmd[2], cmd[1])
         print(f"Token for {cmd[2]} (shown once; any earlier token with this name stopped working):\n{token}")
     elif len(cmd) == 2 and cmd[0] == "decrypt":
         try:
@@ -97,8 +136,7 @@ def main():
             sys.exit(f"Could not create the file: {e.strerror}. Choose a new name.")
         print("Saved. Anyone who opens that file can read everything: delete it when you are done.")
     elif len(cmd) == 2 and cmd[0] == "revoke":
-        sql("DELETE FROM tokens WHERE name=?", cmd[1])
-        sql("DELETE FROM computers WHERE name=?", cmd[1])
+        people.remove_token(cmd[1])
         sql("DELETE FROM providers WHERE name=?", cmd[1])
         print(f"{cmd[1]} no longer has access.")
     else:

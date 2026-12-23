@@ -4,6 +4,7 @@ from datetime import datetime
 
 from core import DAYS, KINDS, LEVELS, Refused, TZ, sql
 from costs import cap, spent
+from github import HERE
 from orchestrator import computers, plan, plan_text
 from projects import folder, overview
 from schedules import change_schedule, list_schedules
@@ -74,7 +75,7 @@ def use_tool(name, a):
                          for s in list_schedules()) or "Nothing scheduled."
     if name == "view":
         pcs = [f"- {c['name']} ({'online' if c['online'] else 'offline'}): "
-               + (", ".join(p["name"] + ("" if p["edit"] else " (read-only)") for p in c["projects"]) or "no projects") for c in computers()]
+               + (", ".join(p["name"] + ("" if p["edit"] else " (read-only)") for p in c["projects"]) or "no projects") for c in computers() if c["name"] != HERE]
         return "Computers:\n" + ("\n".join(pcs) or "none") + "\n\nProjects: " + (", ".join(p["name"] for p in overview()) or "none") + "\n\nTasks:\n" + \
             ("\n".join(map(task_line, sql("SELECT t.*, p.name FROM tasks t LEFT JOIN projects p ON p.id=t.project_id WHERE chat<2 ORDER BY t.id DESC LIMIT 5"))) or "none")
     if name == "get_result":
