@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from background import CONFIG, HERE, HOME, MAC, WINDOWS, remove_autostart, running, set_autostart, show_log, start, stop
+from background import CONFIG, HERE, HOME, MAC, WINDOWS, remove_autostart, running, set_autostart, show_log, start, stop, wait_for
 from install_text import say
 
 
@@ -108,8 +108,10 @@ def install():
 def uninstall():
     stop()
     remove_autostart()
-    if HOME.exists():
-        shutil.rmtree(HOME)
+    os.chdir(Path.home())
+    # Windows refuses to delete the folder until the process that worked in it is completely gone
+    if not wait_for(lambda: shutil.rmtree(HOME, ignore_errors=True) or not HOME.exists(), 15):
+        sys.exit(say("stuck") + f" {HOME}")
     print(say("removed"))
 
 
