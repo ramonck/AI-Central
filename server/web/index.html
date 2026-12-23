@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="projects.css">
 <link rel="stylesheet" href="live.css">
 <link rel="stylesheet" href="people.css">
+<link rel="stylesheet" href="channels.css">
 </head>
 <body>
 <main>
@@ -20,28 +21,13 @@
     <label><span data-t="password"></span><input id="password" type="password" maxlength="200" autocomplete="current-password" required></label>
     <label class="check"><input type="checkbox" id="keep"><span data-t="keep"></span></label>
     <button class="main" id="enter"></button><p class="error" id="loginError" role="alert"></p>
+    <select id="loginLang" aria-label="Language"><option value="en">English</option><option value="pt">Português</option><option value="es">Español</option></select>
   </form>
   <div id="app" hidden>
     <header><img src="skynet.svg" alt="" width="48" height="48"><h1>Skynet</h1>
       <select id="lang" aria-label="Language"><option value="en">EN</option><option value="pt">PT</option><option value="es">ES</option></select>
       <button id="me" aria-controls="account" aria-expanded="false"></button></header>
-    <section id="account" class="sheet" hidden>
-      <h2 id="accountName"></h2>
-      <div class="actions"><button type="button" id="logout" class="main" data-t="switch_person"></button></div>
-      <details id="peopleBox"><summary data-t="people"></summary><p data-t="people_help"></p>
-        <div class="list" id="people"></div>
-        <button type="button" id="invite" data-t="invite"></button>
-        <div id="inviteBox" hidden><p data-t="invite_help"></p><input id="inviteLink" readonly><button type="button" id="copyInvite" data-t="copy"></button></div></details>
-      <form id="changePassword"><details><summary data-t="change_password"></summary>
-        <label><span data-t="old_password"></span><input id="oldPassword" type="password" maxlength="200" autocomplete="current-password" required></label>
-        <label><span data-t="new_password"></span><input id="newPassword" type="password" minlength="12" maxlength="200" autocomplete="new-password" required></label>
-        <button class="main" data-t="save"></button></details></form>
-      <div class="actions"><button type="button" id="removeMe" data-t="remove_me"></button></div>
-      <form id="confirmRemove" hidden><p id="removeText"></p>
-        <label><span data-t="password"></span><input id="removePassword" type="password" maxlength="200" autocomplete="current-password" required></label>
-        <div class="actions"><button class="main" data-t="remove_for_good"></button><button type="button" id="cancelRemove" data-t="back"></button></div></form>
-      <p class="error" id="accountError" role="alert"></p>
-    </section>
+    <!-- include account.html -->
     <p id="demo" data-t="demo" hidden></p>
     <div id="columns"><div>
     <section id="projects">
@@ -97,6 +83,63 @@
       <button class="main" data-t="send"></button><p class="error" id="newError" role="alert"></p>
     </form>
     <p class="error" id="notice" role="status"></p>
+    <section id="channelsBox">
+      <h2 data-t="channels"></h2><div class="list" id="channels"></div>
+      <div class="actions"><button type="button" id="newChannel" data-t="new_channel"></button></div>
+      <form id="channel" hidden>
+        <div class="actions" id="examples"></div>
+        <label><span data-t="name"></span><input id="cName" maxlength="60" autocomplete="off" required></label>
+        <label><span data-t="ch_idea"></span><textarea id="cIdea" maxlength="3000" required></textarea></label>
+        <div class="grid">
+          <label><span data-t="ch_format"></span><select id="cFormat" data-o="video drawing"></select></label>
+          <label id="cScenesBox"><span data-t="ch_scenes"></span><input id="cScenes" type="number" min="3" max="12" value="6" required></label>
+          <label><span data-t="ch_language"></span><select id="cLanguage"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select></label>
+          <label><span data-t="when"></span><select id="cFrequency" data-o="daily weekly"></select></label>
+          <label id="cDayBox" hidden><span data-t="day"></span><select id="cDay" data-o="monday tuesday wednesday thursday friday saturday sunday"></select></label>
+          <label><span data-t="hour"></span><input id="cHour" type="time" value="18:00" required></label>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="cSerial" checked><span data-t="ch_serial"></span></label>
+          <label class="check"><input type="checkbox" id="cKids"><span data-t="ch_kids"></span></label>
+        </div>
+        <p data-t="ch_where"></p><div class="checks" id="cAccounts"></div>
+        <p class="plan" id="cCost" role="status"></p>
+        <div class="actions"><button class="main" data-t="save"></button><button type="button" id="cClose" data-t="back"></button></div>
+        <p class="error" id="channelError" role="alert"></p>
+      </form>
+      <details id="setup"><summary data-t="ch_setup"></summary>
+        <h3 data-t="s_title"></h3>
+        <form id="studio">
+          <p id="studioHelp" data-t="s_help"></p>
+          <div class="grid">
+            <label><span data-t="s_image"></span><select id="sImageProvider"></select></label>
+            <label><span data-t="model"></span><input id="sImageModel" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false" required></label>
+            <label><span data-t="s_image_price"></span><input id="sImagePrice" type="number" min="0" max="100" step="any" required></label>
+            <label><span data-t="s_eye"></span><select id="sEye"></select></label>
+            <label><span data-t="s_voice"></span><select id="sVoiceProvider"></select></label>
+            <label><span data-t="model"></span><input id="sVoiceModel" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+            <label><span data-t="s_voice_price"></span><input id="sVoicePrice" type="number" min="0" max="100" step="any"></label>
+            <label><span data-t="s_voice_name"></span><input id="sVoice" maxlength="60" autocomplete="off"></label>
+          </div>
+          <button class="main" data-t="save"></button><p class="plan" id="studioDone" role="status"></p><p class="error" id="studioError" role="alert"></p>
+        </form>
+        <h3 data-t="a_title"></h3><div class="list" id="accounts"></div>
+        <form id="account">
+          <label><span data-t="a_network"></span><select id="aNetwork"><option value="youtube">YouTube</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option></select></label>
+          <p id="aHelp"></p><p><a id="aPage" target="_blank" rel="noopener noreferrer" data-t="a_page"></a></p>
+          <label id="aMediaBox"><span data-t="a_media"></span><input id="aMedia" type="url" placeholder="https://server.tailnet.ts.net:10000" autocomplete="off"></label>
+          <label id="aClientBox"><span data-t="a_client"></span><input id="aClient" maxlength="300" autocomplete="off" spellcheck="false"></label>
+          <label><span id="aSecretLabel"></span><input id="aSecret" type="password" maxlength="1000" autocomplete="off" spellcheck="false"></label>
+          <button class="main" id="aStart"></button>
+          <div id="aBackBox" hidden>
+            <p><a id="aAllow" target="_blank" rel="noopener noreferrer" data-t="a_allow"></a></p>
+            <label><span data-t="a_back"></span><input id="aBack" autocomplete="off" spellcheck="false" placeholder="http://localhost:8791/?state=..."></label>
+            <button type="button" class="main" id="aFinish" data-t="a_finish"></button>
+          </div>
+          <p class="error" id="accountError" role="alert"></p>
+        </form>
+      </details>
+    </section>
     <h2 data-t="tasks"></h2><div class="list" id="tasks"></div>
     <h2 data-t="schedules"></h2><div class="list" id="schedules"></div>
     <h2 data-t="team"></h2><div class="list" id="ais"></div>
@@ -147,6 +190,7 @@
   </div>
 </main>
 <script src="text.js"></script>
+<script src="text-channels.js"></script>
 <script src="text_projects.js"></script>
 <script src="text_people.js"></script>
 <script src="ui.js"></script>
@@ -154,6 +198,7 @@
 <script src="lists.js"></script>
 <script src="connect.js"></script>
 <script src="live.js"></script>
+<script src="channels.js"></script>
 <script src="projects.js"></script>
 <script src="people.js"></script>
 <script src="app.js"></script>

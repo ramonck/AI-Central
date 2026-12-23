@@ -146,6 +146,28 @@ En `config.json`, para cada proyecto:
 
 El servidor no puede cambiar estos permisos.
 
+## Canales que publican solos
+
+Cuenta la idea una vez: una historia inicial con personajes, un tema o un dibujo al día. Cada día Skynet escribe el guion, lo revisa, hace las imágenes, la voz y los subtítulos, revisa el resultado y publica, sin preguntar nada. Los personajes mantienen el mismo aspecto, y la historia puede continuar de una publicación a otra. Si una publicación no pasa la revisión, ese día no sale nada y la página dice el motivo. Empieza con **Probar sin publicar**.
+
+![Un canal en la página, con datos inventados](channels.png)
+
+Lo que necesitas:
+
+- **Imágenes y voz:** una clave de Gemini con facturación activa, u otro servicio en el formato de OpenAI. Con los modelos sugeridos, un vídeo de 6 escenas cuesta unos US$ 0,22, más el texto si esa IA es de pago por uso. Uno al día son unos US$ 7 al mes, por encima del límite inicial de US$ 5: `sudo skynet cap 10`.
+- **Una IA que vea imágenes** (opcional, recomendado): revisa las imágenes antes de publicar. Sin ella, salen sin revisar y la página avisa.
+- **ffmpeg** en el servidor. `install.sh` lo instala.
+
+| Red | Publica sola | Lo que exige |
+|---|---|---|
+| YouTube | sí, en público | una app gratuita de Google en modo Personal |
+| Instagram | sí, en público | cuenta profesional, una app de Meta para tu propia cuenta y una dirección pública para los archivos |
+| TikTok | no: el vídeo llega a tu app de TikTok y tú tocas para publicar | una app con la Content Posting API |
+
+TikTok deja privadas las publicaciones de apps sin auditar, y sus reglas rechazan herramientas privadas hechas para las propias cuentas. Instagram descarga el archivo de tu servidor: `sudo tailscale funnel --bg --https=10000 http://127.0.0.1:8789` publica solo el puerto 8789, que entrega únicamente los archivos en publicación, con nombres secretos.
+
+Cada publicación lleva el aviso de contenido hecho con IA, en las redes cuya API lo tiene. YouTube acepta vídeos hechos con IA, pero no paga a canales que parecen producidos en masa o repetitivos, así que una idea original importa.
+
 ## Gastar menos tokens
 
 - Claude recibe un prompt corto, solo las herramientas necesarias y un mapa pequeño del proyecto. En una prueba, el contexto inicial bajó de 97.000 a unos 12.000 caracteres.

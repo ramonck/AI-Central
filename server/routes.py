@@ -1,31 +1,30 @@
 """HTTP: connector port, web interface API, login and worker endpoints."""
 import json
 import re
-import secrets
-import threading
 import time
 from datetime import datetime
-from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 
+import channels
 import history
+import media
+import networks
 import people
 import projects
 import spec
+import studio
 from api import test_api
-from core import Gone, HERE, Refused, TZ, acting, digest, lock, one, setting, sql
+from core import Gone, HERE, Refused, TZ, acting, one, setting, sql
 from costs import cap, costs, spent
 from mcp import answer_mcp
 from orchestrator import computers, explain, plan
 from providers import PRESETS
 from schedules import change_schedule, list_schedules
+from signin import SignIn
 from tasks import cancel_task, delete_project, find_task, housekeeping, new_chat
 from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
 from waiting import waiting
 from workers import heartbeat, locate, next_task, report
-
-SESSION_SECONDS = 7 * 86400  # when the person chose to stay signed in; otherwise until the browser closes, at most SHORT_SESSION
-SHORT_SESSION = 12 * 3600
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -98,30 +97,17 @@ class ConnectorHandler(Handler):
 # Every file in web/ is public and served as is: add a page file there and link it in index.html.
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
 PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-sessions = {}  # digest of the cookie: (when it ends, person, the password it began with)
-bad_logins = []  # (when, name)
-login_lock = threading.Lock()
 OPTIONS = ("project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
 
 
-class WebHandler(Handler):
-    def signed_in(self):
-        """The id of the person this browser belongs to now, or None."""
-        try:
-            c = SimpleCookie(self.headers.get("Cookie", "")).get("session")
-        except Exception:
-            return None
-        with lock:
-            ends, who, password = sessions.get(digest(c.value), (0, 0, None)) if c else (0, 0, None)
-        p = people.find(who) if ends > time.time() else None
-        return who if p and p["password"] == password else None
-
+class WebHandler(SignIn, Handler):
     def do_GET(self):
         file = PAGES.get("index.html" if self.path == "/" else self.path[1:])
         if file:
-            return self.send(200, file.read_bytes(), TYPES[file.suffix], [("Content-Security-Policy", CSP)])
+            body = re.sub(rb"<!-- include (\w+\.html) -->\n", lambda m: PAGES[m[1].decode()].read_bytes(), file.read_bytes())
+            return self.send(200, body, TYPES[file.suffix], [("Content-Security-Policy", CSP)])
         if not self.path.startswith("/api/"):
             return self.fail(404, "not_found", "not found")
         if self.path == "/api/hello":  # the only thing said before signing in
@@ -154,13 +140,17 @@ class WebHandler(Handler):
                 "tasks": tasks, "costs": costs(), "me": people.me(), "projects": projects.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
                 "demo": setting("demo") == "1", "spent": spent(), "cap": cap(),
-                "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
+                "channels": channels.state(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
         m = re.fullmatch(r"/api/talk/(\d{1,12})", self.path)
         if m:
             return self.send(200, {"messages": [dict(r) for r in sql("SELECT * FROM messages WHERE task=? ORDER BY id LIMIT 200", int(m[1]))]})
         if self.path == "/api/providers":  # names only: a saved key never leaves the server
             return self.send(200, {"presets": [{"name": k, "label": label, "key_page": page, "model": model, "local": url.startswith("http:")}
                                                for k, (label, url, page, model) in PRESETS.items()]})
+        m = re.fullmatch(r"/api/post/(\d{1,12})", self.path)
+        if m:
+            file = channels.file_of(int(m[1]))
+            return media.send_file(self, file, "image/jpeg" if file.suffix == ".jpg" else "video/mp4") if file else self.fail(404, "not_found", "not found")
         m = re.fullmatch(r"/api/(project|history)/(\d{1,12})(?:\?before=(\d{1,12}))?", self.path)
         if m:
             try:
@@ -243,41 +233,27 @@ class WebHandler(Handler):
             new_chat()
         elif self.path == "/api/schedule":
             change_schedule(d.get("id"), d.get("action"))
+        elif self.path == "/api/channel":
+            return {"id": channels.save_channel(d)}
+        elif self.path == "/api/channel/action":
+            channels.change_channel(d.get("id"), d.get("action"))
+        elif self.path == "/api/studio":
+            studio.save_studio(d)
+        elif self.path == "/api/account/start":
+            return {"address": networks.start(d.get("network"), d.get("client"), d.get("secret"))}
+        elif self.path == "/api/account/finish":
+            networks.finish(d.get("address"))
+        elif self.path == "/api/account/instagram":
+            networks.connect_instagram(d.get("token"))
+        elif self.path == "/api/account/remove":
+            networks.remove_account(d.get("id"))
+        elif self.path == "/api/media":
+            networks.set_media_url(d.get("address"))
         elif self.path == "/api/logout":
-            c = SimpleCookie(self.headers.get("Cookie", "")).get("session")
-            with lock:  # only this browser
-                sessions.pop(digest(c.value), None)
+            self.sign_out()
         else:
             raise Refused("not_found", "not found")
         return {"ok": True}
-
-    def login(self):
-        """Sign in, or make an account with an invitation. Either way the cookie says who this browser belongs to."""
-        d = self.read_json(2_000)
-        if d is None:
-            return
-        now, name = time.time(), people.key_of(str(d.get("name", "")))
-        try:
-            with login_lock:  # one attempt at a time
-                bad_logins[:] = [x for x in bad_logins if now - x[0] < 900]
-                if sum(x[1] == name for x in bad_logins) >= 8 or len(bad_logins) >= 100:
-                    return self.fail(429, "too_many", "Too many attempts. Wait 15 minutes.")
-                p = people.join(d.get("code"), d.get("name"), d.get("password")) if self.path == "/api/join" else \
-                    people.sign_in(d.get("name"), d.get("password"))
-                if not p:
-                    bad_logins.append((now, name))
-                    return self.fail(401, "wrong_password", "Wrong name or password.")
-        except Refused as e:
-            if e.code == "bad_invite":
-                bad_logins.append((now, name))
-            return self.fail(400, e.code, str(e))
-        keep, cookie = d.get("keep") is True, secrets.token_urlsafe(32)
-        with lock:
-            for k in [k for k, v in sessions.items() if v[0] < now]:
-                del sessions[k]
-            sessions[digest(cookie)] = (now + (SESSION_SECONDS if keep else SHORT_SESSION), p["id"], p["password"])
-        age = f"Max-Age={SESSION_SECONDS}; " if keep else ""
-        self.send(200, {"ok": True}, extra=[("Set-Cookie", f"session={cookie}; Path=/; {age}HttpOnly; Secure; SameSite=Strict")])
 
     def worker(self):
         who = self.bearer("computer")

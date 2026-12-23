@@ -1,5 +1,6 @@
 // Who is here: sign-in, invitation, account, people, computers' tokens and the person's own cap.
-let first = false,
+let savingLanguage = false,
+  first = false,
   inviteCode = new URLSearchParams(location.hash.slice(1)).get('invite'), // after #, so it never reaches the server's logs
   removing = null; // the person about to be removed: {id, name}, or {} for oneself
 if (inviteCode) history.replaceState(null, '', '/');
@@ -55,6 +56,8 @@ $('me').onclick = () => {
 };
 function drawPeople() {
   const { me } = data;
+  if (!me.lang) savingLanguage || saveLanguage(); // the first time: keep what this browser was using
+  else if (me.lang !== lang && !savingLanguage) return setLanguage(me.lang); // the person's choice follows them to any device
   $('me').textContent = me.name;
   $('accountName').textContent = t('hello', me.name);
   $('peopleBox').hidden = !me.people;
@@ -86,6 +89,22 @@ $('cancelRemove').onclick = () => {
   $('confirmRemove').hidden = true;
   $('removePassword').value = '';
 };
+$('loginLang').onchange = () => setLanguage($('loginLang').value);
+$('lang').onchange = () => {
+  data.me.lang = $('lang').value;
+  setLanguage($('lang').value);
+  saveLanguage();
+};
+async function saveLanguage() {
+  savingLanguage = true;
+  try {
+    await api('/api/me/prefer', { lang });
+  } catch (e) {
+    fail(e);
+  } finally {
+    savingLanguage = false;
+  }
+}
 /** Sends a form of the account and shows its error in place. */
 function onSend(form, error, work) {
   $(form).onsubmit = async (e) => {
@@ -100,13 +119,13 @@ function onSend(form, error, work) {
 }
 onSend('confirmRemove', 'accountError', async () => {
   const password = $('removePassword').value;
-  await (removing.id ? api('/api/person/remove', { id: removing.id, password }) : api('/api/account/remove', { password }));
+  await (removing.id ? api('/api/person/remove', { id: removing.id, password }) : api('/api/me/remove', { password }));
   $('cancelRemove').onclick();
   if (!removing.id) startOver();
   else await refresh();
 });
 onSend('changePassword', 'accountError', async () => {
-  await api('/api/account/password', { old: $('oldPassword').value, password: $('newPassword').value });
+  await api('/api/me/password', { old: $('oldPassword').value, password: $('newPassword').value });
   startOver(); // the new password signs everyone out, here too
 });
 onSend('newComputer', 'computerError', async () => {

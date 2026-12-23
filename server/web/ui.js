@@ -1,7 +1,7 @@
 // Shared helpers: translation, elements, API calls, rows and buttons.
 const $ = (id) => document.getElementById(id),
   LANGS = ['en', 'pt', 'es'];
-let lang = navigator.language.slice(0, 2);
+let lang = 'en';
 try {
   lang = localStorage.getItem('lang') || lang;
 } catch {}
@@ -29,7 +29,7 @@ async function api(path, body) {
       : { method: 'POST', headers: { 'X-Central': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
   );
   const d = await r.json();
-  if (r.status === 401 && path !== '/api/login' && path !== '/api/account/password') show(false);
+  if (r.status === 401 && path !== '/api/login' && path !== '/api/me/password') show(false);
   if (!r.ok) throw Object.assign(new Error(d.error), { code: d.code });
   return d;
 }
@@ -74,7 +74,7 @@ function fill(id, list) {
 }
 function translate() {
   document.documentElement.lang = { en: 'en', pt: 'pt-BR', es: 'es' }[lang];
-  $('lang').value = lang;
+  $('lang').value = $('loginLang').value = lang;
   document.querySelectorAll('[data-t]').forEach((e) => {
     e.textContent = t(e.dataset.t);
   });

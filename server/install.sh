@@ -6,6 +6,8 @@ cd "$(dirname "$0")"
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' || { echo "Python 3.9 or newer is required."; exit 1; }
 ZONE="${SKYNET_TZ:-$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)}"
 python3 -c 'import sys, zoneinfo; zoneinfo.ZoneInfo(sys.argv[1])' "$ZONE" || { echo "Unknown time zone: $ZONE"; exit 1; }
+# Only the channels need these; everything else works without them
+command -v ffmpeg >/dev/null || apt-get install -y ffmpeg fonts-dejavu-core || echo "Without ffmpeg, channels cannot make videos or drawings."
 id skynet >/dev/null 2>&1 || useradd --system --home-dir /var/lib/skynet --shell /usr/sbin/nologin skynet
 # Until version 1 this was called AI Central: keep its data
 if [ -d /var/lib/ai-central ] && [ ! -e /var/lib/skynet ]; then
@@ -47,7 +49,7 @@ Environment=SKYNET_TZ=$ZONE
 LoadCredential=history.key:/etc/skynet/history.key
 ExecStart=/usr/bin/python3 /opt/skynet/central.py
 Restart=on-failure
-MemoryMax=400M
+MemoryMax=800M
 TasksMax=512
 UMask=0077
 NoNewPrivileges=yes

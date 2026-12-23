@@ -36,7 +36,7 @@ def start(unlock=True):
         _db.executescript("""
           PRAGMA journal_mode=WAL;
           PRAGMA secure_delete=ON;
-          CREATE TABLE IF NOT EXISTS people(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, key TEXT UNIQUE, password TEXT, created REAL, seen REAL);
+          CREATE TABLE IF NOT EXISTS people(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, key TEXT UNIQUE, password TEXT, created REAL, seen REAL, lang TEXT, theme TEXT);
           CREATE TABLE IF NOT EXISTS invites(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE, created REAL);
           CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY, person INTEGER, name TEXT, type TEXT, UNIQUE(person, name));
         """)
@@ -53,6 +53,9 @@ def start(unlock=True):
                 raise
             sql("DELETE FROM settings WHERE key='password'")  # they live here now
             sql("DELETE FROM tokens")
+            old = core.DB_PATH.parent / "channels"  # where files were when there was one person
+            if old.exists() and not (core.home() / "channels").exists():
+                old.rename(core.home() / "channels")
         for p in rows("SELECT id FROM people WHERE id>1"):
             open_db(unlock, who=p["id"])
 
@@ -223,10 +226,19 @@ def set_cap(dollars):
     sql("INSERT OR REPLACE INTO settings VALUES('cap',?)", json.dumps(round(dollars, 2)))
 
 
+def prefer(d):
+    """How this person likes the page, on any device."""
+    for key, values in (("lang", ("en", "pt", "es")), ("theme", ("", "light", "dark"))):
+        if key in d:
+            if d[key] not in values:
+                raise Refused("bad_request", f"Invalid {key}.")
+            rows(f"UPDATE people SET {key}=? WHERE id=?", d[key], person())
+
+
 def me():
     """What the page shows about whoever signed in. Only the first person sees who else has an account, and never what they have."""
     p = find(person())
-    out = {"id": p["id"], "name": p["name"], "tokens": [dict(t) for t in rows("SELECT name, type FROM tokens WHERE person=? ORDER BY name", person())]}
+    out = {"id": p["id"], "name": p["name"], "lang": p["lang"], "theme": p["theme"] or "", "tokens": [dict(t) for t in rows("SELECT name, type FROM tokens WHERE person=? ORDER BY name", person())]}
     if p["id"] == 1:
         out["people"] = [dict(x) for x in rows("SELECT id, name, created, seen FROM people WHERE id>1 ORDER BY key")]
         out["invites"] = [dict(x) for x in rows("SELECT id, created FROM invites WHERE created>? ORDER BY id", time.time() - INVITE_SECONDS)]
@@ -238,8 +250,9 @@ ACTIONS = {
     "/api/invite": lambda d: {"code": invite()},
     "/api/invite/cancel": lambda d: cancel_invite(d.get("id")),
     "/api/person/remove": lambda d: remove(d.get("id"), d.get("password")),
-    "/api/account/remove": lambda d: remove(person(), d.get("password")),
-    "/api/account/password": lambda d: change_password(d.get("old"), d.get("password")),
+    "/api/me/remove": lambda d: remove(person(), d.get("password")),
+    "/api/me/prefer": prefer,
+    "/api/me/password": lambda d: change_password(d.get("old"), d.get("password")),
     "/api/computer": lambda d: {"token": new_token(d.get("name"), d.get("type", "computer"))},
     "/api/computer/remove": lambda d: remove_token(d.get("name")),
     "/api/cap": lambda d: set_cap(d.get("cap")),

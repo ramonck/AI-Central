@@ -146,6 +146,28 @@ No `config.json`, para cada projeto:
 
 O servidor não consegue mudar essas permissões.
 
+## Canais que publicam sozinhos
+
+Conte a ideia uma vez: uma história inicial com personagens, um assunto ou um desenho por dia. Todo dia o Skynet escreve o roteiro, confere, faz as imagens, a voz e as legendas, confere o resultado e publica, sem perguntar nada. Os personagens mantêm a mesma aparência, e a história pode continuar de uma publicação para a outra. Se uma publicação não passar na conferência, nada sai naquele dia e a página diz o motivo. Comece com **Testar sem publicar**.
+
+![Um canal na página, com dados inventados](channels.png)
+
+O que você precisa:
+
+- **Imagens e voz:** uma chave do Gemini com cobrança ativa, ou outro serviço no formato da OpenAI. Com os modelos sugeridos, um vídeo de 6 cenas custa cerca de US$ 0,22, mais o texto se essa IA for paga por uso. Um por dia dá cerca de US$ 7 por mês, acima do limite padrão de US$ 5: `sudo skynet cap 10`.
+- **Uma IA que enxerga imagens** (opcional, recomendado): confere as imagens antes de publicar. Sem ela, as imagens saem sem conferência e a página avisa.
+- **ffmpeg** no servidor. O `install.sh` instala.
+
+| Rede | Publica sozinho | O que ela exige |
+|---|---|---|
+| YouTube | sim, em público | um app gratuito do Google no modo Pessoal |
+| Instagram | sim, em público | conta profissional, um app da Meta para a sua própria conta e um endereço público para os arquivos |
+| TikTok | não: o vídeo chega no seu aplicativo do TikTok e você toca para publicar | um app com a Content Posting API |
+
+O TikTok deixa privadas as publicações de apps não auditados, e as regras dele recusam ferramentas particulares feitas para as próprias contas. O Instagram baixa o arquivo do seu servidor: `sudo tailscale funnel --bg --https=10000 http://127.0.0.1:8789` publica só a porta 8789, que entrega apenas os arquivos em publicação, com nomes secretos.
+
+Toda publicação leva o aviso de conteúdo feito com IA, nas redes cuja API tem esse aviso. O YouTube aceita vídeos feitos com IA, mas não paga canais que parecem produzidos em massa ou repetitivos, então uma ideia original faz diferença.
+
 ## Gastar menos tokens
 
 - O Claude recebe um prompt curto, só as ferramentas necessárias e um mapa pequeno do projeto. Em um teste, o contexto inicial caiu de 97 mil para cerca de 12 mil caracteres.

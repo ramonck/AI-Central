@@ -10,7 +10,9 @@ import people
 import routes
 
 
-class Http(Base):
+class Server(Base):
+    """Both ports, with one person, a computer and an assistant."""
+
     def setUp(self):
         super().setUp()
         people.set_password(1, "a long password")
@@ -39,6 +41,8 @@ class Http(Base):
     def page(self):
         return {"X_Central": "1", "Origin": f"http://127.0.0.1:{self.web}"}
 
+
+class Http(Server):
     def test_ports_are_separate(self):
         for path in ("/", "/api/state", "/worker/next"):
             self.assertEqual(self.call(self.connector, "GET", path)[0], 404)

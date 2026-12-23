@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Skynet server: web interface, task queue, schedules and the cost-aware orchestrator.
 
-Standard library only (Python 3.9+). Two ports, both bound to 127.0.0.1:
+Standard library only (Python 3.9+). Three ports, all bound to 127.0.0.1:
   8788  web interface and workers  -> publish inside your private network only
   8787  /mcp                       -> optional connector for an MCP assistant such as Muse
+  8789  files being posted         -> optional, only for channels on Instagram
 """
 import getpass
 import os
@@ -14,8 +15,10 @@ import time
 from http.server import ThreadingHTTPServer
 
 import people
+import posts
 from api import work_api
 from core import Gone, Refused, VALID_NAME, acting, decrypted_copy, is_open, sql
+from media import MediaHandler
 from orchestrator import reassess
 from providers import PRESETS, chat_url, preset_url
 from routes import ConnectorHandler, WebHandler
@@ -26,6 +29,7 @@ from vault import VaultError
 
 CONNECTOR_PORT = int(os.environ.get("SKYNET_CONNECTOR_PORT", 8787))
 WEB_PORT = int(os.environ.get("SKYNET_WEB_PORT", 8788))
+MEDIA_PORT = int(os.environ.get("SKYNET_MEDIA_PORT", 8789))
 
 
 def engine():
@@ -37,7 +41,7 @@ def engine():
     return work_api()
 
 
-LOOPS = (engine,)  # each runs in its own thread for each person, who is already set; so nobody waits for another's work
+LOOPS = (engine, posts.engine)  # each runs in its own thread for each person, who is already set; so nobody waits for another's work, nor a task for a video
 
 
 def run(loop, who):
@@ -96,7 +100,7 @@ def main():
 def serve():
     if not people.find(1)["password"]:
         sys.exit("Set the web password first: central.py password")
-    for port, handler in ((CONNECTOR_PORT, ConnectorHandler), (WEB_PORT, WebHandler)):
+    for port, handler in ((CONNECTOR_PORT, ConnectorHandler), (WEB_PORT, WebHandler), (MEDIA_PORT, MediaHandler)):
         server = ThreadingHTTPServer(("127.0.0.1", port), handler)
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever).start()

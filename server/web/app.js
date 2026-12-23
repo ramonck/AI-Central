@@ -81,8 +81,8 @@ $('new').onsubmit = async (e) => {
   }
 };
 $('unfollow').onclick = unfollow;
-$('lang').onchange = () => {
-  lang = $('lang').value;
+function setLanguage(to) {
+  lang = to;
   try {
     localStorage.setItem('lang', lang);
   } catch {}
@@ -94,7 +94,7 @@ $('lang').onchange = () => {
     syncTalk();
   }
   preview();
-};
+}
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && $('login').hidden) refresh();
 });
