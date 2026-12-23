@@ -120,4 +120,4 @@ def run(server, c, t, cmd, folder, prompt):
         return "escalate", "", tokens, None
     if t["via"] == "codex" and t["web"] and not state["searched"] and ASK not in final[:40]:  # failed, so that another AI may do it
         return "failed", redact("The AI answered without searching the web, so this may be wrong or out of date:\n\n" + final)[:MAX_RESULT], tokens, None
-    return "done", final if t["via"] in ANSWERS else redact(final)[:MAX_RESULT], tokens, None  # these: work() redacts after saving edits
+    return "done", final if t["via"] in ANSWERS or t.get("edits") else redact(final)[:MAX_RESULT], tokens, None  # these: work() redacts after saving edits; the server, after applying them

@@ -22,7 +22,7 @@ For `folder`, the spec may end with `PARTS:`: up to 6 parts, the files each one 
 - `done` means every eval passed. Anything failed or not checked ends as `doubt`, showing which. The page says apart when no AI managed to check the work: if one fails at it, another tries before that.
 - Only the analysis may ask the owner, at most twice. Later doubts are decided by the AI and written down as assumptions.
 - A stage is tried 3 times. The spending cap, the queue limit and the permissions of each folder always apply; when they block, the creation waits and says why.
-- Every creation belongs to a project. Without one, a project is created, kept on the server.
+- Every creation belongs to a project. Without one, a project is created, kept on the server. A GitHub address in the request opens that repository instead. A project that has files is never worked on without them: the creation waits and says why.
 - Files in a connected folder change only if the owner's `config.json` allows. The project's own tests (`check`) then replace the browser test.
 - A page made by an AI never touches Skynet: sandboxed, separate origin, no network.
 

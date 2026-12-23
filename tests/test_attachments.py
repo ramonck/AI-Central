@@ -148,7 +148,7 @@ class Reading(Files):
         path = attachments.box(attachments.find(f["id"]), 0)[0]
         whole = path.read_bytes()
         piece = 256 * 1024 + 16
-        for changed in (whole[:piece], whole[piece:] + whole[:piece], whole[:-1], whole[:50] + b"?" + whole[51:]):
+        for changed in (whole[:piece], whole[piece:] + whole[:piece], whole[:-1], whole[:50] + bytes([whole[50] ^ 1]) + whole[51:]):
             path.write_bytes(changed)
             with self.assertRaises(OSError):
                 with attachments.opened(*attachments.box(attachments.find(f["id"]), 0)) as b:

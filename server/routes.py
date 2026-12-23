@@ -257,6 +257,8 @@ class WebHandler(Uploads, Computers, SignIn, Handler):
                 options.update(frequency=d["frequency"], hour=d.get("hour"), day=d.get("day"))
             else:
                 options.update(parent=d.get("parent"), spec=d.get("spec"), **({} if options.get("project") else {"chat": True}))
+            if options.get("project"):
+                projects.linked(d.get("prompt"), options["project"])
             made, _, p = spec.request(d.get("prompt"), **options)
             return dict(explain(p), made=made)
         if self.path == "/api/plan":

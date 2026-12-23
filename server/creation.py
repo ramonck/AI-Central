@@ -27,12 +27,7 @@ def put(c, **values):
 
 
 def new_project(request):
-    base = " ".join(re.sub(r"[^\w .,-]", " ", request).split())[:50].strip() or "Skynet"
-    name, n = base, 1
-    while projects.find(name) or name in projects.folders():
-        n += 1
-        name = f"{base} {n}"
-    return projects.create(name, None)
+    return projects.create(projects.free_name(" ".join(re.sub(r"[^\w .,-]", " ", request).split())[:50].strip() or "Skynet"), None)
 
 
 def seen(ids):
@@ -49,7 +44,7 @@ def start(request, project=None, urgent=False, origin="web", attached=()):
         raise Refused("no_prompt", "Describe what to create.")
     if len(request) > MAX_PROMPT:
         raise Refused("too_long", f"The request is too long (limit: {MAX_PROMPT} characters).")
-    given = seen(attached)
+    given, project = seen(attached), projects.linked(request, project)
     with lock:
         if one("SELECT COUNT(*) n FROM creations WHERE status='running'")["n"] >= MAX_ACTIVE:
             raise Refused("queue_full", "Too many creations at the same time.")
@@ -71,8 +66,8 @@ def ask(c):
         task = parallel.build(prompt, project["name"], json.loads(c["parts"]), kind=kind, urgent=bool(c["urgent"]), origin="creation", purpose="create",
                               creation=c["id"], step=c["stage"], attached=given, **options)  # the spec goes with each part by itself
         return put(c, task=task, parts=None, wait=None)
-    # an AI that cannot take code, search the web or open the files may still do it as text
-    tries = [(kind, files)] + ([] if options.get("edit") else [("text", files), ("text", False)])
+    # an AI that cannot take code or search the web may still do it as text, but not without the project's files
+    tries = [(kind, files)] + ([] if options.get("edit") else [("text", files)] if project["repo"] else [("text", files), ("text", False)])
     for i, (kind, files) in enumerate(tries):
         try:
             task, _ = create_task(prompt, project["name"], kind, urgent=bool(c["urgent"]), origin="creation", purpose="create", extra=extra,
@@ -291,6 +286,7 @@ def reply(creation_id, text="", attached=()):
     text = text.strip() if isinstance(text, str) else ""
     if len(text) > 5000:
         raise Refused("too_long", "Use at most 5000 characters.")
+    opened = projects.opened(find(creation_id)["project_id"], text)
     with lock:
         c = find(creation_id)
         if c["status"] in ("running", "cancelled") or (not text and c["status"] != "failed"):
@@ -305,7 +301,7 @@ def reply(creation_id, text="", attached=()):
             fresh["request"] = f"{c['request']}\n\n" + (f"{c['question']}\n{text}" if asked else f"Change asked later:\n{text}")
             fresh["question"] = None
             if not asked and c["analysis"]:
-                fresh.update(stage="spec", report=None, findings=None, prototype=None)
+                fresh.update(stage="analysis" if opened else "spec", report=None, findings=None, prototype=None)
         put(c, **{k: v for k, v in fresh.items() if k != "updated"})
 
 

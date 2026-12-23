@@ -65,7 +65,7 @@ def again(t, notes):
         return False
     # edits go back to the computer that has the files; saved ones made the old excerpts useless
     sql("UPDATE tasks SET status='queued', stage='do', rounds=rounds+1, notes=?, action=NULL, computer=CASE WHEN edit THEN "
-        "COALESCE(executor,computer) ELSE computer END, executor=NULL, files=CASE WHEN saved OR stage='apply' THEN NULL ELSE files END WHERE id=?",
+        "COALESCE(computer,executor) ELSE computer END, executor=NULL, files=CASE WHEN saved OR stage='apply' THEN NULL ELSE files END WHERE id=?",
         notes[:4000], t["id"])
     reassess()
     return True

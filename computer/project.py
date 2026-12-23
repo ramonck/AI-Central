@@ -127,7 +127,7 @@ def excerpts(folder, limit, task, edit=False, places=()):
     for score, n in scored if places else sorted(scored, key=lambda x: -x[0]):
         if (score <= 0 and not edit and not places) or room < 500:
             break
-        piece = f"\n=== {n} ===\n{redact(read(n) or '')[:min(20_000 if edit else 8000, room - 100)]}"
+        piece = f"\n=== {n} ===\n{redact(read(n) or '')[:min(max(20_000 if edit else 8000, limit // 4), room - 100)]}"
         parts.append(piece)
         room -= len(piece)
     return "\n".join(parts)

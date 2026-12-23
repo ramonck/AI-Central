@@ -191,7 +191,7 @@ def work(server, c, programs, t, p):
     if blind and status == "done":
         if t["edit"] and "\n=======" in text:
             status, text, _, _ = save_edits(project["folder"], text)
-        text = redact(text)[:MAX_RESULT]
+        text = (text if t.get("edits") else redact(text))[:MAX_RESULT]  # these edits are compared with the real files on the server
     return status, text, tokens, resets
 
 

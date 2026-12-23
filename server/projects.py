@@ -10,6 +10,8 @@ from orchestrator import computers
 MAX_CONTEXT = 4_000
 MAX_SPEC = 12_000
 ADDRESS = re.compile(r"(https://|git@)[^\s]{3,300}")
+LINK = re.compile(r"(?<![\w.@/-])(?:https?://(?:www\.)?|git@)?github\.com[/:](?!(?:settings|orgs|users|topics|features|marketplace|sponsors|apps|login)/)"
+                  r"([A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100})", re.I)
 
 
 def folders():
@@ -83,6 +85,40 @@ def create(name, repo, context=""):
         made = insert("INSERT INTO projects(name,repo,context,created,push) VALUES(?,?,?,?,?)", name, repo, context.strip(), time.time(), push)
         github.announce()
         return made
+
+
+def free_name(base):
+    name, n = base, 1
+    while find(name) or name in folders():
+        n += 1
+        name = f"{base} {n}"
+    return name
+
+
+def linked(text, name=None):
+    """The project a request is for, by the GitHub address the owner wrote in it. A project that already has a repository keeps it.
+    Only for what the owner writes on the page: the address opens a repository with the owner's key."""
+    row, found = find(name), LINK.search(text) if isinstance(text, str) else None
+    if not found or (name and (not row or row["repo"])):
+        return name
+    address = re.sub(r"\.git$", "", found[1].rstrip("."))
+    if row:
+        save(row["id"], address, row["context"] or "")
+        return name
+    repo = github.look(address)["name"]
+    for p in sql("SELECT name, repo FROM projects ORDER BY id"):
+        if (github.name_of(p["repo"]) or "").lower() == repo.lower():
+            return p["name"]
+    name = free_name(repo.split("/")[1][:50])
+    create(name, repo)
+    return name
+
+
+def opened(project_id, text):
+    """Did the owner just give this project its repository? Then there are files to look at."""
+    before = by_id(project_id)
+    linked(text, before["name"])
+    return by_id(project_id)["repo"] != before["repo"]
 
 
 def save(project_id, repo, context):

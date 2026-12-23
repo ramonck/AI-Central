@@ -213,6 +213,10 @@ $('create').onsubmit = async (e) => {
     await refresh();
     go(project_id);
   } catch (x) {
+    if (x.code === 'github_connect' && place === 'new') {
+      $('ownProject').open = true; // the key goes here; the request stays written
+      $('githubKey').focus();
+    }
     $('createError').textContent = why(x);
   }
   $('createGo').disabled = false;
