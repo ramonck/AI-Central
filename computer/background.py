@@ -203,9 +203,9 @@ def start():
             details += "\n".join(line for line in launchctl("print", f"{domain}/{LABEL}").stdout.splitlines() if re.search("state =|exit|runs =", line))
         sys.exit(say("stuck") + details)
     # the worker's first line says which AIs and projects it found, or what is wrong
-    wait_for(lambda: log.exists() and log.stat().st_size > seen, 40)
+    wait_for(lambda: log.exists() and log.stat().st_size != seen, 40)
     print(say("on"))
-    show_log(3)
+    show_log(3, seen)  # an old failure would look new
 
 
 def stop():
@@ -216,10 +216,12 @@ def stop():
         (HOME / "stop").unlink(missing_ok=True)
 
 
-def show_log(lines=30):
+def show_log(lines=30, since=0):
+    """The end of the log, leaving out its first `since` bytes, unless it was started over in between."""
     log = HOME / "log.txt"
     if log.exists():
-        print("\n".join(log.read_text("utf-8", "replace").splitlines()[-lines:]))
+        text = log.read_bytes()
+        print("\n".join(text[since if since <= len(text) else 0:].decode("utf-8", "replace").splitlines()[-lines:]))
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["run"]:

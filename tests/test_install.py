@@ -106,8 +106,12 @@ class Install(common.Base):
         self.assertEqual(second.returncode, 0)
         self.assertIn("is running", self.install("status"))
 
-        # changing settings: Enter keeps address, token and projects
+        # changing settings: Enter keeps address, token and projects. What the log said before stays out of the answer
+        with open(b.HOME / "log.txt", "a", encoding="utf-8") as f:
+            f.write("Task #8: failed\n")
         out = self.install(answers=("3", "", "", ""))
+        self.assertNotIn("Task #8", out)
+        self.assertIn("Worker running", out)
         self.assertIn("Projects: My-site", out)
         self.assertIn("Installed", out)
 
