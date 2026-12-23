@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import tables
 import vault
 
 HERE = Path(__file__).resolve().parent
@@ -28,16 +29,15 @@ VALID_MODEL = re.compile(r"^[A-Za-z0-9~@][A-Za-z0-9._:/@-]{0,100}$")
 
 OFFLINE_AFTER = 120
 
-# Columns with private text. Triggers encrypt them on every write and `sql` decrypts them on read, so the rest of the code
-# sees normal text. In SQL never compare, search or measure these columns.
+# Private text: triggers encrypt it on write and `sql` decrypts it on read. In SQL never compare, search or measure these columns.
 SECRET = {
-    "tasks": ("prompt", "context", "result", "files", "patch", "action", "run", "notes", "criteria"),
+    "tasks": ("prompt", "context", "result", "files", "patch", "action", "run", "notes", "criteria", "rules"),
     "schedules": ("prompt",),
-    "projects": ("context", "spec"),
+    "projects": ("context", "spec", "ready"),
     "history": ("text",),
     "messages": ("text",),
     "creations": ("title", "request", "question", "analysis", "research_ask", "research", "prototype", "findings", "spec", "evals", "tests", "result",
-                  "report", "notes", "check_notes"),
+                  "report", "notes", "check_notes", "parts"),
     "github": ("token",),
     "channels": ("idea", "story", "style", "characters"),
     "episodes": ("script", "notes", "problem", "links"),
@@ -148,56 +148,8 @@ def prepare(unlock):
       PRAGMA cache_spill=OFF;
       PRAGMA cache_size=-256;
       PRAGMA temp_store=MEMORY;
-      CREATE TABLE IF NOT EXISTS tasks(
-        id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, prompt TEXT, context TEXT, edit INTEGER, computer TEXT,
-        origin TEXT, status TEXT, stage TEXT DEFAULT 'do', executor TEXT, action TEXT, result TEXT, cancel INTEGER DEFAULT 0,
-        created REAL, started REAL, finished REAL, beat REAL, kind TEXT, level TEXT, ai TEXT, pinned INTEGER,
-        review INTEGER, reviewer TEXT, urgent INTEGER, schedule INTEGER, files TEXT, cost REAL DEFAULT 0, tokens INTEGER DEFAULT 0,
-        live INTEGER DEFAULT 0);
-      CREATE TABLE IF NOT EXISTS ais(name TEXT PRIMARY KEY, via TEXT, model TEXT, kinds TEXT, priority INTEGER,
-        enabled INTEGER, level TEXT, provider TEXT, paid INTEGER, paused_until REAL DEFAULT 0,
-        price_in REAL, price_out REAL);
-      CREATE TABLE IF NOT EXISTS providers(name TEXT PRIMARY KEY, url TEXT, key TEXT);
-      CREATE TABLE IF NOT EXISTS schedules(
-        id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, prompt TEXT, kind TEXT, level TEXT, ai TEXT, review INTEGER,
-        edit INTEGER, computer TEXT, frequency TEXT, day TEXT, hour TEXT, enabled INTEGER, next REAL);
-      CREATE TABLE IF NOT EXISTS projects(
-        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, repo TEXT, context TEXT, spec TEXT, version INTEGER DEFAULT 0, created REAL);
-      CREATE TABLE IF NOT EXISTS history(
-        id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER, task_id INTEGER, kind TEXT, author TEXT, text TEXT, created REAL);
-      CREATE TABLE IF NOT EXISTS github(login TEXT, token TEXT);
-      CREATE INDEX IF NOT EXISTS history_project ON history(project_id, id);
-      CREATE TABLE IF NOT EXISTS tokens(name TEXT PRIMARY KEY, type TEXT, hash TEXT);
-      CREATE TABLE IF NOT EXISTS computers(name TEXT PRIMARY KEY, projects TEXT, vias TEXT, beat REAL);
-      CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
-      CREATE TABLE IF NOT EXISTS spending(month TEXT PRIMARY KEY, dollars REAL);
-      CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, task INTEGER, at REAL, sender TEXT, receiver TEXT,
-        type TEXT, text TEXT, model TEXT, tokens INTEGER, cost REAL, seconds REAL);
-      CREATE INDEX IF NOT EXISTS messages_task ON messages(task);
-      CREATE TABLE IF NOT EXISTS creations(
-        id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER, own INTEGER, title TEXT, request TEXT, question TEXT, asks INTEGER DEFAULT 0, urgent INTEGER,
-        type TEXT, level TEXT, stage TEXT, status TEXT, task INTEGER, wait TEXT, tries INTEGER DEFAULT 0, rounds INTEGER DEFAULT 0, runs INTEGER DEFAULT 0,
-        analysis TEXT, research_ask TEXT, research TEXT, prototype_ask TEXT, prototype TEXT, findings TEXT, spec TEXT, evals TEXT, tests TEXT, result TEXT,
-        report TEXT, notes TEXT, verify TEXT, check_notes TEXT, author TEXT, cost REAL DEFAULT 0, tokens INTEGER DEFAULT 0, created REAL, updated REAL, finished REAL);
-      CREATE TABLE IF NOT EXISTS quotas(ai TEXT, span TEXT, used REAL, resets REAL, PRIMARY KEY(ai, span));
-      CREATE TABLE IF NOT EXISTS usage(day TEXT, ai TEXT, calls INTEGER, tokens INTEGER, cost REAL, unpriced INTEGER, PRIMARY KEY(day, ai));
-      CREATE TABLE IF NOT EXISTS channels(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, idea TEXT, story TEXT, style TEXT, characters TEXT,
-        format TEXT, language TEXT, serial INTEGER, scenes INTEGER, kids INTEGER, frequency TEXT, day TEXT, hour TEXT, accounts TEXT,
-        enabled INTEGER, next REAL, created REAL);
-      CREATE TABLE IF NOT EXISTS episodes(id INTEGER PRIMARY KEY AUTOINCREMENT, channel INTEGER, number INTEGER, trial INTEGER, due REAL,
-        stage TEXT, task INTEGER, tries INTEGER DEFAULT 0, remakes INTEGER DEFAULT 0, retry REAL DEFAULT 0, script TEXT, notes TEXT, file TEXT,
-        links TEXT, cost REAL DEFAULT 0, unseen INTEGER DEFAULT 0, problem TEXT, created REAL, finished REAL);
-      CREATE TABLE IF NOT EXISTS accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, network TEXT, who TEXT, name TEXT, keys TEXT, problem TEXT);
-    """)
-    for table, column in (  # columns added after the first version
-            ("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT"), ("tasks", "live INTEGER DEFAULT 0"), ("tasks", "saved INTEGER DEFAULT 0"),
-            # quality: verify is ok, fixed, auto (free checks only), doubt or NULL (not checked); rounds counts corrections
-            ("tasks", "verify TEXT"), ("tasks", "notes TEXT"), ("tasks", "rounds INTEGER DEFAULT 0"), ("tasks", "recalled INTEGER DEFAULT 0"),
-            ("tasks", "criteria TEXT"), ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0"),  # both also inside cost and tokens
-            ("tasks", "project_id INTEGER"), ("tasks", "purpose TEXT"), ("tasks", "chat INTEGER DEFAULT 0"), ("tasks", "run TEXT"),
-            ("tasks", "creation INTEGER"), ("tasks", "step TEXT"),  # a stage of a creation
-            ("tasks", "shared INTEGER"), ("tasks", "delivered INTEGER DEFAULT 0"),  # a request in a project of another person
-            ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"), ("ais", "price_in REAL"), ("ais", "price_out REAL")):
+    """ + tables.TABLES)
+    for table, column in tables.COLUMNS:
         if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
             sql(f"ALTER TABLE {table} ADD COLUMN {column}")
     if not one("SELECT 1 FROM settings WHERE key='seeded'"):
@@ -233,7 +185,7 @@ def protect():
                 changed += db.execute(f"{sealed} WHERE {in_the_open('')}").rowcount
             # the permanent record of a project writes itself, whatever path a task takes
             for name, body in (
-                    ("history_request", """AFTER INSERT ON tasks WHEN NEW.project_id IS NOT NULL AND COALESCE(NEW.purpose,'') NOT IN ('build','create')
+                    ("history_request", """AFTER INSERT ON tasks WHEN NEW.project_id IS NOT NULL AND COALESCE(NEW.purpose,'') NOT IN ('build','create','tidy')
                       BEGIN INSERT INTO history(project_id,task_id,kind,author,text,created)
                       VALUES(NEW.project_id,NEW.id,'request',NEW.origin,NEW.prompt,NEW.created); END"""),
                     ("history_answer", """AFTER UPDATE OF status ON tasks WHEN NEW.project_id IS NOT NULL AND NEW.finished IS NOT NULL

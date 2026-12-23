@@ -4,13 +4,14 @@ import re
 import time
 
 import history
+import parallel
 import projects
 import spec
 from core import Refused, insert, lock, one, sql
 from created import IN_BROWSER, find, scorecard, to_run
 from pages import clean_report, page_in, tests_in
 from stages import ALONE, PAGES, material, may_edit
-from tasks import MAX_PROMPT, cancel_task, create_task
+from tasks import MAX_PROMPT, create_task
 
 TRIES, MAX_ASKS, MAX_ACTIVE = 3, 2, 10
 TRIAL_SECONDS = 180  # a prototype helps the spec, but a missing browser must not hold it
@@ -49,6 +50,10 @@ def ask(c):
     project = projects.by_id(c["project_id"])
     prompt, extra, options = material(c, project)
     kind, files = options.pop("kind"), options.pop("files")
+    if c["stage"] == "build" and c["parts"]:  # several AIs at once; if that fails, one of them goes on from there
+        task = parallel.build(prompt, project["name"], json.loads(c["parts"]), kind=kind, urgent=bool(c["urgent"]), origin="creation", purpose="create",
+                              creation=c["id"], step=c["stage"], **options)  # the spec goes with each part by itself
+        return put(c, task=task, parts=None, wait=None)
     # an AI that cannot take code, search the web or open the files may still do it as text
     tries = [(kind, files)] + ([] if options.get("edit") else [("text", files), ("text", False)])
     for i, (kind, files) in enumerate(tries):
@@ -126,6 +131,7 @@ def after_prototype(c, t):
 def after_spec(c, t):
     text, _, tail = re.sub(r"\r", "", t["result"]).rpartition("EVALS")
     page = c["type"] in PAGES
+    text, parts = parallel.cut_parts(text) if c["type"] == "folder" else (text, [])
     evals = [{"id": f"E{n}", "how": "test" if page and how.lower().startswith("t") else "review", "text": what.strip()[:400]}
              for n, how, what in re.findall(r"^[\W_]*E(\d{1,2})\W+(test|review)\b\W*(.+)$", tail, re.M | re.I)][:12]
     if not evals or not text.strip(" #*_\n"):
@@ -134,7 +140,7 @@ def after_spec(c, t):
     if len(whole) > projects.MAX_SPEC:
         return again(c, f"The spec is too long. Limit: {projects.MAX_SPEC} characters.")
     spec.accept(c["project_id"], whole, author=t["ai"])
-    go(c, "tests" if any(e["how"] == "test" for e in evals) else "build", spec=whole, evals=json.dumps(evals), tests=None)
+    go(c, "tests" if any(e["how"] == "test" for e in evals) else "build", spec=whole, evals=json.dumps(evals), tests=None, parts=json.dumps(parts) if parts else None)
 
 
 def after_tests(c, t):
@@ -184,7 +190,8 @@ def step(c):
         t = one("SELECT * FROM tasks WHERE id=?", c["task"])
         if t and not t["finished"]:
             return
-        put(c, task=None, cost=c["cost"] + (t["cost"] or 0 if t else 0), tokens=c["tokens"] + (t["tokens"] or 0 if t else 0))
+        cost, tokens = parallel.used(t) if t else (0, 0)
+        put(c, task=None, cost=c["cost"] + cost, tokens=c["tokens"] + tokens)
         c = find(c["id"])
         if t and t["status"] == "cancelled":
             return put(c, status="cancelled", finished=time.time())
@@ -280,7 +287,7 @@ def cancel(creation_id):
         if c["status"] in ("running", "question"):
             put(c, status="cancelled", finished=time.time(), task=None)
             if c["task"]:
-                cancel_task(c["task"])
+                parallel.cancel(c["task"])
 
 
 def act(what, d):

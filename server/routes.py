@@ -1,8 +1,6 @@
 """HTTP: connector port, web interface API, login and worker endpoints."""
 import json
 import re
-import time
-from datetime import datetime
 from http.server import BaseHTTPRequestHandler
 
 import created
@@ -12,24 +10,24 @@ import github
 import history
 import media
 import networks
+import optimize
 import people
 import projects
 import sharing
 import spec
 import studio
 from api import test_api
-from core import Gone, HERE, Refused, TZ, acting, one, setting, sql
-from costs import cap, costs, record_quota, spent
+from core import Gone, HERE, Refused, acting, one, sql
+from costs import record_quota
 from mcp import answer_mcp
-from orchestrator import computers, explain, plan
+from orchestrator import explain, plan
 from providers import PRESETS
-from rates import rate
-from schedules import change_schedule, list_schedules
+from schedules import change_schedule
 from signin import SignIn
-from tasks import cancel_task, delete_project, find_task, housekeeping, new_chat
-from team import ais, connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
+from tasks import cancel_task, delete_project, find_task, new_chat
+from team import connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
 from pages import SANDBOX
-from waiting import waiting
+from state import state
 from workers import heartbeat, locate, next_task, report
 
 
@@ -134,24 +132,7 @@ class WebHandler(SignIn, Handler):
             made = created.page_at(self.path)
             return self.send(200, made.encode(), "text/html", [("Content-Security-Policy", SANDBOX)]) if made else self.fail(404, "not_found", "not found")
         if self.path == "/api/state":
-            housekeeping()
-            columns = "id,project,prompt,edit,origin,status,stage,executor,action,cancel,created,finished,kind,level,ai,reviewer,cost,tokens,cut,"\
-                      "project_id,shared,purpose,chat,creation,step,started,live,review,verify,notes,rounds,saved,check_cost,check_tokens,"\
-                      "(SELECT MAX(id) FROM messages WHERE task=tasks.id) said,"\
-                      "EXISTS(SELECT 1 FROM messages WHERE task=tasks.id AND cost IS NULL AND tokens>0) unpriced"
-            start = datetime.now(TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
-            m = one("SELECT COUNT(*) n, COALESCE(SUM(cost=0 AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.task=tasks.id AND m.cost IS NULL AND m.tokens>0)),0) s, "
-                    "COALESCE(SUM(tokens),0) t, COALESCE(SUM(check_tokens),0) ct, COALESCE(SUM(check_cost),0) cc FROM tasks WHERE status='done' AND created>=?", start)
-            schedules = [dict(s, plan=s["plan"] and explain(s["plan"])) for s in list_schedules()]
-            tasks = [dict(t) for t in sql(f"SELECT {columns} FROM tasks WHERE chat<2 ORDER BY id DESC LIMIT 60")]
-            for t in tasks:
-                t["waiting"] = waiting(find_task(t["id"])) if t["status"] == "queued" else None
-            return self.send(200, {
-                "now": time.time(), "computers": [c for c in computers() if c["name"] != github.HERE], "ais": ais(), "schedules": schedules,
-                "tasks": tasks, "costs": costs(), "me": people.me(), "shared": sharing.mine(), "projects": projects.overview(), "creations": created.overview(),
-                "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
-                "demo": setting("demo") == "1", "spent": spent(), "cap": cap(), "dollar": rate(),
-                "channels": channels.state(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
+            return self.send(200, state())
         m = re.fullmatch(r"/api/talk/(\d{1,12})", self.path)
         if m:
             return self.send(200, {"messages": [dict(r) for r in sql("SELECT * FROM messages WHERE task=? ORDER BY id LIMIT 200", int(m[1]))]})
@@ -178,7 +159,7 @@ class WebHandler(SignIn, Handler):
 
     def project(self, project_id, before):
         entries = history.timeline(project_id, before)
-        return {"history": entries} if before else dict(projects.by_id(project_id), history=entries, draft=spec.pending(project_id), guests=sharing.guests(project_id))
+        return {"history": entries} if before else dict(optimize.view(project_id), history=entries, draft=spec.pending(project_id), guests=sharing.guests(project_id))
 
     def do_POST(self):
         if self.path.startswith("/worker/"):
@@ -239,6 +220,8 @@ class WebHandler(SignIn, Handler):
             return {"id": projects.create(d.get("name"), d.get("repo"), d.get("context", ""))}
         elif self.path == "/api/project/save":
             projects.save(d.get("id"), d.get("repo"), d.get("context", ""))
+        elif self.path == "/api/project/prepare":
+            optimize.act(d.get("what"), d.get("id"))
         elif self.path == "/api/project/delete":
             delete_project(d.get("id"))
         elif self.path == "/api/spec":
@@ -295,7 +278,7 @@ class WebHandler(SignIn, Handler):
 
     def serve(self, pc, d):
         if self.path == "/worker/next":
-            task = next_task(pc, d.get("projects"), d.get("vias"))
+            task = next_task(pc, d.get("projects"), d.get("vias"), d.get("slots"), d.get("can"))
             return {"task": task, "page": creation.next_page() if d.get("browser") is True and not task else None}
         if self.path == "/worker/ran":
             return creation.act("/ran", d)
@@ -303,6 +286,8 @@ class WebHandler(SignIn, Handler):
             return {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))}
         if self.path == "/worker/locate":
             return {"places": locate(pc, d.get("id"), d.get("map"))}
+        if self.path == "/worker/chore":
+            return optimize.received(d.get("id"), d.get("found"))
         if self.path == "/worker/report":
             record_quota("claude", d.get("quota"))
             report(pc, d.get("id"), d.get("status"), d.get("result", ""), d.get("tokens", 0), d.get("resets"),

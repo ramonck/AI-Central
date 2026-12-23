@@ -30,7 +30,7 @@ def guess_level(prompt, kind):
 def computers():
     now = time.time()
     return [{"name": c["name"], "online": now - c["beat"] < OFFLINE_AFTER, "projects": json.loads(c["projects"]),
-             "vias": json.loads(c["vias"])} for c in sql("SELECT * FROM computers ORDER BY name")]
+             "vias": json.loads(c["vias"]), "slots": c["slots"] or 1, "can": (c["can"] or "").split()} for c in sql("SELECT * FROM computers ORDER BY name")]
 
 
 def choose(kind, level, project=None, computer=None, ai=None, exclude=None, urgent=False, created=None, edit=False):

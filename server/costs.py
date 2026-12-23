@@ -2,7 +2,7 @@
 import time
 from datetime import datetime
 
-from core import TZ, one, setting, sql
+from core import TZ, insert, lock, one, setting, sql
 
 
 def month():
@@ -16,6 +16,27 @@ def spent():
 
 def cap():
     return float(setting("cap", "5"))
+
+
+def reserve(ai, characters):
+    """Set aside what a pay-per-use answer may cost, so that calls made at the same time cannot pass the cap together.
+    Returns an id for `release`, or None when it must wait for the others. An AI with no known price waits for all of them."""
+    with lock:
+        now = time.time()
+        sql("DELETE FROM holds WHERE at<?", now - 900)
+        held = one("SELECT SUM(dollars) d FROM holds")["d"] or 0
+        room = cap() - spent()
+        if ai["price_in"] is not None:
+            guess = (characters / 3 * ai["price_in"] + 8000 * ai["price_out"]) / 1e6
+        else:
+            guess = one("SELECT MAX(cost) c FROM messages WHERE sender=?", ai["name"])["c"] or room
+        if held and held + guess > room:
+            return None
+        return insert("INSERT INTO holds(dollars,at) VALUES(?,?)", guess, now)
+
+
+def release(hold):
+    sql("DELETE FROM holds WHERE id=?", hold)
 
 
 def price(usage, paid, price_in=None, price_out=None):

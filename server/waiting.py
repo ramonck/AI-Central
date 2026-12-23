@@ -2,13 +2,18 @@
 import time
 
 from core import Refused, one, sql
+from api import AT_ONCE
 from costs import cap, spent
 from orchestrator import WAIT, choose, computers
+from parallel import held
 from team import known_ai
 
 
 def waiting(t):
     """Why a queued task has not started, as a code the interface translates; None when it is about to start."""
+    first = held(t)
+    if first:
+        return {"code": first}
     reviewing = t["stage"] == "review"
     name, project = t["reviewer"] if reviewing else t["ai"], None if reviewing else t["project"]
     ai = one("SELECT * FROM ais WHERE name=?", name)
@@ -20,15 +25,15 @@ def waiting(t):
     if not applying and ai["via"] == "api" and (not project or t["files"] is not None):
         if ai["paid"] and spent() >= cap():
             return {"code": "cap", "ai": name}
-        return {"code": "turn", "ai": name} if one("SELECT 1 FROM tasks WHERE status='running' AND executor IS NULL") else None
+        return {"code": "turn", "ai": name} if one("SELECT COUNT(*) n FROM tasks WHERE status='running' AND executor IS NULL")["n"] >= AT_ONCE else None
     able = [c for c in computers() if (applying or ai["via"] == "api" or ai["via"] in c["vias"]) and (reviewing or t["computer"] in (None, c["name"]))
             and (not project or any(p["name"] == project and (p["edit"] or not t["edit"]) for p in c["projects"]))]
     if not able:
         return {"code": "no_computer", "ai": name}
     awake = [c["name"] for c in able if c["online"]]
     if awake:
-        busy = {r["executor"] for r in sql("SELECT executor FROM tasks WHERE status='running'")}
-        return {"code": "turn", "ai": name} if busy.issuperset(awake) else None
+        busy = {r["executor"]: r["n"] for r in sql("SELECT executor, COUNT(*) n FROM tasks WHERE status='running' GROUP BY executor")}
+        return {"code": "turn", "ai": name} if all(busy.get(c["name"], 0) >= c["slots"] for c in able if c["online"]) else None
     out = {"code": "offline", "ai": name, "computers": [c["name"] for c in able]}
     if not applying and not ai["paid"] and (t["review"] if reviewing else not t["pinned"]):  # after WAIT, choose() may hand it to a pay-per-use AI
         try:

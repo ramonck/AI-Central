@@ -52,7 +52,7 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
     project, computer, context = folder(project, edit) if files else None, computer or None, ""
     check(project, prompt, edit, computer)
     if row:
-        context = context_for(row, prompt, past=parent is None and not creation)
+        context = "" if purpose == "tidy" else context_for(row, prompt, past=parent is None and not creation)
     elif chat and parent is None:
         context = chat_context()
     if parent is not None:  # follow-up: carry a short, capped context instead of the whole history
@@ -75,7 +75,7 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
             "project_id,purpose,run,chat,criteria,creation,step) VALUES(?,?,?,?,?,?,'queued',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             project, prompt.strip(), context, int(edit), computer, origin, time.time(), kind, p["level"], p["ai"], int(bool(ai)),
             int(review), p["reviewer"], int(urgent), schedule, row and row["id"], purpose, run, int(not row and origin in ("web", "connector")), criteria, creation, step)
-        say(task_id, OWNER, CENTRAL, "ask", prompt.split("\n\nREQUEST:\n", 1)[-1] if creation else prompt.strip())
+        say(task_id, *((CENTRAL, p["ai"]) if purpose == "tidy" else (OWNER, CENTRAL)), "ask", prompt.split("\n\nREQUEST:\n", 1)[-1] if creation else prompt.strip())
         say(task_id, CENTRAL, p["ai"], "assign", p["level"], model_for(p["ai"], p["level"]))
         return task_id, p
 
@@ -163,7 +163,7 @@ def new_chat():
 def erase(ids):
     """Remove every text of these tasks. The rows stay for a while, only with numbers, so that the costs add up."""
     for i in ids:
-        sql("UPDATE tasks SET chat=3, prompt='', context=NULL, result=NULL, files=NULL, patch=NULL, action=NULL, run=NULL, notes=NULL, criteria=NULL WHERE id=?", i)
+        sql("UPDATE tasks SET chat=3, prompt='', context=NULL, result=NULL, files=NULL, patch=NULL, action=NULL, run=NULL, notes=NULL, criteria=NULL, rules=NULL WHERE id=?", i)
         sql("DELETE FROM messages WHERE task=?", i)
 
 
@@ -173,6 +173,7 @@ def delete_project(project_id):
     with lock:
         erase([t["id"] for t in sql("SELECT id FROM tasks WHERE project_id=?", project_id)])
         sql("DELETE FROM tasks WHERE project_id=?", project_id)  # a computer still working on one is told to stop
+        sql("DELETE FROM chores WHERE project_id=?", project_id)
         sql("DELETE FROM creations WHERE project_id=?", project_id)
         sql("DELETE FROM history WHERE project_id=?", project_id)
         sql("DELETE FROM schedules WHERE project=?", row["name"])

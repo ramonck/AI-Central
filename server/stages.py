@@ -4,6 +4,7 @@ import json
 import history
 import projects
 from orchestrator import computers
+from parallel import ASK_PARTS
 
 PAGES = {"app", "animation", "drawing", "video"}  # video: an animated page. A real video file would be made in creation.after_spec
 ALONE = "Nobody can answer questions now: decide yourself what is missing and write it down as an assumption."
@@ -28,7 +29,7 @@ research and what the prototype showed. At most 80 lines of Markdown, in the lan
 content or behaviour in detail{ids}, assumptions. {alone}
 End with the line EVALS: and 4 to 10 lines that decide if the result is right, each one specific and checkable by itself, in this format:
 E1 [{kinds}] what must be true
-{kinds_help}""",
+{kinds_help}{parts}""",
     "tests": """The page does not exist yet. Write its tests from the spec, one or more for each of these evals:
 {evals}
 Plain JavaScript that runs inside the finished page after it loads. Available: check('E1: name', async () => {{ throw or return false when wrong }}) and \
@@ -83,7 +84,7 @@ def material(c, project):
     elif stage == "spec":
         words = SAY[stage].format(
             alone=ALONE, ids=", and the id of every element and the name of every global function that tests will use" if page else "", kinds="test or review" if page else "review",
-            kinds_help="[test]: JavaScript in the page can prove it. [review]: only a reader can judge it." if page else "")
+            kinds_help="[test]: JavaScript in the page can prove it. [review]: only a reader can judge it." if page else "", parts="\nBefore the line EVALS: " + ASK_PARTS if c["type"] == "folder" else "")
         more = {"Analysis": c["analysis"], "Research": c["research"], "What the prototype showed when it ran": c["findings"],
                 "Prototype": (c["prototype"] or "")[:12_000], "Current version": (c["result"] or "")[:12_000]}
         options.update(level=c["level"], criteria="It covers everything the owner asked and invents no obligation. Its evals together prove the request was met, and each can be checked.")

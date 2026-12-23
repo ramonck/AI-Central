@@ -10,6 +10,7 @@ import core
 import created
 import creation
 import history
+import parallel
 import projects
 import team
 import workers
@@ -227,6 +228,42 @@ class Creation(Base):
         workers.report("pc", t["id"], "done", "OK", 10)
         creation.advance()
         self.assertEqual(self.row(c)["status"], "done")
+
+    def test_several_ais_build_the_parts_at_the_same_time(self):
+        team.enable_ai("Claude", True)
+        team.enable_ai("Solo", False)
+        take = lambda: workers.next_task("pc", PROJECTS, ["claude"], 3)
+        take()
+        parts = "PARTS:\n1. Carrinho | files: cart.py | after: -\n2. Frete | files: frete.py | after: -\n\n"
+        for ending in ("done", "failed"):
+            c = creation.start("Crie um carrinho", "site")
+            for text in (analysis(type="folder"), DOC_SPEC.replace("EVALS", parts + "EVALS", 1), "OK"):
+                creation.advance()
+                t = take()
+                workers.report("pc", t["id"], "done", text, 10)
+            self.assertIn("add a line PARTS:", self.task(t["id"])["prompt"])
+            creation.advance()
+            self.assertNotIn("PARTS", self.row(c)["spec"])
+            a, b = take(), take()  # both at once, and the last look waits for them
+            self.assertIn("only this part: Carrinho", a["prompt"])
+            self.assertIn("only this part: Frete", b["prompt"])
+            self.assertIsNone(take())
+            workers.report("pc", a["id"], "done", "Feito", 10, diff="+a", tested=True)
+            workers.report("pc", b["id"], ending, "Feito", 10, diff="+b", tested=True)
+            parallel.advance()
+            creation.advance()
+            whole = take()
+            if ending == "done":
+                self.assertIn("- Frete: frete.py", whole["prompt"])
+                workers.report("pc", whole["id"], "done", "Tudo certo", 10, diff="", tested=True)
+                self.assertIn("E1 Explica o preço", take()["prompt"])  # the evals are checked on the whole
+                workers.report("pc", whole["id"], "done", "OK", 10)
+                creation.advance()
+                self.assertEqual((self.row(c)["status"], self.row(c)["tokens"]), ("done", 70))
+            else:  # one AI goes on from what is there
+                self.assertIn("part 2 did not finish", whole["prompt"])
+                self.assertNotIn("only this part", whole["prompt"])
+                creation.cancel(c)
 
     def test_texts_are_encrypted_and_leave_with_the_project(self):
         c = creation.start("Um segredo de café")
