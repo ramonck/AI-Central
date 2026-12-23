@@ -3,6 +3,7 @@ import time
 from datetime import datetime
 
 from core import TZ, insert, lock, one, setting, sql
+from team import PLANS
 
 
 def month():
@@ -73,7 +74,7 @@ def record_quota(via, quota):
 
 def record_quotas(quotas):
     """What a computer read from its programs since its last call. Older workers send nothing."""
-    for via in ("claude", "codex"):
+    for via in PLANS:
         record_quota(via, quotas.get(via) if isinstance(quotas, dict) else None)
 
 

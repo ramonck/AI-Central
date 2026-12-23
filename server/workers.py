@@ -12,7 +12,7 @@ from costs import record_quota, record_quotas, record_usage
 from orchestrator import check_level, locator, model_for, reassess
 from parallel import held
 from talk import CENTRAL, say
-from team import known_ai
+from team import PLANS, known_ai
 from tasks import finish, full_prompt, housekeeping
 
 def next_task(pc, projects, vias, slots=1, can=()):
@@ -33,7 +33,7 @@ def next_task(pc, projects, vias, slots=1, can=()):
 def pick_task(pc, projects, vias, slots, can):
     housekeeping()
     slots, can = slots if type(slots) is int and 1 <= slots <= 8 else 1, [w for w in ("measure", "undo", "rules") if isinstance(can, (list, tuple)) and w in can]
-    vias = [v for v in ("claude", "codex") if isinstance(vias, list) and v in vias]
+    vias = [v for v in PLANS if isinstance(vias, list) and v in vias]
     clean = [{"name": p["name"], "edit": p.get("edit") is True, "share": p.get("share") is True,
               "patch": p.get("patch") is True} for p in projects
              if VALID_NAME.match(str(p.get("name", ""))) or github.name_of(p.get("name"))]

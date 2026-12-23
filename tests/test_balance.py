@@ -5,6 +5,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from common import Base
@@ -245,8 +246,9 @@ class Reading(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         file = Path(folder.name, "program.py")
         file.write_text(PROGRAM % (slow, answer), "utf-8")
-        real = quota.subprocess.Popen
-        patch = mock.patch.object(quota.subprocess, "Popen", lambda cmd, **k: real([sys.executable, str(file)], **k))
+        real = quota.subprocess  # only this file sees the stand-in: on Windows, ending a program needs the real one
+        fake = SimpleNamespace(Popen=lambda cmd, **k: real.Popen([sys.executable, str(file)], **k), PIPE=real.PIPE, DEVNULL=real.DEVNULL)
+        patch = mock.patch.object(quota, "subprocess", fake)
         patch.start()
         self.addCleanup(patch.stop)
 

@@ -84,6 +84,25 @@ def chatgpt(program, off):
     return found
 
 
+def muse_usage(program):
+    """What `muse usage` says, or None. It is also how we know that a subscription answers, and not a key that charges per use."""
+    return talk([program, "usage", "--json"], [], lambda e: "allowance" in e)
+
+
+def muse_plan(program):
+    e = muse_usage(program) or {}
+    return bool(e.get("allowance")) or e.get("reason") == "server_sent_no_usage"  # the second: before the first use in a new window
+
+
+def muse(program):
+    now, found = (muse_usage(program) or {}).get("allowance") or {}, {}
+    for key, span in (("window", "five_hour"), ("weekly", "seven_day")):
+        q = now.get(key)
+        if q and q.get("resetsAtMs"):
+            found[span] = [q["usedPercent"] / 100, seconds(q["resetsAtMs"])]
+    return found
+
+
 class Reader:
     """Reads in the background, so that a slow answer never delays a task."""
 
@@ -93,6 +112,8 @@ class Reader:
             self.ways["claude"] = lambda: claude(programs["claude"])
         if "codex" in programs:
             self.ways["codex"] = lambda: chatgpt(programs["codex"], off)
+        if "muse" in programs:
+            self.ways["muse"] = lambda: muse(programs["muse"])
         self.fresh, self.last, self.next, self.thread = {}, 0, 0, None
 
     def read(self):

@@ -1,4 +1,4 @@
-"""Runs Claude Code or Codex once and reads what it reports: answer, tokens, quota."""
+"""Runs Claude Code, Codex or Muse Code once and reads what it reports: answer, tokens, quota."""
 import json
 import os
 import re
@@ -7,12 +7,12 @@ import threading
 import time
 
 from checks import AI_KEYS, RUNNING, WINDOWS, kill
-from commands import ESCALATE
+from commands import ANSWERS, ESCALATE
 from edits import MAX_RESULT
 from project import describe, redact
 from quota import seconds
 
-QUOTA = re.compile(r"(hit|reached) your (?:\w+ ){0,3}limit|usage limit|out of (?:extra )?(?:usage|credits)", re.I)
+QUOTA = re.compile(r"rate_limit_exceeded|(hit|reached) your (?:\w+ ){0,3}limit|usage limit|out of (?:extra )?(?:usage|credits)", re.I)
 USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 
 
@@ -53,7 +53,7 @@ def run(server, c, t, cmd, folder, prompt):
                 e = json.loads(line)
             except ValueError:
                 continue
-            kind = e.get("type")
+            kind = e.get("type") or e.get("payload_type")
             if kind == "assistant":  # Claude Code
                 m = e.get("message", {})  # one message may arrive in several events with the same usage
                 state["tokens"][m.get("id")] = sum(int((m.get("usage") or {}).get(k) or 0) for k in USAGE)
@@ -82,6 +82,15 @@ def run(server, c, t, cmd, folder, prompt):
             elif kind == "turn.completed":
                 u = e.get("usage") or {}
                 tokens += int(u.get("input_tokens") or 0) + int(u.get("output_tokens") or 0)
+            elif kind == "tool.result":  # Muse Code: it was given no tool
+                state["stop"] = "forbidden"
+                break
+            elif kind == "run.usage":
+                models = (e.get("payload") or {}).get("models") or []
+                tokens += sum(int(m.get(k) or 0) for m in models for k in ("input_tokens", "output_tokens"))
+            elif kind and kind.startswith("run.terminal."):
+                end = e.get("payload") or {}
+                final, failed, error = end.get("text"), kind != "run.terminal.completed", str(end.get("reason") or "")
             elif kind in ("turn.failed", "error"):
                 failed, error = kind == "turn.failed", str(e.get("message") or (e.get("error") or {}).get("message") or "")
         if state["stop"] != "forbidden":
@@ -94,7 +103,7 @@ def run(server, c, t, cmd, folder, prompt):
     reader.join(5)
     check = " If it could edit, check what changed in the project." if t["edit"] and not t.get("copied") else ""
     if state["stop"] == "forbidden":
-        return "failed", "Stopped: Codex tried to use a forbidden tool.", tokens, None
+        return "failed", "Stopped: the AI tried to use a forbidden tool.", tokens, None
     if state["stop"] == "cancelled":
         return "cancelled", "Cancelled." + check, tokens, None
     if state["stop"] == "timeout":
@@ -108,4 +117,4 @@ def run(server, c, t, cmd, folder, prompt):
         return "failed", redact(reason)[:MAX_RESULT], tokens, None
     if ESCALATE in final[:60]:
         return "escalate", "", tokens, None
-    return "done", final if t["via"] == "codex" else redact(final)[:MAX_RESULT], tokens, None  # Codex: execute() redacts after saving edits
+    return "done", final if t["via"] in ANSWERS else redact(final)[:MAX_RESULT], tokens, None  # these: work() redacts after saving edits

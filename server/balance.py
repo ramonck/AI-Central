@@ -1,4 +1,5 @@
 """Spreads the work over the monthly plans, so that all of them last until their limits reset. Plain rules: no AI, no tokens."""
+import json
 import time
 from datetime import datetime, timedelta
 
@@ -60,11 +61,17 @@ def guess(ai, plans, tokens):
     return max(-0.3, min(0.3, tokens.get(ai["name"], 0) / total - 1 / len(plans)))
 
 
+def in_use():
+    """The plans that are enabled and that some computer, or a key, really offers."""
+    offered = {v for c in sql("SELECT vias FROM computers") for v in json.loads(c["vias"])} | {"api"}
+    return [a for a in ais() if a["enabled"] and not a["paid"] and a["via"] in offered]
+
+
 def strains(level=None):
     """{AI: how much it should be spared}, for every plan. 0 is an even pace, negative has room to spare."""
     if not is_on():
         return {}
-    plans, tokens, out = [a for a in ais() if a["enabled"] and not a["paid"]], week_tokens(), {}
+    plans, tokens, out = in_use(), week_tokens(), {}
     for a in plans:
         now = limits(a, level)
         long = [pace(q) for q in now if (length(q["span"]) or 0) > SHORT]
@@ -75,7 +82,7 @@ def strains(level=None):
 
 def view():
     """What the page shows for each plan."""
-    plans, tokens, rows = [a for a in ais() if a["enabled"] and not a["paid"]], week_tokens(), []
+    plans, tokens, rows = in_use(), week_tokens(), []
     for a in plans:
         now = [q for q in sql("SELECT * FROM quotas WHERE ai=? AND resets>? ORDER BY resets", a["name"], time.time())]
         long = [pace(q) for q in now if q["span"] in LENGTHS and length(q["span"]) > SHORT]

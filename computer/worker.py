@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Skynet worker: runs on your Windows, Mac or Linux computer, fetches tasks and calls Claude Code or Codex (ChatGPT).
+"""Skynet worker: runs on your Windows, Mac or Linux computer, fetches tasks and calls Claude Code, Codex (ChatGPT) or Muse Code.
 
 It only makes outgoing connections. Folders and permissions come from this computer's
 config.json: nothing the server sends can widen them.
@@ -17,10 +17,10 @@ from pathlib import Path
 
 from browser import find_browser, test_page
 from checks import RUNNING, kill
-from commands import codex_features
+from commands import codex_features, muse_ready
 from job import chore, execute
 from project import github_name, redact
-from quota import Reader
+from quota import Reader, muse_plan
 
 HERE = Path(__file__).resolve().parent
 CAN = ["measure", "undo", "rules"]  # what this version does besides running AIs
@@ -67,16 +67,19 @@ class Server:
 def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # leaves through `finally`, which ends the AI too
     c = load_config()
-    programs = {v: c.get(v) or shutil.which(v) for v in ("claude", "codex") if c.get(v) is not False}
+    programs = {v: c.get(v) or shutil.which(v) for v in ("claude", "codex", "muse") if c.get(v) is not False}
     programs = {v: path for v, path in programs.items() if path}
     if "codex" in programs:
         c["codex_off"] = codex_features(programs["codex"])
         if c["codex_off"] is None:
             print("Note: this Codex version cannot switch its terminal off, so ChatGPT will not be used.")
             del programs["codex"]
+    if "muse" in programs and not (muse_ready(programs["muse"]) and muse_plan(programs["muse"])):
+        print("Note: Muse Code will not be used. It needs a recent version, signed in with a subscription (muse login), not an API key.")
+        del programs["muse"]
     browser = find_browser(c.get("browser"))
     if not programs and not browser and not any(p["share"] for p in c["projects"].values()):
-        sys.exit("Nothing to do here: install Claude Code or Codex and log in, or mark a project as shared for API AIs.")
+        sys.exit("Nothing to do here: install Claude Code, Codex or Muse Code and log in, or mark a project as shared for API AIs.")
     server, warned, c["reader"] = Server(c), False, Reader(programs, c.get("codex_off"))
     hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": list(programs),
              "browser": bool(browser), "slots": c["parallel"], "can": CAN}
