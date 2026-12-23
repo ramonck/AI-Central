@@ -163,5 +163,8 @@ function draw() {
   );
   placeConnect();
   drawPeople();
+  drawMoving();
+  drawPhone();
+  openWanted();
   fill('ai', [['', t('auto_ai')], ...d.ais.filter((a) => a.enabled).map((a) => [a.name, a.name])]);
 }

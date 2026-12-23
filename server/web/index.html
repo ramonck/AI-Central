@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skynet</title>
 <link rel="icon" href="skynet.svg">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#0e1318">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
@@ -13,6 +15,7 @@
 <link rel="stylesheet" href="people.css">
 <link rel="stylesheet" href="channels.css">
 <link rel="stylesheet" href="nav.css">
+<link rel="stylesheet" href="moving.css">
 </head>
 <body>
 <main>
@@ -41,6 +44,8 @@
     <p id="demo" data-t="demo" hidden></p>
     <p class="error" id="notice" role="status"></p>
     <!-- include account.html -->
+    <!-- include phone.html -->
+    <!-- include moving.html -->
     <div id="columns"><div>
     <section id="projects" data-in="work new">
       <details id="ownProject" hidden><summary data-t="own_project"></summary><form id="newProject">
@@ -71,7 +76,7 @@
           <textarea id="specText" maxlength="12000"></textarea><button type="button" id="saveSpec" data-t="save"></button></details>
         <details><summary data-t="context"></summary><p data-t="context_help"></p>
           <textarea id="contextText" maxlength="4000"></textarea>
-          <div class="actions"><button type="button" id="saveContext" data-t="save"></button><button type="button" id="deleteProject" data-t="delete_project"></button></div></details>
+          <div class="actions"><button type="button" id="saveContext" data-t="save"></button><a class="link" id="takeProject" download="skynet.md" data-t="take"></a><button type="button" id="deleteProject" data-t="delete_project"></button></div></details>
         <details id="historyBox"><summary><span data-t="history"></span> <span id="historyCount"></span></summary>
           <div id="history"></div><button type="button" id="older" data-t="older"></button></details>
         <!-- include share.html -->
@@ -159,6 +164,7 @@
 <script src="text_create.js"></script>
 <script src="text_people.js"></script>
 <script src="text_sharing.js"></script>
+<script src="text_moving.js"></script>
 <script src="ui.js"></script>
 <script src="check.js"></script>
 <script src="lists.js"></script>
@@ -172,6 +178,10 @@
 <script src="nav.js"></script>
 <script src="create.js"></script>
 <script src="people.js"></script>
+<script src="unzip.js"></script>
+<script src="chats.js"></script>
+<script src="moving.js"></script>
+<script src="phone.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

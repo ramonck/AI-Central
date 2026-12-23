@@ -10,10 +10,12 @@ import channels
 import github
 import history
 import media
+import moving
 import networks
 import optimize
 import people
 import projects
+import push
 import sharing
 import spec
 import studio
@@ -28,7 +30,7 @@ from tasks import cancel_task, delete_project, find_task, new_chat
 from team import connect_provider, enable_ai, pin_model, remove_ai, remove_provider, save_ai
 from pages import SANDBOX
 from state import state
-from workers import serve
+from worker_routes import Computers
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -99,14 +101,15 @@ class ConnectorHandler(Handler):
 
 
 # Every file in web/ is public and served as is: add a page file there and link it in index.html.
-TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
+TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp",
+         ".webmanifest": "application/manifest+json"}
 PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'self'; "
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'self'; manifest-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 OPTIONS = ("project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
 
 
-class WebHandler(SignIn, Handler):
+class WebHandler(Computers, SignIn, Handler):
     def do_GET(self):
         file = PAGES.get("index.html" if self.path == "/" else self.path[1:])
         if file:
@@ -139,6 +142,16 @@ class WebHandler(SignIn, Handler):
         if self.path == "/api/providers":  # names only: a saved key never leaves the server
             return self.send(200, {"presets": [{"name": k, "label": label, "key_page": page, "model": model, "local": url.startswith("http:")}
                                                for k, (label, url, page, model) in PRESETS.items()]})
+        if self.path == "/api/news":
+            return self.send(200, dict(push.news(), lang=people.me()["lang"] or "en"))
+        if self.path == "/api/about":
+            return self.send(200, {"text": moving.about(), "push_key": push.public_key()})
+        m = re.fullmatch(r"/api/take/(\d{1,12})", self.path)
+        if m:
+            try:
+                return self.send(200, moving.take(int(m[1])).encode(), "text/markdown", [("Content-Disposition", 'attachment; filename="skynet.md"')])
+            except Refused as e:
+                return self.fail(404, e.code, str(e))
         if self.path == "/api/github":  # the key itself never leaves the server
             try:
                 return self.send(200, github.repositories())
@@ -187,9 +200,9 @@ class WebHandler(SignIn, Handler):
 
     def act(self, d):
         options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}
-        action = people.ACTIONS.get(self.path) or sharing.ACTIONS.get(self.path)
-        if action:
-            return action(d) or {"ok": True}
+        for actions in (people.ACTIONS, moving.ACTIONS, push.ACTIONS, sharing.ACTIONS):
+            if self.path in actions:
+                return actions[self.path](d) or {"ok": True}
         if self.path == "/api/task":
             if d.get("frequency"):
                 options.update(frequency=d["frequency"], hour=d.get("hour"), day=d.get("day"))
@@ -261,19 +274,3 @@ class WebHandler(SignIn, Handler):
         else:
             raise Refused("not_found", "not found")
         return {"ok": True}
-
-    def worker(self):
-        who = self.bearer("computer")
-        if not who:
-            return self.fail(401, "token", "invalid token")
-        d = self.read_json(2_000_000)
-        if d is None:
-            return
-        try:
-            with acting(who[0]):  # a computer serves one person
-                reply = serve(self.path, who[1], d)
-        except Refused as e:
-            return self.fail(400, e.code, str(e))
-        except Gone:
-            return self.fail(401, "token", "invalid token")
-        self.send(200, reply) if reply else self.fail(404, "not_found", "not found")

@@ -1,0 +1,13 @@
+#movingBox form { margin-bottom: 20px }
+#movingBox h3, #phoneBox h3 { margin: 0 0 6px; font-size: 17px }
+#movingBox p:not(.error) { margin: 0 0 12px }
+#movingBox a { display: inline-block; padding: 6px 0; margin-right: 20px }
+#chatList { max-height: 46vh; overflow: auto; margin-bottom: 14px; background: var(--bg) }
+#chatList label { margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--line); min-height: 48px }
+#chatList label:last-child { border: 0 }
+#chatList label > span { min-width: 0; overflow-wrap: anywhere }
+#aboutText { min-height: 180px; margin: 12px 0 }
+#phoneBox { margin-top: 20px }
+#phoneBox .actions { margin: 10px 0 }
+#takeProject { align-self: center; padding: 8px 4px }
+#phoneBox { max-width: 760px }

@@ -2,13 +2,12 @@
 import json
 import time
 
-import creation
 import github
 import optimize
 from api import ask_api
 from balance import full_until
 from core import Refused, VALID_NAME, lock, one, sql
-from costs import record_quota, record_quotas, record_usage
+from costs import record_quota, record_usage
 from orchestrator import check_level, locator, model_for, reassess
 from parallel import held
 from talk import CENTRAL, say
@@ -154,26 +153,3 @@ def report(pc, task_id, status, result="", tokens=0, resets=None, problems="", d
         reassess()
         if one_model and not full_until(known_ai(ai), check_level(t) if reviewing else t["level"]):
             sql("UPDATE ais SET paused_until=? WHERE name=?", resets, ai)  # it was another model than expected: do not run in circles
-
-
-REPORT = ("result", "tokens", "resets", "problems", "diff", "tested", "untouched", "limit")
-
-
-def serve(path, pc, d):
-    """The /worker/ addresses. None: there is no such address."""
-    if path == "/worker/next":
-        record_quotas(d.get("quotas"))
-        task = next_task(pc, d.get("projects"), d.get("vias"), d.get("slots"), d.get("can"))
-        return {"task": task, "page": creation.next_page() if d.get("browser") is True and not task else None}
-    if path == "/worker/ran":
-        return creation.act("/ran", d)
-    if path == "/worker/beat":
-        return {"cancel": heartbeat(pc, d.get("id"), d.get("action"), d.get("tokens"))}
-    if path == "/worker/locate":
-        return {"places": locate(pc, d.get("id"), d.get("map"))}
-    if path == "/worker/chore":
-        return optimize.received(d.get("id"), d.get("found"))
-    if path == "/worker/report":
-        record_quota("claude", d.get("quota"))
-        report(pc, d.get("id"), d.get("status"), **{k: d[k] for k in REPORT if k in d})
-        return {"ok": True}
