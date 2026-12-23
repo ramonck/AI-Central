@@ -13,14 +13,16 @@ async function refresh() {
   clearTimeout(timer);
   try {
     data = await api('/api/state');
+    data.got = performance.now();
     show(true);
     await loadPresets();
     $('notice').textContent = '';
-    const { now, ...rest } = data,
+    const { now, got, ...rest } = data,
       key = JSON.stringify(rest) + Math.floor(now / 60) + lang;
     if (key !== last && !document.activeElement?.closest('.actions select')) {
       last = key;
       draw();
+      await syncTalk();
     }
   } catch (e) {
     if (!$('login').hidden) return;
@@ -100,7 +102,10 @@ $('lang').onchange = () => {
   } catch {}
   translate();
   drawConnect();
-  if (data) draw();
+  if (data) {
+    draw();
+    syncTalk();
+  }
   preview();
 };
 document.addEventListener('visibilitychange', () => {

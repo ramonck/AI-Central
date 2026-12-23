@@ -2,9 +2,10 @@
 import time
 
 from core import LEVELS, Refused, lock, one, sql
-from costs import cap, month, spent
+from costs import cap, month, price, record_usage, spent
 from orchestrator import choose, reassess
 from providers import MAX_SECONDS, ApiError, chat
+from talk import CENTRAL, say
 from tasks import finish, full_prompt
 
 ESCALATE = "NEED_STRONGER_MODEL"
@@ -23,14 +24,11 @@ class Unavailable(Refused):
     """The provider cannot answer now, so another AI may take over."""
 
 
-def charge(usage, paid):
-    """Add one answer to this month's spending. Returns (cost, tokens)."""
-    try:
-        cost, tokens = max(0.0, float(usage.get("cost") or 0)), max(0, int(usage.get("total_tokens") or 0))
-    except (TypeError, ValueError):
-        cost, tokens = 0.0, 0
-    cost = cost if paid else 0
-    sql("INSERT INTO spending VALUES(?,?) ON CONFLICT(month) DO UPDATE SET dollars=dollars+excluded.dollars", month(), cost)
+def charge(name, usage, paid, price_in=None, price_out=None):
+    """Add one answer to this month's spending and to what this AI used. Returns (cost, tokens); cost None means unknown."""
+    cost, tokens = price(usage, paid, price_in, price_out)
+    sql("INSERT INTO spending VALUES(?,?) ON CONFLICT(month) DO UPDATE SET dollars=dollars+excluded.dollars", month(), cost or 0)
+    record_usage(name, tokens, cost)
     return cost, tokens
 
 
@@ -49,10 +47,10 @@ def ask_api(name, prompt, level="medium", system=BRIEF):
         text, cut, usage = chat(ai["provider"], ai["url"], ai["key"], ai["model"], system, prompt, level)
     except ApiError as e:
         raise Unavailable(e.code, f"{name}: {e}.")
-    return (text, *charge(usage, ai["paid"]), cut)
+    return (text, *charge(name, usage, ai["paid"], ai["price_in"], ai["price_out"]), cut)
 
 
-def test_api(provider, model, paid):
+def test_api(provider, model, paid, name=None, price_in=None, price_out=None):
     """One tiny question before an AI is added: proves the key, the model name and the credits."""
     check_cap(paid)
     p = one("SELECT * FROM providers WHERE name=?", provider)
@@ -60,7 +58,7 @@ def test_api(provider, model, paid):
         usage = chat(provider, p["url"], p["key"], model, "Reply only: ok", "ok", "simple")[2]
     except ApiError as e:
         raise Refused(e.code, f"{model}: {e}.")
-    charge(usage, paid)
+    charge(name or model, usage, paid, price_in, price_out)
 
 
 def can_escalate(t, name):
@@ -74,19 +72,20 @@ def can_escalate(t, name):
         return False
 
 
-def settle(t, name, text, cut, editing):
+def settle(t, name, text, cut, editing, tokens=None, cost=None):
     """Decide what an answer means: escalate, fail, send edits to the computer, or done."""
     if ESCALATE in text[:60] and t["stage"] != "review":
-        finish(t["id"], "escalate", text)
+        finish(t["id"], "escalate", text, tokens, cost)
     elif not text.strip():
         why = "used its whole output limit before answering. Try splitting the task." if cut else "sent an empty answer."
-        finish(t["id"], "failed", f"{name} {why}")
+        finish(t["id"], "failed", f"{name} {why}", tokens, cost)
     elif not editing or "\n=======" not in text:
-        finish(t["id"], "done", text)
+        finish(t["id"], "done", text, tokens, cost)
     elif cut:  # half of an edit could break the project
-        finish(t["id"], "failed", f"The answer of {name} was cut off, so no file was changed. Try splitting the task.")
+        finish(t["id"], "failed", f"The answer of {name} was cut off, so no file was changed. Try splitting the task.", tokens, cost)
     else:
         sql("UPDATE tasks SET status='queued', stage='apply', patch=?, action=NULL WHERE id=? AND status='running' AND cancel=0", text, t["id"])
+        say(t["id"], name, CENTRAL, "edits", text, None, tokens, cost, time.time() - t["started"])
         finish(t["id"], "cancelled", "")  # acts only if it was cancelled meanwhile
 
 
@@ -99,18 +98,19 @@ def work_api():
                 "AND (t.project IS NULL OR t.files IS NOT NULL OR t.stage='review') ORDER BY t.id LIMIT 1", now)
         if not t:
             return False
-        sql("UPDATE tasks SET status='running', executor=NULL, started=?, beat=?, action='' WHERE id=?", now, now + MAX_SECONDS + 60, t["id"])
+        sql("UPDATE tasks SET status='running', executor=NULL, started=?, beat=?, action='', live=0 WHERE id=?", now, now + MAX_SECONDS + 60, t["id"])
     reviewing = t["stage"] == "review"
     name, editing = t["reviewer"] if reviewing else t["ai"], bool(t["edit"]) and not reviewing
     system = BRIEF + (STRONGER if not reviewing and can_escalate(t, name) else "") + (EDITS if editing else "")
     try:
         text, cost, tokens, cut = ask_api(name, full_prompt(t), "medium" if reviewing else t["level"], system)
-        sql("UPDATE tasks SET cost=cost+?, tokens=tokens+?, cut=MAX(cut,?) WHERE id=?", cost, tokens, int(cut), t["id"])
-        settle(t, name, text, cut, editing)
+        sql("UPDATE tasks SET cost=cost+?, tokens=tokens+?, cut=MAX(cut,?) WHERE id=?", cost or 0, tokens, int(cut), t["id"])
+        settle(dict(t, started=now), name, text, cut, editing, tokens, cost)
     except Unavailable as e:
         with lock:
             sql("UPDATE ais SET paused_until=? WHERE name=?", time.time() + 900, name)
             sql("UPDATE tasks SET status='queued' WHERE id=? AND status='running' AND cancel=0", t["id"])
+            say(t["id"], name, CENTRAL, "unavailable", f"{e.code}\n{e}")  # the page translates the code
             reassess()
             after = one("SELECT * FROM tasks WHERE id=?", t["id"])
             if after["status"] == "queued" and (after["reviewer"] if reviewing else after["ai"]) == name:  # nobody else can take it
