@@ -35,7 +35,8 @@ $('windowsLine').value = `$env:SKYNET_SERVER='${location.origin}'; irm ${INSTALL
 
 // A computer that asks to connect: the installer opens this page with its code, which waits here even while the person signs in.
 let pairCode = new URLSearchParams(location.hash.slice(1)).get('connect'),
-  pairSeen = false;
+  pairSeen = false,
+  pairKnown = false;
 try {
   if (pairCode) sessionStorage.setItem('pair', pairCode);
   else pairCode = sessionStorage.getItem('pair');
@@ -53,23 +54,29 @@ async function drawPair() {
   $('pairCode').textContent = pairCode.replace(/^(.{4})/, '$1-');
   $('pairBox').hidden = false;
   try {
-    $('pairTitle').textContent = t('pair_title', (await api('/api/pair/see', { code: pairCode })).name);
+    const { name, known } = await api('/api/pair/see', { code: pairCode });
+    pairKnown = known;
+    $('pairTitle').textContent = t(known ? 'pair_known' : 'pair_title', name);
+    $('pairYes').textContent = t(known ? 'pair_same' : 'pair_yes');
+    $('pairOther').hidden = !known;
   } catch (e) {
     $('pairError').textContent = why(e);
-    $('pairYes').hidden = true;
+    $('pairYes').hidden = $('pairOther').hidden = true;
     endPair();
   }
 }
-$('pairYes').onclick = async () => {
+async function approvePair(replace) {
   try {
-    await api('/api/pair', { code: pairCode });
+    await api('/api/pair', { code: pairCode, replace });
     endPair();
     $('pairBox').hidden = true;
     $('notice').textContent = t('pair_done');
   } catch (e) {
     $('pairError').textContent = why(e);
   }
-};
+}
+$('pairYes').onclick = () => approvePair(pairKnown);
+$('pairOther').onclick = () => approvePair(false);
 $('pairNo').onclick = () => {
   endPair();
   $('pairBox').hidden = true;
