@@ -11,6 +11,8 @@ from pathlib import Path
 
 import api
 import core
+import projects
+import spec
 from orchestrator import reassess
 from routes import WebHandler
 from tasks import create_task
@@ -18,7 +20,9 @@ from team import enable_ai, save_ai
 from workers import next_task
 
 folder = tempfile.TemporaryDirectory(prefix="skynet-demo-")
-core.DB_PATH = Path(folder.name) / "demo.db"  # never the real database
+core.DB_PATH = Path(folder.name) / "demo.db"  # never the real database, nor its key
+os.environ["SKYNET_KEY"] = str(Path(folder.name) / "demo.key")
+PROJECT = "Loja de café"
 PORT = int(os.environ.get("SKYNET_DEMO_PORT", 8790))
 PACE = float(os.environ.get("SKYNET_DEMO_PACE", 1))
 # request, first AI, answers in order: (text, input tokens, output tokens, seconds). None means the provider is down.
@@ -54,10 +58,11 @@ def answer(name, *_):
 def play():
     for prompt, level, review, script in SCENES:
         answers[:] = script
-        create_task(prompt, level=level, review=review, urgent=True)  # do not wait for the computer that is off
+        create_task(prompt, PROJECT, level=level, review=review, urgent=True)  # do not wait for the computer that is off
         while core.one("SELECT 1 FROM tasks WHERE status='queued' AND project IS NULL"):
             time.sleep(2 * PACE)
             reassess()
+            spec.advance()
             api.work_api()
 
 
@@ -75,6 +80,9 @@ def main():
     next_task("notebook", [{"name": "loja", "edit": True}], ["claude"])
     core.sql("UPDATE computers SET beat=1")  # this computer is off, so its task explains why it waits
     core.sql("UPDATE ais SET kinds='code' WHERE name='Claude'")
+    shop = projects.create(PROJECT, "https://github.com/exemplo/loja-de-cafe", "Loja on-line de café especial. Público: iniciantes. Tom simples e direto.")
+    spec.accept(shop, "# Objetivo\nVender café especial para quem está começando.\n\n# Requisitos\n- Comprar em até 3 passos\n- Aceitar Pix e cartão\n\n"
+                       "# Critérios de aceite\n- A página abre em menos de 2 segundos\n- Toda compra gera um e-mail de confirmação")
     create_task("Corrija o botão de comprar na loja", project="loja", kind="code", edit=True)
     api.ask_api = answer
     server = ThreadingHTTPServer(("127.0.0.1", PORT), WebHandler)

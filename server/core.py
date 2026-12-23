@@ -1,12 +1,15 @@
-"""Settings, the Refused error and the SQLite database (all tables are in open_db)."""
+"""Settings, the Refused error and the SQLite database (all tables are in open_db; private text is encrypted, see SECRET)."""
 import hashlib
 import hmac
 import os
 import re
 import sqlite3
 import threading
+import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import vault
 
 HERE = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("SKYNET_DB", HERE / "data" / "central.db"))
@@ -20,6 +23,16 @@ VALID_MODEL = re.compile(r"^[A-Za-z0-9~@][A-Za-z0-9._:/@-]{0,100}$")
 
 OFFLINE_AFTER = 120
 
+# Columns with private text. Triggers encrypt them on every write and `sql` decrypts them on read, so the rest of the code
+# sees normal text. In SQL never compare, search or measure these columns.
+SECRET = {
+    "tasks": ("prompt", "context", "result", "files", "patch", "action", "run"),
+    "schedules": ("prompt",),
+    "projects": ("context", "spec"),
+    "history": ("text",),
+    "messages": ("text",),
+}
+
 lock = threading.RLock()
 db = None
 
@@ -32,7 +45,8 @@ class Refused(Exception):
         self.code = code
 
 
-def open_db():
+def open_db(unlock=True):
+    """The commands use unlock=False: they never touch private text and may not read the key."""
     global db
     os.umask(0o077)
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -41,6 +55,8 @@ def open_db():
     db.executescript("""
       PRAGMA journal_mode=WAL;
       PRAGMA secure_delete=ON;
+      PRAGMA cache_spill=OFF;
+      PRAGMA temp_store=MEMORY;
       CREATE TABLE IF NOT EXISTS tasks(
         id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, prompt TEXT, context TEXT, edit INTEGER, computer TEXT,
         origin TEXT, status TEXT, stage TEXT DEFAULT 'do', executor TEXT, action TEXT, result TEXT, cancel INTEGER DEFAULT 0,
@@ -54,6 +70,11 @@ def open_db():
       CREATE TABLE IF NOT EXISTS schedules(
         id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, prompt TEXT, kind TEXT, level TEXT, ai TEXT, review INTEGER,
         edit INTEGER, computer TEXT, frequency TEXT, day TEXT, hour TEXT, enabled INTEGER, next REAL);
+      CREATE TABLE IF NOT EXISTS projects(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, repo TEXT, context TEXT, spec TEXT, version INTEGER DEFAULT 0, created REAL);
+      CREATE TABLE IF NOT EXISTS history(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER, task_id INTEGER, kind TEXT, author TEXT, text TEXT, created REAL);
+      CREATE INDEX IF NOT EXISTS history_project ON history(project_id, id);
       CREATE TABLE IF NOT EXISTS tokens(name TEXT PRIMARY KEY, type TEXT, hash TEXT);
       CREATE TABLE IF NOT EXISTS computers(name TEXT PRIMARY KEY, projects TEXT, vias TEXT, beat REAL);
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
@@ -63,7 +84,8 @@ def open_db():
       CREATE INDEX IF NOT EXISTS messages_task ON messages(task);
       CREATE TABLE IF NOT EXISTS usage(day TEXT, ai TEXT, calls INTEGER, tokens INTEGER, cost REAL, unpriced INTEGER, PRIMARY KEY(day, ai));
     """)
-    for table, column in (("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT"), ("tasks", "live INTEGER DEFAULT 0"),
+    for table, column in (("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT"), ("tasks", "live INTEGER DEFAULT 0"), ("tasks", "project_id INTEGER"),
+                          ("tasks", "purpose TEXT"), ("tasks", "chat INTEGER DEFAULT 0"), ("tasks", "run TEXT"),
                           ("ais", "price_in REAL"), ("ais", "price_out REAL")):  # columns added after the first version
         if column.split()[0] not in [c["name"] for c in sql(f"PRAGMA table_info({table})")]:
             sql(f"ALTER TABLE {table} ADD COLUMN {column}")
@@ -71,11 +93,94 @@ def open_db():
         sql("INSERT INTO ais VALUES('Claude','claude',NULL,'text,code,research',1,1,NULL,NULL,0,0,NULL,NULL)")
         sql("INSERT INTO ais VALUES('ChatGPT','codex',NULL,'text,code,research',2,1,NULL,NULL,0,0,NULL,NULL)")
         sql("INSERT INTO settings VALUES('seeded','1')")
+    if unlock:
+        protect()
+
+
+def protect():
+    """Check the key, install the triggers, and encrypt whatever is still in the open."""
+    db.create_function("seal", 1, vault.seal)
+    checked = one("SELECT 1 FROM settings WHERE key='key_check'")
+    vault.load(create=not checked)
+    if checked and setting("key_check") != "skynet":
+        raise vault.VaultError(f"{vault.key_path()} is not the key that encrypted this database. Restore the right one from your copy.")
+    changed = 0
+    with lock:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            if not checked:
+                db.execute("INSERT INTO settings VALUES('key_check',seal('skynet'))")
+            adopt_old_tasks()
+            for table, columns in SECRET.items():
+                sealed = f"UPDATE {table} SET " + ",".join(f"{c}=seal({c})" for c in columns)
+                in_the_open = lambda row: " OR ".join(f"(typeof({row}{c})='text' AND {row}{c}!='')" for c in columns)
+                for event, name in (("INSERT", "i"), ("UPDATE OF " + ",".join(columns), "u")):
+                    db.execute(f"DROP TRIGGER IF EXISTS seal_{table}_{name}")
+                    db.execute(f"CREATE TRIGGER seal_{table}_{name} AFTER {event} ON {table} WHEN {in_the_open('NEW.')} "
+                               f"BEGIN {sealed} WHERE rowid=NEW.rowid; END")
+                changed += db.execute(f"{sealed} WHERE {in_the_open('')}").rowcount
+            # the permanent record of a project writes itself, whatever path a task takes
+            for name, body in (
+                    ("history_request", """AFTER INSERT ON tasks WHEN NEW.project_id IS NOT NULL AND COALESCE(NEW.purpose,'')!='build'
+                      BEGIN INSERT INTO history(project_id,task_id,kind,author,text,created)
+                      VALUES(NEW.project_id,NEW.id,'request',NEW.origin,NEW.prompt,NEW.created); END"""),
+                    ("history_answer", """AFTER UPDATE OF status ON tasks WHEN NEW.project_id IS NOT NULL AND NEW.finished IS NOT NULL
+                      AND OLD.finished IS NULL AND COALESCE(NEW.result,'')!=''
+                      BEGIN INSERT INTO history(project_id,task_id,kind,author,text,created) VALUES(NEW.project_id,NEW.id,
+                      CASE WHEN NEW.status='failed' THEN 'failure' WHEN NEW.status='done' AND NEW.purpose='spec' THEN 'draft'
+                      WHEN NEW.status='done' THEN 'answer' ELSE NEW.status END,NEW.ai,NEW.result,NEW.finished); END""")):
+                db.execute(f"DROP TRIGGER IF EXISTS {name}")
+                db.execute(f"CREATE TRIGGER {name} {body}")
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
+        if changed:  # rewrite the file so that no page keeps the old open text
+            db.execute("VACUUM")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+
+
+def decrypted_copy(path):
+    """The way back: a copy of the database in the open, which versions without encryption can also use."""
+    os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+    copy = sqlite3.connect(path, isolation_level=None)
+    try:
+        with lock:
+            db.backup(copy)
+        copy.create_function("unseal", 1, lambda v: vault.unseal(v) if type(v) is bytes else v)
+        for (name,) in copy.execute("SELECT name FROM sqlite_master WHERE type='trigger'").fetchall():
+            copy.execute(f"DROP TRIGGER {name}")
+        for table, columns in SECRET.items():
+            copy.execute(f"UPDATE {table} SET " + ",".join(f"{c}=unseal({c})" for c in columns))
+        copy.execute("DELETE FROM settings WHERE key='key_check'")
+        copy.execute("VACUUM")
+    finally:
+        copy.close()
+
+
+def adopt_old_tasks():
+    """Tasks from before projects existed: each folder becomes a project and its tasks become its history."""
+    for (name,) in db.execute("SELECT project FROM tasks WHERE project IS NOT NULL AND project_id IS NULL UNION "
+                              "SELECT project FROM schedules WHERE project IS NOT NULL").fetchall():
+        db.execute("INSERT OR IGNORE INTO projects(name,repo,created) VALUES(?,?,?)", (name, name, time.time()))
+        found = db.execute("SELECT id FROM projects WHERE name=?", (name,)).fetchone()["id"]
+        for kind, author, text, at in (("'request'", "origin", "prompt", "created"),
+                                       ("CASE status WHEN 'done' THEN 'answer' WHEN 'failed' THEN 'failure' ELSE status END", "ai", "result", "finished")):
+            db.execute(f"INSERT INTO history(project_id,task_id,kind,author,text,created) SELECT ?,id,{kind},{author},{text},{at} FROM tasks "
+                       f"WHERE project=? AND project_id IS NULL AND {at} IS NOT NULL AND COALESCE({text},'')!='' ORDER BY id", (found, name))
+        db.execute("UPDATE tasks SET project_id=? WHERE project=? AND project_id IS NULL", (found, name))
+
+
+def readable(row):
+    """Bytes in the database are always sealed text."""
+    if not any(type(v) is bytes for v in row):
+        return row
+    return {k: vault.unseal(row[k]) if type(row[k]) is bytes else row[k] for k in row.keys()}
 
 
 def sql(query, *args):
     with lock:
-        return db.execute(query, args).fetchall()
+        return [readable(row) for row in db.execute(query, args).fetchall()]
 
 
 def insert(query, *args):
