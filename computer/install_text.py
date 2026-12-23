@@ -56,6 +56,7 @@ TEXT = {
     "getting": ("Installing the official {0} program...", "Instalando o programa oficial do {0}...", "Instalando el programa oficial de {0}..."),
     "browser": ("Sign in to {0} in the browser that opens, then come back here.", "Entre no {0} pelo navegador que vai abrir e volte aqui.",
                 "Entra en {0} en el navegador que se abrirá y vuelve aquí."),
+    "retry": ("{0} did not finish signing in. Try again? (y/n) ", "O login no {0} não terminou. Tentar de novo? (s/n) ", "No terminó el inicio de sesión en {0}. ¿Intentar de nuevo? (s/n) "),
     "connected": ("connected", "conectado", "conectado"),
     "not_connected": ("not connected. You can try again later, on the page.", "não conectado. Você pode tentar de novo depois, pela página.",
                       "no conectado. Puedes intentarlo de nuevo después, en la página."),

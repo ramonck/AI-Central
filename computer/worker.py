@@ -86,7 +86,7 @@ def main():
     browser = find_browser(c.get("browser"))
     if not programs and not browser and not any(p["share"] for p in c["projects"].values()):
         sys.exit("Nothing to do here: install Claude Code, Codex or Muse Code and log in, or mark a project as shared for API AIs.")
-    server, warned, c["reader"] = Server(c), False, Reader(programs, c.get("codex_off"))
+    server, failures, c["reader"] = Server(c), 0, Reader(programs, c.get("codex_off"))
     hello = {"projects": [{"name": n, "edit": p["edit"], "share": p["share"], "patch": p["edit"] and p["share"], "github": github_name(p["folder"])} for n, p in c["projects"].items()], "vias": [*programs, *(["pictures"] if {"claude", "codex"} & set(programs) else [])],
              "browser": bool(browser), "slots": c["parallel"], "can": CAN}
     places = threading.Semaphore(c["parallel"])
@@ -94,7 +94,7 @@ def main():
     while True:
         places.acquire()  # with every place taken, each task tells the server that this computer is alive
         try:
-            answer, warned = server.call("next", dict(hello, quotas=c["reader"].take())), False
+            answer, failures = server.call("next", dict(hello, quotas=c["reader"].take())), 0
             t, page = answer["task"], answer.get("page")
             if page:
                 places.release()
@@ -105,9 +105,9 @@ def main():
                 sys.exit("The server rejected this computer's token.")
             t = None
         except (OSError, ValueError) as e:
-            if not warned:
+            t, failures = None, failures + 1
+            if failures == 2:  # once alone is normal: a server on this same computer may still be starting
                 print(f"Cannot reach the server ({e}). Retrying.", flush=True)
-            t, warned = None, True
         if t:
             threading.Thread(target=attend, args=(server, c, programs, t, places), daemon=True).start()
         else:
