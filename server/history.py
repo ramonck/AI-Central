@@ -9,7 +9,7 @@ from core import Refused, TZ, insert, one, sql
 
 READ = 3000  # newest entries looked at by a search
 TRIM = 3000  # characters of each entry shown in a list
-USEFUL = ("answer", "question", "decision", "spec")
+USEFUL = ("answer", "question", "decision", "spec", "brought")
 COMMON = set("para como mais esse essa este esta isso quero fazer favor pode sobre quando onde porque tambem todos todas "
              "with that this from what when where please want would should could have into your make about "
              "que uma uns umas dos das por com sem nos nas ele ela sao foi ser ter tem vai meu seu qual quais "
@@ -73,8 +73,9 @@ def recall(project, query, limit=4000, newest=False):
     weight = {w: math.log(1 + len(groups) / sum(w in f for f in found)) for w in words if any(w in f for f in found)}
     scores = [sum(weight[w] for w in f) for f in found]
     order = sorted((i for i in range(len(groups)) if scores[i] > 0), key=lambda i: (-scores[i], i))
-    if newest and groups:
-        order = [0] + [i for i in order if i]
+    latest = next((i for i, g in enumerate(groups) if g[0]["kind"] != "brought"), None)  # a conversation from another AI is not the last exchange
+    if newest and latest is not None:
+        order = [latest] + [i for i in order if i != latest]
     out, room = [], limit
     for i in order[:4]:
         size, lines = min(room, max(limit // 3, 400)), []

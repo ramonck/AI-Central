@@ -111,6 +111,20 @@ Skynet checks the work before delivering it. The effort follows the task:
 - The page shows the cost of the checks in each task and in the month.
 - A check reduces mistakes. It does not guarantee there are none.
 
+## Coming from another AI
+
+Open "Come from another AI" in the sidebar. You do not start from zero:
+
+- **Conversations:** ask Claude or ChatGPT for the export of your data and choose the .zip on the page. It is read on your device, and only the conversations you pick go to your server, encrypted, into the history of a project. From long ones come the beginning and the end. Up to 300 per project.
+- **About you:** copy a ready question, send it to your old AI and paste its answer. Every request takes it along, with any AI. Up to 3,000 characters, because it uses tokens each time.
+- **Leaving is just as easy:** "Download everything", inside the context of a project, gives you its context, spec and whole history in one text file.
+
+## On your phone
+
+Open the page on the phone and add it to the home screen. Then click your name and turn notifications on: Skynet tells you when something is ready, did not work, was posted or needs you, even with the page closed. On iPhone and iPad this works only from the home screen (iOS 16.4 or later).
+
+What passes through Apple, Google, Mozilla or Microsoft is an empty signal. The phone then asks your server what happened; outside the private network, it only says that there is news.
+
 ## Several people
 
 One server serves up to 50 people, and each has their own things.

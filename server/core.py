@@ -42,6 +42,8 @@ SECRET = {
     "channels": ("idea", "story", "style", "characters"),
     "episodes": ("script", "notes", "problem", "links"),
     "accounts": ("keys",),
+    "about": ("text",),
+    "devices": ("address",),
 }
 
 lock = threading.RLock()

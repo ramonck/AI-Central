@@ -43,6 +43,7 @@ $('login').onsubmit = async (e) => {
   }
 };
 $('logout').onclick = async () => {
+  await stopNotifying().catch(() => {}); // who signs in next must not get this person's notifications
   try {
     await api('/api/logout', {});
   } catch (e) {
