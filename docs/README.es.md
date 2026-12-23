@@ -42,7 +42,9 @@ Cuando un proveedor no informa el costo, completa los precios al añadir la IA y
 
 ## Proyectos
 
-Cada proyecto es una carpeta en la página, con su repositorio, contexto, especificación e historial.
+![La barra lateral con los proyectos, en los temas claro y oscuro, con datos inventados](themes.png)
+
+Los proyectos están a la izquierda: haz clic en uno para abrirlo, o en "Nuevo proyecto" para empezar otro. Cada uno tiene su repositorio, contexto, especificación e historial. El botón al pie de la barra cambia entre el tema claro y el oscuro. En "Ajustes" agregas, cambias, pruebas y quitas IA cuando quieras.
 
 - **Empieza en GitHub:** pega la dirección de un repositorio privado o público, o elígelo de la lista después de conectar GitHub en la página. Los públicos se pueden leer sin conectar.
 - **No hace falta una computadora:** las IA por API leen el repositorio directamente de GitHub. Los cambios van a una rama separada y llegan en un pull request, nunca a la rama principal. Claude Code y Codex siguen trabajando en tu computadora: cuando una carpeta conectada viene del mismo repositorio, Skynet la reconoce, y los cambios se guardan en esa carpeta.
