@@ -10,9 +10,13 @@ from http.server import BaseHTTPRequestHandler
 
 import created
 import creation
+import channels
 import history
+import media
+import networks
 import projects
 import spec
+import studio
 from api import test_api
 from core import HERE, Refused, TZ, digest, hash_password, lock, one, setting, sql, token_owner
 from costs import cap, costs, spent
@@ -94,7 +98,7 @@ class ConnectorHandler(Handler):
 # Every file in web/ is public and served as is: add a page file there and link it in index.html.
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
 PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; "
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 sessions = {}
 bad_logins = []
@@ -139,23 +143,21 @@ class WebHandler(Handler):
                 "tasks": tasks, "costs": costs(), "projects": projects.overview(), "creations": created.overview(),
                 "month": {"tasks": m["n"], "subscription": m["s"], "tokens": m["t"], "check_tokens": m["ct"], "check_cost": m["cc"]},
                 "demo": setting("demo") == "1", "spent": spent(), "cap": cap(),
-                "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
+                "channels": channels.state(), "providers": [p["name"] for p in sql("SELECT name FROM providers ORDER BY name")]})
         m = re.fullmatch(r"/api/talk/(\d{1,12})", self.path)
         if m:
             return self.send(200, {"messages": [dict(r) for r in sql("SELECT * FROM messages WHERE task=? ORDER BY id LIMIT 200", int(m[1]))]})
         if self.path == "/api/providers":  # names only: a saved key never leaves the server
             return self.send(200, {"presets": [{"name": k, "label": label, "key_page": page, "model": model, "local": url.startswith("http:")}
                                                for k, (label, url, page, model) in PRESETS.items()]})
-        m = re.fullmatch(r"/api/(project|history)/(\d{1,12})(?:\?before=(\d{1,12}))?", self.path)
+        m = re.fullmatch(r"/api/post/(\d{1,12})", self.path)
+        if m:
+            file = channels.file_of(int(m[1]))
+            return media.send_file(self, file, "image/jpeg" if file.suffix == ".jpg" else "video/mp4") if file else self.fail(404, "not_found", "not found")
+        m = re.fullmatch(r"/api/(project|history|creation)/(\d{1,12})(?:\?before=(\d{1,12}))?", self.path)
         if m:
             try:
-                return self.send(200, history.entry(int(m[2])) if m[1] == "history" else self.project(int(m[2]), int(m[3] or 0)))
-            except Refused as e:
-                return self.fail(404, e.code, str(e))
-        m = re.fullmatch(r"/api/creation/(\d{1,12})", self.path)
-        if m:
-            try:
-                return self.send(200, created.detail(int(m[1])))
+                return self.send(200, created.detail(int(m[2])) if m[1] == "creation" else history.entry(int(m[2])) if m[1] == "history" else self.project(int(m[2]), int(m[3] or 0)))
             except Refused as e:
                 return self.fail(404, e.code, str(e))
         m = re.fullmatch(r"/api/task/(\d{1,12})", self.path)
@@ -219,15 +221,8 @@ class WebHandler(Handler):
             pin_model(d.get("name"), d.get("model"))
         elif self.path == "/api/ai/remove":
             remove_ai(d.get("name"))
-        elif self.path == "/api/create":
-            made = creation.start(d.get("prompt"), d.get("project"), d.get("urgent"))
-            return {"id": made, "project_id": created.find(made)["project_id"]}
-        elif self.path == "/api/creation/reply":
-            creation.reply(d.get("id"), d.get("text"))
-        elif self.path == "/api/creation/cancel":
-            creation.cancel(d.get("id"))
-        elif self.path == "/api/creation/ran":
-            creation.ran(d.get("id"), d.get("run"), d.get("report"))
+        elif self.path.startswith("/api/creation"):
+            return creation.act(self.path[13:], d)
         elif self.path == "/api/project":
             return {"id": projects.create(d.get("name"), d.get("repo"), d.get("context", ""))}
         elif self.path == "/api/project/save":
@@ -244,6 +239,22 @@ class WebHandler(Handler):
             new_chat()
         elif self.path == "/api/schedule":
             change_schedule(d.get("id"), d.get("action"))
+        elif self.path == "/api/channel":
+            return {"id": channels.save_channel(d)}
+        elif self.path == "/api/channel/action":
+            channels.change_channel(d.get("id"), d.get("action"))
+        elif self.path == "/api/studio":
+            studio.save_studio(d)
+        elif self.path == "/api/account/start":
+            return {"address": networks.start(d.get("network"), d.get("client"), d.get("secret"))}
+        elif self.path == "/api/account/finish":
+            networks.finish(d.get("address"))
+        elif self.path == "/api/account/instagram":
+            networks.connect_instagram(d.get("token"))
+        elif self.path == "/api/account/remove":
+            networks.remove_account(d.get("id"))
+        elif self.path == "/api/media":
+            networks.set_media_url(d.get("address"))
         elif self.path == "/api/logout":
             with lock:
                 sessions.clear()

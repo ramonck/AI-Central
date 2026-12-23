@@ -281,3 +281,19 @@ def cancel(creation_id):
             put(c, status="cancelled", finished=time.time(), task=None)
             if c["task"]:
                 cancel_task(c["task"])
+
+
+def act(what, d):
+    """What the page asks, under /api/creation."""
+    if what == "":
+        made = start(d.get("prompt"), d.get("project"), d.get("urgent"))
+        return {"id": made, "project_id": find(made)["project_id"]}
+    if what == "/reply":
+        reply(d.get("id"), d.get("text"))
+    elif what == "/cancel":
+        cancel(d.get("id"))
+    elif what == "/ran":
+        ran(d.get("id"), d.get("run"), d.get("report"))
+    else:
+        raise Refused("not_found", "not found")
+    return {"ok": True}

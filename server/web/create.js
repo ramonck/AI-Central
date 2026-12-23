@@ -191,7 +191,7 @@ $('create').onsubmit = async (e) => {
   $('createError').textContent = '';
   $('createGo').disabled = true;
   try {
-    const { project_id } = await api('/api/create', { prompt: $('createPrompt').value, project: here()?.name });
+    const { project_id } = await api('/api/creation', { prompt: $('createPrompt').value, project: here()?.name });
     $('createPrompt').value = '';
     openCreation = null;
     place = project_id;

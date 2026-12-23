@@ -8,22 +8,24 @@ server/
 - `tasks.py`: create, cancel, `full_prompt`, `finish`. `schedules.py`: daily and weekly
 - `quality.py`: after an answer: check (`judge`), correction (`again`), `question`: history first, then the owner
 - `projects.py`: project folders, `context_for`. `spec.py`: `request` is the door for the owner's requests; `advance` turns a finished spec draft into the request it was for. `history.py`: permanent record, `recall`
+- Creations, from the request to the tested result (rules in `docs/creation.md`): `creation.py`: flow. `stages.py`: prompts. `created.py`: evals, reads. `pages.py`: runs a page with its tests
 - `talk.py`: `say` records what each AI said to whom. `waiting.py`: why a queued task has not started
 - `providers.py`: `PRESETS`, key check, the HTTP call. `api.py`: runs a task stage on an API AI. `workers.py`: what the computers call
+- Channels that post by themselves: `channels.py`: create, change, state. `posts.py`: each post, plan > write > make > publish. `script.py`: prompts and rules of the scripts. `studio.py`: pictures and voice. `video.py`: ffmpeg. `networks.py`: YouTube, Instagram, TikTok. `media.py`: public port of the files being posted. `fetch.py`: HTTP call to a service
 - `mcp.py`: optional assistant connector (`TOOLS`). `routes.py`: HTTP, `/api/*`, login
-- `central.py`: start, engine loop, commands. `install.sh`: systemd. `demo.py`: the page with invented data
+- `central.py`: start, engine loop, commands. `install.sh`: systemd. `demo.py`: the page with invented data (`demo_creation.py`)
 
 server/web/ (new files are served automatically; link them in `index.html`)
-- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `check.js`: texts and outcome of the quality check. `connect.js`: connects an AI. `projects.js`, `projects.css`: folders, spec, history, chat (texts in `text_projects.js`). `app.js`: refresh, forms, login. `style.css`
+- `text.js`: every text in English|Portuguese|Spanish. `ui.js`: helpers. `lists.js`: draws the state. `live.js`, `live.css`: live costs and AI conversation. `check.js`: texts and outcome of the quality check. `connect.js`: connects an AI. `projects.js`, `projects.css`: folders, spec, history, chat (texts in `text_projects.js`). `channels.js`, `channels.css`: channels (texts in `text-channels.js`). `create.js`, `create.css`: creations (texts in `text_create.js`). `app.js`: refresh, forms, login. `style.css`
 
 computer/ (runs on the user's computer)
-- `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit (what changed, syntax, project tests)
+- `worker.py`: loop, config, runs a task. `commands.py`: prompts and permissions of Claude Code and Codex. `edits.py`: applies edits written by AIs that cannot open files. `project.py`: project map, excerpts, secret removal. `checks.py`: free checks after an edit (what changed, syntax, project tests). `browser.py`: opens a page isolated
 
 tests/: one file per area, `common.py` is the base. Run all: `python3 -m unittest discover tests`. Run one: `python3 -m unittest discover tests -p test_tasks.py`
 
 Rules
 - No AI is mandatory: everything must work with any single one.
-- Port 8787 serves only `/mcp`; port 8788 stays private. The server can never widen a computer's permissions.
+- Port 8787 serves only `/mcp`; port 8788 stays private; port 8789 serves only files being posted. A post must never go out twice. The server can never widen a computer's permissions.
 - Page content goes in through `textContent`; no inline scripts or styles (blocked by CSP).
 - New column or table with private text: add it to `core.SECRET`. Never use it in SQL conditions.
 - Text in `TOOLS` and in prompts costs tokens in every use: keep it short.
