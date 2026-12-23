@@ -2,11 +2,11 @@
 #login p { color: var(--soft); text-align: center }
 #login p.error { color: var(--red) }
 #me { max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-#account { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 20px }
-#account h2 { margin-top: 0 }
-#account form { border: 0; padding: 0 }
-#account .list { background: var(--bg); margin-bottom: 12px }
-#account p:not(.error), #tokenBox p { color: var(--soft) }
+#myAccount { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 20px }
+#myAccount h2 { margin-top: 0 }
+#myAccount form { border: 0; padding: 0 }
+#myAccount .list { background: var(--bg); margin-bottom: 12px }
+#myAccount p:not(.error), #tokenBox p { color: var(--soft) }
 #inviteBox, #tokenBox { margin-top: 12px }
 #inviteBox button, #tokenBox button { margin-top: 8px }
 #newComputer { margin-top: 12px }

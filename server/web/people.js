@@ -46,20 +46,20 @@ $('logout').onclick = async () => {
   try {
     await api('/api/logout', {});
   } catch (e) {
-    if (e.code !== 'login') return void ($('accountError').textContent = why(e)); // still signed in: say so
+    if (e.code !== 'login') return void ($('myError').textContent = why(e)); // still signed in: say so
   }
   startOver();
 };
 $('me').onclick = () => {
-  $('account').hidden = !$('account').hidden;
-  $('me').setAttribute('aria-expanded', !$('account').hidden);
+  $('myAccount').hidden = !$('myAccount').hidden;
+  $('me').setAttribute('aria-expanded', !$('myAccount').hidden);
 };
 function drawPeople() {
   const { me } = data;
   if (!me.lang) savingLanguage || saveLanguage(); // the first time: keep what this browser was using
   else if (me.lang !== lang && !savingLanguage) return setLanguage(me.lang); // the person's choice follows them to any device
   $('me').textContent = me.name;
-  $('accountName').textContent = t('hello', me.name);
+  $('myName').textContent = t('hello', me.name);
   $('peopleBox').hidden = !me.people;
   $('removeMe').hidden = me.id === 1;
   if (document.activeElement !== $('cap')) $('cap').value = data.cap;
@@ -117,14 +117,14 @@ function onSend(form, error, work) {
     }
   };
 }
-onSend('confirmRemove', 'accountError', async () => {
+onSend('confirmRemove', 'myError', async () => {
   const password = $('removePassword').value;
   await (removing.id ? api('/api/person/remove', { id: removing.id, password }) : api('/api/me/remove', { password }));
   $('cancelRemove').onclick();
   if (!removing.id) startOver();
   else await refresh();
 });
-onSend('changePassword', 'accountError', async () => {
+onSend('changePassword', 'myError', async () => {
   await api('/api/me/password', { old: $('oldPassword').value, password: $('newPassword').value });
   startOver(); // the new password signs everyone out, here too
 });
@@ -144,7 +144,7 @@ $('invite').onclick = async () => {
     $('inviteBox').hidden = false;
     await refresh();
   } catch (e) {
-    $('accountError').textContent = why(e);
+    $('myError').textContent = why(e);
   }
 };
 for (const [b, field] of [['copyInvite', 'inviteLink'], ['copyToken', 'token']])
