@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skynet</title>
 <link rel="icon" href="skynet.svg">
+<meta name="theme-color" content="#0e1318">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="projects.css">
 <link rel="stylesheet" href="live.css">
 <link rel="stylesheet" href="channels.css">
+<link rel="stylesheet" href="nav.css">
 </head>
 <body>
 <main>
@@ -19,14 +22,21 @@
     <button class="main" data-t="enter"></button><p class="error" id="loginError" role="alert"></p>
   </form>
   <div id="app" hidden>
-    <header><img src="skynet.svg" alt="" width="48" height="48"><h1>Skynet</h1>
-      <select id="lang" aria-label="Language"><option value="en">EN</option><option value="pt">PT</option><option value="es">ES</option></select>
-      <button id="logout" data-t="logout"></button></header>
+    <aside id="nav">
+      <div class="brand"><img src="skynet.svg" alt="" width="36" height="36"><h1>Skynet</h1></div>
+      <button type="button" id="addProject">+ <span data-t="new_project"></span></button>
+      <nav><h2 data-t="projects"></h2><div id="folders"></div><div id="places"></div></nav>
+      <footer><button type="button" id="theme"></button>
+        <select id="lang" aria-label="Language"><option value="en">English</option><option value="pt">Português</option><option value="es">Español</option></select>
+        <button type="button" id="logout" data-t="logout"></button></footer>
+    </aside>
+    <button type="button" id="shade" tabindex="-1" aria-hidden="true"></button>
+    <div id="page">
+    <div id="bar"><button type="button" id="menu" aria-controls="nav" aria-expanded="false">☰</button><h2 id="where"></h2></div>
     <p id="demo" data-t="demo" hidden></p>
+    <p class="error" id="notice" role="status"></p>
     <div id="columns"><div>
-    <section id="projects">
-      <h2 data-t="projects"></h2>
-      <div id="folders"></div>
+    <section id="projects" data-in="work new">
       <form id="newProject" hidden>
         <label><span data-t="repo"></span><input id="projectRepo" list="repos" maxlength="300" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://github.com/..." required></label>
         <datalist id="repos"></datalist>
@@ -61,7 +71,7 @@
         <p class="error" id="panelError" role="alert"></p>
       </div>
     </section>
-    <form id="new" hidden><input type="hidden" id="project">
+    <form id="new" data-in="work" hidden><input type="hidden" id="project">
       <div id="follow" hidden><small id="followText"></small><button type="button" id="unfollow" data-t="new_topic"></button></div>
       <label><span data-t="ask"></span><textarea id="prompt" maxlength="20000" required></textarea></label>
       <details id="options"><summary data-t="options"></summary>
@@ -83,9 +93,8 @@
       <p class="plan" id="plan" role="status"></p>
       <button class="main" data-t="send"></button><p class="error" id="newError" role="alert"></p>
     </form>
-    <p class="error" id="notice" role="status"></p>
-    <section id="channelsBox">
-      <h2 data-t="channels"></h2><div class="list" id="channels"></div>
+    <section id="channelsBox" data-in="channels">
+      <div class="list" id="channels"></div>
       <div class="actions"><button type="button" id="newChannel" data-t="new_channel"></button></div>
       <form id="channel" hidden>
         <div class="actions" id="examples"></div>
@@ -141,10 +150,10 @@
         </form>
       </details>
     </section>
-    <h2 data-t="tasks"></h2><div class="list" id="tasks"></div>
-    <h2 data-t="schedules"></h2><div class="list" id="schedules"></div>
-    <h2 data-t="team"></h2><div class="list" id="ais"></div>
-    <section id="connect">
+    <section data-in="work"><h2 data-t="tasks"></h2><div class="list" id="tasks"></div></section>
+    <section id="schedulesBox" data-in="work"><h2 data-t="schedules"></h2><div class="list" id="schedules"></div></section>
+    <section data-in="team"><h2 data-t="team"></h2><div class="list" id="ais"></div></section>
+    <section id="connect" data-in="team">
       <h2 id="connectTitle"></h2>
       <p id="connectIntro" data-t="connect_intro"></p>
       <form id="provider">
@@ -177,11 +186,11 @@
         <p class="error" id="aiError" role="alert"></p>
       </form>
     </section>
-    <h2 data-t="computers"></h2><div class="list" id="computers"></div>
-    </div><div id="side">
+    <section id="computersBox" data-in="team"><h2 data-t="computers"></h2><div class="list" id="computers"></div></section>
+    </div><div id="side" data-in="work team">
       <h2 data-t="costs"></h2><div class="panel"><div class="tiles" id="tiles"></div><div id="shares"></div></div>
-      <h2 data-t="talk"></h2><div class="panel" id="talk"></div>
-    </div></div>
+      <section data-in="work"><h2 data-t="talk"></h2><div class="panel" id="talk"></div></section>
+    </div></div></div>
   </div>
 </main>
 <script src="text.js"></script>
@@ -194,6 +203,7 @@
 <script src="live.js"></script>
 <script src="channels.js"></script>
 <script src="projects.js"></script>
+<script src="nav.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

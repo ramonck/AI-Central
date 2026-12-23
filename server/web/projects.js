@@ -1,10 +1,10 @@
 // Project folders, their spec, context and history, and the chat that keeps no history.
-let place = null, // an open project's id, 'chat', 'new', or null
+let place = null, // an open project's id, 'chat', 'new', 'channels', 'team', or null
   shown = {}, // what the panel holds: id, the version of the data, history entries
   loadingPanel = false;
 try {
   const v = localStorage.getItem('place');
-  place = v === 'chat' ? v : Number(v) || null;
+  place = ['chat', 'channels', 'team'].includes(v) ? v : Number(v) || null;
 } catch {}
 const here = () => data.projects.find((p) => p.id === place);
 const isHere = (k) => (place === 'chat' ? !k.project_id : k.project_id === place);
@@ -38,7 +38,9 @@ function drawGithub() {
 const offered = (p) => data.computers.some((c) => c.projects.some((x) => x.edit && p.repo.toLowerCase() === 'https://github.com/' + x.name));
 
 function go(to) {
+  if (to !== place && !leave(to)) return;
   place = to;
+  closeNav();
   try {
     localStorage.setItem('place', to);
   } catch {}
@@ -49,32 +51,20 @@ function go(to) {
     loadGithub();
   }
   draw();
+  syncTalk();
   preview();
   if (to === 'new') $('projectRepo').focus();
-}
-function folderCard(id, name, note, mark) {
-  const b = el('button', 'folder' + (id === 'new' ? ' add' : ''));
-  b.type = 'button';
-  b.dataset.id = 'p' + id;
-  b.setAttribute('aria-pressed', place === id);
-  b.append(el('strong', '', name), el('small', mark ? 'mark' : '', note));
-  b.onclick = () => go(id);
-  return b;
 }
 function drawProjects() {
   const list = data.projects;
   if (typeof place === 'number' && !here()) place = null;
   if (place === null) place = list.length ? list[0].id : 'new';
-  $('folders').replaceChildren(
-    ...list.map((p) => folderCard(p.id, p.name, p.draft ? t('draft_ready') : `${t('records', p.entries)}, ${ago(p.last)}`, p.draft)),
-    folderCard('new', '+ ' + t('new_project'), ''),
-    folderCard('chat', t('chat'), ''),
-  );
+  drawNav();
   const p = here();
   $('newProject').hidden = place !== 'new';
   $('chatPanel').hidden = place !== 'chat';
-  $('projectPanel').hidden = !p;
-  $('new').hidden = place === 'new';
+  $('projectPanel').hidden = !p || shown.id !== p.id; // never another project's spec
+  $('new').hidden = !p && place !== 'chat';
   $('project').value = p ? p.name : '';
   for (const id of ['editBox', 'respecBox', 'whenBox']) $(id).hidden = !p;
   if (!p) {
@@ -125,10 +115,13 @@ async function loadPanel(p, now) {
     }
     shown = { id: p.id, now, draft: d.draft?.task, ask: d.draft?.question, history: d.history };
     drawHistory(d.history.length === 30);
+    $('projectPanel').hidden = false;
   } catch (e) {
-    $('panelError').textContent = why(e);
+    if (shown.id === p.id) $('panelError').textContent = why(e);
+    else fail(e);
   } finally {
     loadingPanel = false;
+    if (here() && place !== p.id) drawProjects(); // the owner moved on meanwhile
   }
 }
 function drawHistory(more) {
@@ -205,6 +198,8 @@ act('deleteProject', async () => {
   if (!confirm(t('sure_delete_project', here().name))) return;
   await api('/api/project/delete', { id: place });
   place = null;
+  for (const id of ['specText', 'contextText', 'draftText']) delete $(id).dataset.dirty;
+  $('prompt').value = '';
 });
 act('older', async () => {
   const more = (await api(`/api/project/${place}?before=${shown.history.at(-1).id}`)).history;
@@ -242,7 +237,7 @@ $('githubForget').onclick = async () => {
   if (!confirm(t('sure_github'))) return;
   await api('/api/github/forget', {}).then(loadGithub, fail);
 };
-$('cancelProject').onclick = () => go(null);
+$('cancelProject').onclick = () => go(before);
 $('newProject').onsubmit = async (e) => {
   e.preventDefault();
   $('projectError').textContent = '';
@@ -254,7 +249,6 @@ $('newProject').onsubmit = async (e) => {
     });
     $('newProject').reset();
     delete $('projectName').dataset.dirty;
-    place = id;
     await refresh();
     go(id);
   } catch (x) {

@@ -102,6 +102,7 @@ $('lang').onchange = () => {
     localStorage.setItem('lang', lang);
   } catch {}
   translate();
+  drawTheme();
   drawConnect();
   if (data) {
     draw();
@@ -113,4 +114,5 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && $('login').hidden) refresh();
 });
 translate();
+drawTheme();
 refresh();
