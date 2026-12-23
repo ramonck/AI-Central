@@ -20,10 +20,12 @@ import extras
 import optimize
 import parallel
 import people
+import places
 import posts
 import push
 import rates
 import sharing
+import shelf
 import vision
 from api import start_api
 from core import Gone, LOCAL, Refused, SECRET, VALID_NAME, acting, connection, is_open, lock, sql
@@ -55,7 +57,7 @@ def engine():
     start_api()
 
 
-LOOPS = (engine, extras.gather, extras.work, posts.engine, push.engine, creation.make_films)  # one pass of each, for each person, every 3 seconds
+LOOPS = (engine, extras.gather, extras.work, places.work, shelf.keep, posts.engine, push.engine, creation.make_films)  # one pass of each, for each person, every 3 seconds
 READY = 2  # threads that stay; more start while tasks, files or videos keep these busy, so nobody waits for another's work
 
 

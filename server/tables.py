@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS projects(
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, repo TEXT, context TEXT, spec TEXT, version INTEGER DEFAULT 0, created REAL);
 CREATE TABLE IF NOT EXISTS history(
   id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER, task_id INTEGER, kind TEXT, author TEXT, text TEXT, created REAL);
+CREATE TABLE IF NOT EXISTS catalog(name TEXT PRIMARY KEY, changed TEXT, known TEXT, private INTEGER, push INTEGER, about TEXT, gist TEXT, words TEXT);
 CREATE TABLE IF NOT EXISTS github(login TEXT, token TEXT);
 CREATE INDEX IF NOT EXISTS history_project ON history(project_id, id);
 CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, key TEXT, place TEXT, kind TEXT, size INTEGER, chars INTEGER,
@@ -63,4 +64,5 @@ COLUMNS = (  # added after the first version
     ("tasks", "shared INTEGER"), ("tasks", "delivered INTEGER DEFAULT 0"),  # a request in a project of another person
     ("projects", "push INTEGER DEFAULT 0"), ("projects", "pull INTEGER"),
     ("projects", "more TEXT"), ("tasks", "refs TEXT"), ("tasks", "fetch INTEGER DEFAULT 0"), ("creations", "kept REAL"),  # see extras.py
+    ("creations", "choice TEXT"), ("projects", "asked INTEGER DEFAULT 0"),  # see places.py
     ("ais", "price_in REAL"), ("ais", "price_out REAL"))

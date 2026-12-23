@@ -11,3 +11,7 @@
 .state.doubt,.state.question{color:var(--orange)}.link{display:inline-flex;align-items:center;min-height:44px}
 @media(max-width:520px){.creation .steps li{font-size:11px}.creation iframe{height:340px}.evals li{grid-template-columns:22px minmax(0,1fr)}.evals li>small{grid-column:2;text-align:left}}
 .film { width: min(100%, 320px); aspect-ratio: 9/16; border-radius: 12px; background: #000; display: block }
+.keep p{margin:0 0 10px}.keep .best{font-weight:600}.keep .actions{margin-bottom:12px}.keep .make{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px}.keep .make label{flex:1 1 200px;margin:0}
+.keep input{width:100%;background:var(--bg)}.keep details .actions input{flex:1 1 200px;width:auto}.keep .hand{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}.keep .hand .actions{margin:0}
+#columns>div:first-child>#creationsBox.first{order:-1}#creationsBox.first>h2{margin-top:0}
+@media(min-width:1180px){#columns:has(>div>#creationsBox.first)>div:first-child{display:flex;flex-direction:column}}

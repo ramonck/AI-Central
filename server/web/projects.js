@@ -29,6 +29,7 @@ async function loadGithub() {
   drawGithub();
 }
 function drawGithub() {
+  if (place === 'new') $('createNote').textContent = t(githubLogin ? 'create_place' : 'create_new');
   $('githubState').textContent = githubLogin ? t('github_on', githubLogin) : t('github_off');
   $('githubConnect').hidden = !!githubLogin;
   $('githubForget').hidden = !githubLogin;

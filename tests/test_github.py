@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from common import Base
+import catalog
 import core
 import creation
 import extras
@@ -149,11 +150,11 @@ class GitHub(Base):
         self.refused("github_key", github.connect, "short")
         self.refused("github_key", github.connect, "ghp_" + "b" * 30)
         self.refused("github_connect", projects.create, "Shop", "Ana/Shop")  # private, and nobody connected
-        self.assertEqual(github.repositories()["repositories"], [])
+        self.assertEqual(catalog.repositories()["repositories"], [])
         projects.create("Open", "open/source")  # public: no key needed, read-only
         self.assertEqual(projects.find("Open")["push"], 0)
         self.assertEqual(github.connect(KEY), "ana")
-        found = github.repositories()
+        found = catalog.repositories()
         self.assertEqual((found["login"], found["repositories"]), ("ana", [{"name": "Ana/Shop", "private": True, "push": True}]))
         self.assertNotIn(KEY, json.dumps(found))
         self.assertIs(type(core.db.execute("SELECT token FROM github").fetchone()[0]), bytes)

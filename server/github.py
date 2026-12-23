@@ -29,7 +29,7 @@ API = "https://api.github.com"
 FILES = "codeload.github.com"
 ADDRESS = re.compile(r"(?:https://github\.com/|git@github\.com:)?([A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}?)(?:\.git)?/?")
 NEW_TOKEN = ("https://github.com/settings/personal-access-tokens/new?name=Skynet&description=Skynet+reads+your+projects+and+opens+pull+requests"
-             "&expires_in=366&contents=write&pull_requests=write")
+             "&expires_in=366&contents=write&pull_requests=write&repository_creation=write")
 MAX_DOWNLOAD = 100_000_000
 MAX_FILES = 20_000
 MAX_SIZE = 400_000_000
@@ -80,6 +80,7 @@ def connect(token):
     with lock:
         sql("DELETE FROM github")
         sql("INSERT INTO github VALUES(?,?)", login, token.strip())
+        forget_index()
     for p in sql("SELECT * FROM projects"):  # a new key may open more, or less
         if name_of(p["repo"]):
             try:
@@ -90,10 +91,18 @@ def connect(token):
     return login
 
 
+def forget_index():
+    """Another key may open other repositories (catalog.py)."""
+    sql("DELETE FROM catalog")
+    sql("DELETE FROM settings WHERE key IN ('catalog','catalog_rest','shelf_at')")
+
+
 def disconnect():
     """GitHub itself still accepts the key until the person deletes it there."""
     sql("DELETE FROM github")
     sql("UPDATE projects SET push=0")
+    forget_index()
+    sql("DELETE FROM settings WHERE key IN ('shelf','shelf_problem')")
     announce()
 
 
@@ -112,17 +121,6 @@ def look(address):
         if e.code == "github_unseen" and not access():
             raise Refused("github_connect", "GitHub did not show this repository. If it is private, connect GitHub first: New project, set the name and the repository yourself.")
         raise
-
-
-def repositories():
-    row = one("SELECT * FROM github")
-    found = []
-    for page in range(1, 6 if row else 1):
-        part = call(row["token"], f"/user/repos?sort=pushed&per_page=100&page={page}")
-        found += map(about, part)
-        if len(part) < 100:
-            break
-    return {"login": row and row["login"], "new_token": NEW_TOKEN, "repositories": found}
 
 
 def offered():

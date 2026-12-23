@@ -68,7 +68,7 @@ class Creation(Base):
         c = creation.start("Um contador de café")
         self.play(analysis(prototype="twin", research="preço do café"), "Pesquisa: R$ 30.", PAGE)
         self.assertEqual(self.row(c)["stage"], "trial")
-        page = creation.next_page()
+        page = created.next_page()
         creation.ran(c, page["run"], {"findings": ["pico: 40 por minuto"]})
         self.play(SPEC, "OK", TESTS, PAGE, "OK")
         r = self.row(c)
@@ -76,7 +76,7 @@ class Creation(Base):
         spec_prompt = next(p for p in self.asked if "Do not create it yet. Write" in p)
         for needed in ("pico: 40 por minuto", "R$ 30", "Comparei duas"):
             self.assertIn(needed, spec_prompt)
-        page = creation.next_page()
+        page = created.next_page()
         self.assertIn("E1: soma", page["html"])
         creation.ran(c, page["run"], GOOD)
         r = self.row(c)

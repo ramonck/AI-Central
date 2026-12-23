@@ -1,4 +1,5 @@
 """HTTP of the computers: `/worker/*`, always for the person who owns the token."""
+import created
 import creation
 import optimize
 import pairing
@@ -46,7 +47,7 @@ class Computers:
         if self.path == "/worker/next":
             record_quotas(d.get("quotas"))
             task = next_task(pc, d.get("projects"), d.get("vias"), d.get("slots"), d.get("can"))
-            return {"task": task, "page": creation.next_page() if d.get("browser") is True and not task else None}
+            return {"task": task, "page": created.next_page() if d.get("browser") is True and not task else None}
         if self.path == "/worker/ran":
             return creation.act("/ran", d)
         if self.path == "/worker/beat":
