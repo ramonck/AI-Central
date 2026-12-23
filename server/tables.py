@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS devices(id INTEGER PRIMARY KEY AUTOINCREMENT, address
 CREATE TABLE IF NOT EXISTS accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, network TEXT, who TEXT, name TEXT, keys TEXT, problem TEXT);
 """
 COLUMNS = (  # added after the first version
-    ("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "patch TEXT"), ("tasks", "live INTEGER DEFAULT 0"), ("tasks", "saved INTEGER DEFAULT 0"),
+    ("tasks", "cut INTEGER DEFAULT 0"), ("tasks", "gave_up TEXT"), ("quotas", "seen REAL"), ("tasks", "patch TEXT"), ("tasks", "live INTEGER DEFAULT 0"), ("tasks", "saved INTEGER DEFAULT 0"),
     # quality: verify is ok, fixed, auto (free checks only), doubt or NULL (not checked); rounds counts corrections
     ("tasks", "verify TEXT"), ("tasks", "notes TEXT"), ("tasks", "rounds INTEGER DEFAULT 0"), ("tasks", "recalled INTEGER DEFAULT 0"),
     ("tasks", "criteria TEXT"), ("tasks", "check_cost REAL DEFAULT 0"), ("tasks", "check_tokens INTEGER DEFAULT 0"),  # both also inside cost and tokens

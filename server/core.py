@@ -159,6 +159,9 @@ def prepare(unlock):
         sql("INSERT INTO ais VALUES('Claude','claude',NULL,'text,code,research',1,1,NULL,NULL,0,0,NULL,NULL)")
         sql("INSERT INTO ais VALUES('ChatGPT','codex',NULL,'text,code,research',2,1,NULL,NULL,0,0,NULL,NULL)")
         sql("INSERT INTO settings VALUES('seeded','1')")
+    if not one("SELECT 1 FROM settings WHERE key='seeded_muse'"):  # came later
+        sql("INSERT OR IGNORE INTO ais VALUES('Muse Code','muse',NULL,'text,code',3,1,'medium',NULL,0,0,NULL,NULL)")
+        sql("INSERT INTO settings VALUES('seeded_muse','1')")
     if unlock:
         protect()
 

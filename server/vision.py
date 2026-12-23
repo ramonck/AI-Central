@@ -10,6 +10,11 @@ AGAIN = 600  # seconds before asking again an AI that did not answer
 asked = {}  # (person, AI, model): when. Only avoids asking too often
 
 
+def handed(via, vias):
+    """Can a computer that offers `vias` give pictures to this program? Muse Code runs without the tools that would open them."""
+    return "pictures" in vias and via in ("claude", "codex")
+
+
 def unknown():
     """API AIs that did not prove it yet and were not asked a moment ago."""
     from orchestrator import ready_ais  # it needs this module too

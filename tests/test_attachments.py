@@ -266,6 +266,12 @@ class Requests(Files):
         self.assertEqual(given, [False, False, True])
         self.assertIn("dados do mes", tasks.full_prompt(self.task(last)))
 
+    def test_muse_code_never_gets_a_picture(self):
+        self.connect(("muse", "pictures"))
+        with self.assertRaises(core.Refused):
+            tasks.create_task("O que e isto?", attached=[self.add(PHOTO)["id"]])
+        self.assertEqual(tasks.create_task("Resuma", attached=[self.add(b"abc", "a.txt")["id"]])[1]["ai"], "Muse Code")
+
     def test_the_checker_reads_a_short_part(self):
         self.seeing()
         f = self.add(b"linha de dados\n" * 5000)["id"]
