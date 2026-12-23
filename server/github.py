@@ -1,7 +1,7 @@
 """GitHub: each person's access, the repositories, and the work done straight on them without any computer.
 
 The server acts as one more "computer", HERE: it reads a repository for the AIs that cannot open files and delivers their edits
-as a pull request. An AI of a plan gets the same text on whatever computer runs it. It never writes to the main branch. Each person has one access, encrypted in their own database.
+as a pull request. An AI of a plan gets the same text on whatever computer runs it. What was checked is then merged (extras.py). Each person has one access, encrypted in their own database.
 """
 import json
 import re
@@ -223,7 +223,9 @@ def do(t):
         files = {path.relative_to(folder).as_posix(): content for path, content in files.items()}
         if left_out & set(files):
             raise Rejected("a file is too large or is a link")
-        address = deliver(token, name, project, start, files, modes, redact(said))
+        address, sha = deliver(token, name, project, start, files, modes, redact(said))
+        from extras import note  # extras imports this file
+        note(project["id"], start, sha, bool(t["rules"]) or task["verify"] in ("ok", "fixed"), bool(task["criteria"]))
     return "done", redact(said) + ("\n\n" if said else "") + "Files changed: " + ", ".join(files) + f"\nPull request: {address}"
 
 
@@ -288,7 +290,7 @@ def download(token, name, sha, folder, beat):
 
 
 def deliver(token, name, project, start, files, modes, said):
-    """Commit to the project's own branch and return the address of its pull request."""
+    """Commit to the project's own branch and return (the address of its pull request, the commit)."""
     base = f"/repos/{name}"
     title = "Skynet: " + ", ".join(sorted(files))[:120]
     tree = call(token, f"{base}/git/trees", {"base_tree": call(token, f"{base}/git/commits/{start['sha']}")["tree"]["sha"], "tree": [
@@ -296,13 +298,13 @@ def deliver(token, name, project, start, files, modes, said):
     commit = call(token, f"{base}/git/commits", {"message": title, "tree": tree, "parents": [start["sha"]]})["sha"]
     if start["branch"]:
         call(token, f"{base}/git/refs/heads/{start['branch']}", {"sha": commit, "force": False}, "PATCH")
-        return start["url"]
+        return start["url"], commit
     branch = "skynet/" + secrets.token_hex(4)
     call(token, f"{base}/git/refs", {"ref": "refs/heads/" + branch, "sha": commit})
     try:
         pull = call(token, f"{base}/pulls", {"title": title, "head": branch, "base": start["main"], "body": said or title})
     except Refused:  # the key may write files but not open pull requests: the work is on the branch all the same
-        return f"https://github.com/{name}/compare/{branch}?expand=1"
+        return f"https://github.com/{name}/compare/{branch}?expand=1", commit
     with lock:
         sql("UPDATE projects SET pull=? WHERE id=?", pull["number"], project["id"])
-    return pull["html_url"]
+    return pull["html_url"], commit

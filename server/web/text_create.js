@@ -7,7 +7,7 @@ create_ph:'An app, an animation, a drawing, a document...|Um app, uma animação
 create_go:'Create|Criar|Crear',
 create_new:'A new project is created for it.|Um projeto novo é criado para isso.|Se crea un proyecto nuevo para esto.',
 create_folder:'Skynet may change the files of this project, because this computer allows it.|A Skynet pode alterar os arquivos deste projeto, porque o computador permite.|Skynet puede cambiar los archivos de este proyecto, porque la computadora lo permite.',
-create_github:'Changes to the repository arrive as a pull request.|Mudanças no repositório chegam como pull request.|Los cambios en el repositorio llegan como pull request.',
+create_github:'Changes go to the repository by themselves, after they are checked.|As mudanças vão sozinhas para o repositório, depois de conferidas.|Los cambios van solos al repositorio, después de revisados.',
 own_project:'Or set the name and the repository yourself|Ou defina você o nome e o repositório|O define tú el nombre y el repositorio',
 quick:'Quick request, without the whole process|Pedido rápido, sem o processo completo|Pedido rápido, sin el proceso completo',
 repo_server:'Kept in Skynet|Guardado na Skynet|Guardado en Skynet',

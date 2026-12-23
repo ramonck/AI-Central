@@ -6,6 +6,7 @@ import time
 import history
 from attachments import text_for
 from core import Refused, lock, one, sql
+from github import HERE
 from orchestrator import ASK, WAIT, check_level, checker, choose, gave_up, is_shared, model_for, reassess
 from talk import CENTRAL, OWNER, say
 
@@ -105,8 +106,9 @@ def after_work(t, status, result, tell, problems="", diff=None, tested=False, un
     if applied:
         tell(OWNER, "answer", result)
         return close(t, "done", result, t["verify"] or ("auto" if tested else None), t["notes"])
-    # a simple task, or a medium one that passed the project's own tests, does not justify paying for a check
-    if t["cut"] or (t["purpose"] == "spec" and result.strip().startswith(NEED_CONTEXT)) or (not t["review"] and not t["criteria"] and (
+    # a simple task, or a medium one that passed the project's own tests, does not justify paying for a check. What goes to GitHub does: it is merged by itself
+    merged = unsaved and t["computer"] == HERE and not t["creation"] and t["purpose"] != "tidy"
+    if t["cut"] or (t["purpose"] == "spec" and result.strip().startswith(NEED_CONTEXT)) or (not t["review"] and not t["criteria"] and not merged and (
             t["purpose"] == "tidy" or t["level"] == "simple" or t["creation"] or (tested and t["level"] == "medium"))):
         tell(CENTRAL if unsaved else OWNER, "edits" if unsaved else "answer", diff if unsaved else result)
         return deliver(t, "auto" if tested else None)

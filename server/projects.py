@@ -164,7 +164,7 @@ def save(project_id, repo, context):
     if repo != row["repo"]:  # the folder of a removed computer may stay as it is
         repo, push = check_repo(repo)
         more = [n for n in others(row) if n.lower() != (github.name_of(repo) or "").lower()]
-        sql("UPDATE projects SET repo=?, push=?, pull=NULL, more=?, prep=NULL, ready=NULL WHERE id=?", repo, push, json.dumps(more), project_id)
+        sql("UPDATE projects SET repo=?, push=?, pull=NULL, due=NULL, more=?, prep=NULL, ready=NULL WHERE id=?", repo, push, json.dumps(more), project_id)
         github.announce()
     sql("UPDATE projects SET context=? WHERE id=?", context.strip(), project_id)
 
