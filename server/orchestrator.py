@@ -8,6 +8,7 @@ import vision
 from balance import full_until, strains
 from core import KINDS, LEVELS, OFFLINE_AFTER, Refused, one, sql
 from costs import cap, spent
+from github import HERE
 from talk import CENTRAL, say
 from team import CLAUDE_MODELS, ais, has_key, known_ai
 
@@ -35,6 +36,13 @@ def computers():
              "vias": json.loads(c["vias"]), "slots": c["slots"] or 1, "can": (c["can"] or "").split()} for c in sql("SELECT * FROM computers ORDER BY name")]
 
 
+def from_github(project, via, edit=False):
+    """Does an AI of this kind get this repository from the server, as text? Yes when no computer has it in a folder that this AI may use there."""
+    return bool(project and "/" in project) and not any(
+        p["name"] == project and (via == "api" or via in c["vias"]) and (p["edit"] or not edit) and (via == "claude" or p.get("patch" if edit else "share"))
+        for c in computers() if c["name"] != HERE for p in c["projects"])
+
+
 def blind(ai=None):
     if any(ai is None or a["name"] == ai["name"] for a in vision.unknown()):
         raise Refused("vision_wait", "Finding out which of your AIs can see pictures. Try again in a few seconds.")
@@ -47,7 +55,8 @@ def choose(kind, level, project=None, computer=None, ai=None, exclude=None, urge
     """Pick from whatever is available, one AI or many. Order: ready and already paid for, then waiting
     for one of those, then pay per use. `skip`: already failed at this task. `keep`: has it now, and stays unless another is clearly better.
     `see`: the request has pictures, so only an AI that sees them can do it."""
-    now, pcs = time.time(), [c for c in computers() if computer in (None, c["name"])]
+    now, everyone = time.time(), computers()
+    pcs = [c for c in everyone if computer in (None, c["name"])]
     if project:
         pcs = [c for c in pcs if any(p["name"] == project for p in c["projects"])]
     shared = project and any(p.get("patch") if edit else p["share"] for c in pcs for p in c["projects"] if p["name"] == project)
@@ -55,12 +64,17 @@ def choose(kind, level, project=None, computer=None, ai=None, exclude=None, urge
     def runs(a, c):
         return a["via"] in c["vias"] and (not see or vision.handed(a["via"], c["vias"]))
 
+    def places(a):
+        """The computers where this AI can do it: with a repository that the server hands over as text, any that runs the AI."""
+        here = any(c["name"] == HERE and (p.get("patch") or not edit) for c in pcs for p in c["projects"] if p["name"] == project)
+        return everyone if a["via"] != "api" and here and from_github(project, a["via"], edit) else pcs
+
     def usable(a):
         """Can this AI ever do it with the current setup?"""
-        if see and not (a["sees"] if a["via"] == "api" else any(runs(a, c) for c in pcs)):
+        if see and not (a["sees"] if a["via"] == "api" else any(runs(a, c) for c in places(a))):
             return False
         if a["via"] == "claude" or not project or shared:  # other AIs only see excerpts, and only of shared projects
-            return has_key(a) if a["via"] == "api" else any(runs(a, c) for c in pcs)
+            return has_key(a) if a["via"] == "api" else any(runs(a, c) for c in places(a))
         return False
 
     if ai:
@@ -94,7 +108,7 @@ def choose(kind, level, project=None, computer=None, ai=None, exclude=None, urge
         return round(10 * (strain.get(a["name"], 0) + worse)) - (a["name"] == keep), bool(worse)
 
     def ready(a):
-        needs = [c for c in pcs if c["online"] and (a["via"] == "api" or runs(a, c))]
+        needs = [c for c in places(a) if c["online"] and (a["via"] == "api" or runs(a, c))]
         return bool(needs) or (a["via"] == "api" and not project)
 
     included = sorted((a for a in funded if not a["paid"]), key=turn if project else lambda a: (*fit(a), *turn(a)))

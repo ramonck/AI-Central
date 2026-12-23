@@ -51,8 +51,9 @@ When a provider does not report the cost, fill in its prices when adding the AI 
 
 The projects are on the left: click one to open it, or "New project" to start another. Each has its own repository, context, spec and history. The button at the foot of the sidebar switches between the light and dark themes. "Settings" is where you add, change, test and remove AIs at any time.
 
-- **Starts from GitHub:** paste the address of a private or public repository, or choose it from the list after connecting GitHub on the page. Public ones can be read without connecting.
-- **No computer needed:** AIs by API read the repository straight from GitHub. Their changes go to a separate branch and arrive as a pull request, never on the main branch. Claude Code and Codex still work on your computer: when a connected folder comes from the same repository, Skynet recognizes it, and changes are saved in that folder.
+- **Starts from GitHub:** paste the address of a private or public repository, or choose it from the list after connecting GitHub on the page. Public ones can be read without connecting. Writing the address in the request is enough too: Skynet opens the project by itself, and says so when it still needs you to connect GitHub.
+- **No folder needed:** every AI gets the code straight from GitHub: the server picks the files that matter and sends them as text. Claude Code, Codex and Muse Code still run on your computer, but open none of its folders. Changes go to a separate branch and arrive as a pull request, never on the main branch.
+- **Large repository?** Connect its folder. Skynet recognizes that it is the same repository, Claude searches all the files by itself, and changes are saved in that folder, after its tests. Straight from GitHub, each request takes up to 80,000 characters of code, and the project's tests do not run.
 - **GitHub key:** the page opens GitHub with the permissions already filled in (contents and pull requests). Choose only the repositories you want. The key is encrypted on the server and never goes to an AI or a computer.
 - **Spec first:** before the first change to files, an AI writes the project's spec, records its assumptions and goes on by itself. It asks you only when the context and the history are not enough. You can read and change the spec at any time.
 - **History:** requests, answers, questions and every version of the spec stay until you delete the project. Each new request takes along only the parts that matter, chosen without using tokens.
@@ -81,6 +82,8 @@ What each AI can do:
 | Codex (ChatGPT) | yes | excerpts, if shared | yes, if shared, in Git folders |
 | Muse Code (Meta) | yes, without web research | excerpts, if shared | yes, if shared, in Git folders |
 | API | yes, from what the model knows | excerpts, if shared | yes, if shared, in Git folders |
+
+Projects that come from GitHub need no folder and no sharing: all of them read excerpts and edit by pull request.
 
 ## Optimized for AI first
 

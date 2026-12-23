@@ -117,4 +117,4 @@ def run(server, c, t, cmd, folder, prompt):
         return "failed", redact(reason)[:MAX_RESULT], tokens, None
     if ESCALATE in final[:60]:
         return "escalate", "", tokens, None
-    return "done", final if t["via"] in ANSWERS else redact(final)[:MAX_RESULT], tokens, None  # these: work() redacts after saving edits
+    return "done", final if t["via"] in ANSWERS or t.get("edits") else redact(final)[:MAX_RESULT], tokens, None  # these: work() redacts after saving edits; the server, after applying them

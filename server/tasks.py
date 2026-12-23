@@ -3,6 +3,7 @@ import shutil
 import time
 
 import attachments
+import github
 from core import LEVELS, OFFLINE_AFTER, Refused, home, insert, lock, one, sql
 from orchestrator import ASK, check_level, choose, computers, gave_up, model_for, plan, ready_ais, reassess
 from quality import NEED_CONTEXT, after_work, check_prompt, fix_prompt, judge, question, release_stuck
@@ -119,7 +120,7 @@ def known_via(name):
 def take_over(t, untouched, gone):
     """An AI failed. When nothing was changed yet, another one does the task, at most twice, so that it is neither lost nor repeated forever."""
     failed = gave_up(t)
-    untouched = untouched or known_via(t["ai"]) == "api"  # it never opens files: the computer was only choosing excerpts
+    untouched = untouched or known_via(t["ai"]) == "api" or t["computer"] == github.HERE  # it never opens files: it only got excerpts
     if t["stage"] != "do" or t["cancel"] or len(failed) > 1 or (t["edit"] and not untouched) or (t["rounds"] and t["result"]):
         return None
     if gone:  # not the AI's fault: the same one may do it when the computer is back

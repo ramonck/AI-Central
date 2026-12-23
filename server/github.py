@@ -1,7 +1,7 @@
 """GitHub: each person's access, the repositories, and the work done straight on them without any computer.
 
 The server acts as one more "computer", HERE: it reads a repository for the AIs that cannot open files and delivers their edits
-as a pull request. It never writes to the main branch. Each person has one access, encrypted in their own database.
+as a pull request. An AI of a plan gets the same text on whatever computer runs it. It never writes to the main branch. Each person has one access, encrypted in their own database.
 """
 import json
 import re
@@ -33,7 +33,7 @@ NEW_TOKEN = ("https://github.com/settings/personal-access-tokens/new?name=Skynet
 MAX_DOWNLOAD = 100_000_000
 MAX_FILES = 20_000
 MAX_SIZE = 400_000_000
-EXCERPTS = 24_000
+EXCERPTS, WHOLE = 24_000, 80_000  # an AI of a plan pays nothing per token, and has no other way to see the files
 
 
 def name_of(address):
@@ -106,7 +106,12 @@ def look(address):
     name = name_of(address)
     if not name:
         raise Refused("needs_repo", "Give a GitHub repository, such as https://github.com/owner/name.")
-    return about(call(access(), "/repos/" + name))
+    try:
+        return about(call(access(), "/repos/" + name))
+    except Refused as e:
+        if e.code == "github_unseen" and not access():
+            raise Refused("github_connect", "GitHub did not show this repository. If it is private, connect GitHub first: New project, set the name and the repository yourself.")
+        raise
 
 
 def repositories():
@@ -195,7 +200,8 @@ def do(t):
             places = []
             if (t["locator"] or {}).get("via") == "api" and is_big(folder):
                 places = real_places(folder, locate(HERE, t["id"], project_map(folder, 12_000, t["words"])))
-            return "gathered", excerpts(folder, EXCERPTS, t["words"], t["edit"], [name for name, _ in places])
+            whole = t["via"] != "api"
+            return "gathered", excerpts(folder, WHOLE if whole else EXCERPTS, t["words"], t["edit"] or whole, [name for name, _ in places])
         if t["via"] != "apply":
             raise Refused("bad_request", "Only a computer can do this.")
         if not project["push"]:

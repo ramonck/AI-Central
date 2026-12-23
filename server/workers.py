@@ -5,12 +5,12 @@ from itertools import islice
 
 import github
 import optimize
-from api import ask_api
+from api import EDITS, ask_api, settle
 from attachments import pictures_for
 from balance import full_until
 from core import Refused, VALID_NAME, lock, one, sql
 from costs import record_quota, record_usage
-from orchestrator import check_level, locator, model_for, reassess
+from orchestrator import check_level, from_github, locator, model_for, reassess
 from parallel import held
 from talk import CENTRAL, say
 from team import PLANS, known_ai
@@ -63,6 +63,13 @@ def pick_task(pc, projects, vias, slots, can):
             project = None if reviewing else t["project"]
             # an API AI works on the server, but a computer must first pick the project excerpts
             gather = bool(ai and ai["via"] == "api" and project and t["files"] is None)
+            handed_over = bool(ai and ai["via"] != "api" and from_github(project, ai["via"], bool(t["edit"])))
+            if handed_over and t["files"] is None:  # the server reads the repository, then any computer with this AI answers from the text
+                if pc != github.HERE:
+                    continue
+                gather = True
+            elif handed_over:
+                project = None
             level = check_level(t) if reviewing else t["level"]
             if not ai or (ai["via"] not in vias and not gather) or full_until(ai, level) > time.time():
                 continue
@@ -79,8 +86,9 @@ def pick_task(pc, projects, vias, slots, can):
             if finder and finder["via"] == "claude":
                 finder = {"via": "claude", "model": model_for(finder["name"], "simple")} if "claude" in vias else None
             return {"id": t["id"], "via": ai["via"], "locator": finder and {"via": finder["via"], "model": finder["model"]}, "gather": gather, "pictures": bool(see),
-                    "project": project, "prompt": full_prompt(t), "words": t["prompt"], "rules": rules, "edit": bool(t["edit"]) and not reviewing,
-                    "level": level, "model": model_for(name, level), "web": not project and not reviewing and t["kind"] == "research"}
+                    "project": project, "prompt": full_prompt(t) + (EDITS if handed_over and t["edit"] else ""), "words": t["prompt"], "rules": None if handed_over and not gather else rules, "edit": bool(t["edit"]) and not reviewing and (gather or not handed_over),
+                    "edits": handed_over and bool(t["edit"]) and not gather,
+                    "level": level, "model": model_for(name, level), "web": not t["project"] and not reviewing and t["kind"] == "research"}
     return None
 
 
@@ -144,9 +152,11 @@ def report(pc, task_id, status, result="", tokens=0, resets=None, problems="", d
                 return finish(task_id, "cancelled", "")
             # edits must go back to the computer whose files the AI saw
             sql("UPDATE tasks SET status='queued', computer=CASE WHEN edit THEN executor ELSE computer END, executor=NULL, action=NULL, files=? "
-                "WHERE id=?", str(result)[:40_000], task_id)
+                "WHERE id=?", str(result)[:100_000], task_id)
             say(task_id, CENTRAL, ai, "files", pc)
             return None
+        if status == "done" and t["stage"] == "do" and t["edit"] and t["computer"] == github.HERE:  # edits as text: GitHub gets them after the check
+            return settle(t, ai, str(result), False, True, tokens, 0)
         if status != "no_quota":
             diff = None if diff is None else str(diff)[:40_000]  # None: an older worker that does not send it
             return finish(task_id, status, str(result), *(() if t["stage"] == "apply" else (tokens, 0)),

@@ -70,6 +70,7 @@ e_no_name:'|Dê um nome ao projeto, com até 60 letras.|Ponle un nombre al proye
 e_needs_repo:'|Informe um repositório do GitHub, como https://github.com/dono/nome.|Indica un repositorio de GitHub, como https://github.com/dueno/nombre.',
 e_github_key:'|O GitHub recusou a chave: está errada ou venceu. Crie outra e conecte de novo.|GitHub rechazó la clave: es incorrecta o venció. Crea otra y conecta de nuevo.',
 e_github_unseen:'|O GitHub não mostrou este repositório. Confira o endereço e, se ele for privado, se a chave inclui este repositório.|GitHub no mostró este repositorio. Revisa la dirección y, si es privado, que la clave incluya este repositorio.',
+e_github_connect:'|O GitHub não mostrou este repositório. Se ele for privado, conecte o GitHub primeiro: abra "Novo projeto" e "Ou defina você o nome e o repositório". Depois envie o pedido de novo.|GitHub no mostró este repositorio. Si es privado, conecta GitHub primero: abre "Nuevo proyecto" y "O define tú el nombre y el repositorio". Después envía el pedido de nuevo.',
 e_github_limit:'|O GitHub atingiu o limite de pedidos. Conecte o GitHub ou tente em uma hora.|GitHub alcanzó el límite de pedidos. Conecta GitHub o inténtalo en una hora.',
 e_github_silent:'|O GitHub não respondeu. Tente de novo.|GitHub no respondió. Inténtalo de nuevo.',
 e_needs_folder:'|Para alterar arquivos, conecte a pasta deste projeto em um computador.|Para cambiar archivos, conecta la carpeta de este proyecto en una computadora.',

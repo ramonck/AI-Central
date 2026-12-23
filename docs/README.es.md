@@ -51,8 +51,9 @@ Cuando un proveedor no informa el costo, completa los precios al añadir la IA y
 
 Los proyectos están a la izquierda: haz clic en uno para abrirlo, o en "Nuevo proyecto" para empezar otro. Cada uno tiene su repositorio, contexto, especificación e historial. El botón al pie de la barra cambia entre el tema claro y el oscuro. En "Ajustes" agregas, cambias, pruebas y quitas IA cuando quieras.
 
-- **Empieza en GitHub:** pega la dirección de un repositorio privado o público, o elígelo de la lista después de conectar GitHub en la página. Los públicos se pueden leer sin conectar.
-- **No hace falta una computadora:** las IA por API leen el repositorio directamente de GitHub. Los cambios van a una rama separada y llegan en un pull request, nunca a la rama principal. Claude Code y Codex siguen trabajando en tu computadora: cuando una carpeta conectada viene del mismo repositorio, Skynet la reconoce, y los cambios se guardan en esa carpeta.
+- **Empieza en GitHub:** pega la dirección de un repositorio privado o público, o elígelo de la lista después de conectar GitHub en la página. Los públicos se pueden leer sin conectar. Escribir la dirección en el pedido también basta: Skynet abre el proyecto sola y avisa cuando todavía falta conectar GitHub.
+- **No hace falta una carpeta:** todas las IA reciben el código directamente de GitHub: el servidor elige los archivos que importan y los envía como texto. Claude Code, Codex y Muse Code siguen funcionando en tu computadora, pero no abren ninguna de sus carpetas. Los cambios van a una rama separada y llegan en un pull request, nunca a la rama principal.
+- **¿Repositorio grande?** Conecta su carpeta. Skynet reconoce que es el mismo repositorio, Claude busca en todos los archivos por sí solo, y los cambios se guardan en esa carpeta, después de sus pruebas. Directamente de GitHub, cada pedido lleva hasta 80.000 caracteres de código, y las pruebas del proyecto no se ejecutan.
 - **Clave de GitHub:** la página abre GitHub con los permisos ya completados (contenido y pull requests). Elige solo los repositorios que quieras. La clave queda cifrada en el servidor y nunca va a una IA ni a una computadora.
 - **Primero la especificación:** antes del primer cambio en los archivos, una IA escribe la especificación del proyecto, registra lo que supuso y sigue sola. Solo pregunta cuando el contexto y el historial no bastan. Puedes leer y cambiar la especificación cuando quieras.
 - **Historial:** pedidos, respuestas, preguntas y cada versión de la especificación se guardan hasta que elimines el proyecto. Cada pedido nuevo lleva solo las partes que importan, elegidas sin gastar tokens.
@@ -81,6 +82,8 @@ Qué puede hacer cada IA:
 | Codex (ChatGPT) | sí | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 | Muse Code (Meta) | sí, sin búsqueda web | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 | API | sí, con lo que el modelo ya sabe | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
+
+Los proyectos que vienen de GitHub no necesitan carpeta ni compartirse: todas leen fragmentos y editan por pull request.
 
 ## Optimizado para IA antes de todo
 
