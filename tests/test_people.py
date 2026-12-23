@@ -18,10 +18,13 @@ import attachments
 import central
 import core
 import github
+import moving
 import networks
 import people
 import projects
+import push
 import schedules
+import sharing
 import spec
 import tasks
 import workers
@@ -121,6 +124,12 @@ class Accounts(People):
         self.assertEqual([self.ask(c, "/api/state")[0] for c in (ana, bruno, carla)], [200, 401, 401])
         self.assertEqual(self.call(self.web, "POST", "/worker/next", {}, Authorization="Bearer " + token)[0], 401)
         self.assertFalse(home.exists() or list((core.DB_PATH.parent / "people").glob("*")))
+        with core.acting(ids["Bruno"]):  # work that was still running stops, and leaves nothing behind
+            for late in (core.home, people.me, lambda: core.sql("SELECT 1")):
+                self.assertRaises(core.Gone, late)
+        home.mkdir(parents=True)
+        people.start()
+        self.assertFalse(home.exists())
         self.newcomer(ana, "Bruno")
         self.assertNotIn(people.by_name("Bruno")["id"], ids.values())  # never inherits an old number
 
@@ -131,8 +140,8 @@ class Apart(People):
     def setUp(self):
         super().setUp()
         found = lambda address: {"name": github.name_of(address), "private": True, "push": True}
-        for name, value in (("API", "http://127.0.0.1:1"), ("look", found)):
-            p = mock.patch.object(github, name, value)
+        for module, name, value in ((github, "API", "http://127.0.0.1:1"), (github, "look", found), (push, "fetch", lambda *a, **k: None)):
+            p = mock.patch.object(module, name, value)
             p.start()
             self.addCleanup(p.stop)
 
@@ -149,6 +158,9 @@ class Apart(People):
             core.sql("UPDATE tasks SET status='done', finished=?, result=? WHERE id=?", time.time(), mark + " result", t)
             schedules.create_schedule(mark + " schedule", "daily", "08:00")
             core.sql("INSERT INTO spending VALUES('2026-12',4)")
+            moving.save_about(mark + " about")
+            moving.bring(p, "Claude", [{"text": mark + " old chat", "at": 1}])
+            push.add("https://web.push.apple.com/" + mark)
             account = networks.save_account("youtube", mark, mark, {"client": "c", "secret": mark, "refresh": "r"})
             c = core.insert("INSERT INTO channels(name,idea,format,language,accounts,characters,enabled,frequency,hour,next) "
                             "VALUES(?,?,'drawing','en','[]','[]',0,'daily','08:00',1)", mark, mark)
@@ -189,6 +201,7 @@ class Apart(People):
             "/api/creation/ran": [{"id": a["creation"], "run": 1, "report": {"passed": ["E1"], "failed": [], "errors": [], "findings": []}}],
             "/api/project": [{"name": "y", "repo": "https://github.com/z/y"}],
             "/api/project/save": [{"id": p, "repo": "https://github.com/z/z", "context": "z"}],
+            "/api/project/prepare": [{"id": p, "what": w} for w in ("again", "skip", "undo")],
             "/api/project/delete": [{"id": p}],
             "/api/github": [{"token": "github_pat_" + "x" * 30}],
             "/api/github/forget": [{}],
@@ -207,12 +220,22 @@ class Apart(People):
             "/api/account/instagram": [{"token": "x" * 30}],
             "/api/account/remove": [{"id": a["account"]}],
             "/api/media": [{"address": "https://127.0.0.1:1"}],
+            "/api/about": [{"text": "z"}],
+            "/api/bring": [{"id": p, "source": "Claude", "chats": [{"text": "z", "at": 1}]}],
+            "/api/push/add": [{"address": "https://web.push.apple.com/z"}],
+            "/api/push/remove": [{"address": "https://web.push.apple.com/" + mark}],
+            "/api/push/test": [{}],
+            "/api/share": [{"id": p, "name": "Bruno", "role": "ask"}, {"id": p, "name": "Ana", "role": "ask"}],
+            "/api/share/remove": [{"id": p, "person": 1}],
+            "/api/shared/ask": [{"id": i, "prompt": "x"} for i in range(1, 5)],
+            "/api/shared/leave": [{"id": i} for i in range(1, 5)],
             "/api/invite": [{}],
             "/api/invite/cancel": [{"id": 1}],
             "/api/person/remove": [{"id": a["who"], "password": PASSWORD}],
             "/api/computer": [{"name": mark + " pc"}],
             "/api/computer/remove": [{"name": mark + " pc"}],
             "/api/cap": [{"cap": 1}],
+            "/api/balance": [{"on": False}],
             "/api/me/prefer": [{"lang": "es"}],
             "/api/me/password": [{"old": "x", "password": "z" * 12}],
             "/api/me/remove": [{"password": "x"}],
@@ -220,10 +243,11 @@ class Apart(People):
         }
 
     def gets(self, a):
-        n = {"talk": "task", "task": "task", "project": "project", "post": "episode", "creation": "creation", "file": "file"}
+        n = {"talk": "task", "task": "task", "project": "project", "take": "project", "post": "episode", "creation": "creation", "file": "file"}
         ids = lambda kind: {a[n[kind]]} if kind in n else set(range(1, 40))
-        return ["/api/state", "/api/providers", "/api/hello", "/api/github"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post", "creation", "file") for i in ids(k) | set(range(1, 9))] + \
-            [f"/made/{i}/{x}" for i in {a["creation"]} | set(range(1, 9)) for x in ("page", "prototype", "run", "video")]
+        return ["/api/state", "/api/providers", "/api/hello", "/api/github", "/api/about", "/api/news"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post", "creation", "take", "file") for i in ids(k) | set(range(1, 9))] + \
+            [f"/made/{i}/{x}" for i in {a["creation"]} | set(range(1, 9)) for x in ("page", "prototype", "run", "video")] + \
+            [f"/api/shared/{i}{end}" for i in range(1, 5) for end in ("", "/1", "?before=99")]
 
     def attack(self, cookie, a, mark):
         before, account = self.everything(a["who"]), tuple(people.find(a["who"]))
@@ -242,7 +266,7 @@ class Apart(People):
                 self.assertNotIn(mark, said, path)
         for path in self.gets(a):  # and again, after all he created
             said = str(self.ask(cookie, path)[1])
-            self.assertFalse(re.search(re.escape(mark) + r"(-KEY| spec| result| chat| task| schedule)", said), path)
+            self.assertFalse(re.search(re.escape(mark) + r"(-KEY| spec| result| chat| task| schedule| about| old chat)", said), path)
         self.assertEqual(self.everything(a["who"]), before)
         self.assertEqual((tuple(people.find(a["who"])), [tuple(t) for t in people.rows("SELECT * FROM tokens WHERE person=?", a["who"])]), (account, tokens))
 
@@ -256,11 +280,11 @@ class Apart(People):
         for x in (a, b):
             with core.acting(x["who"]):
                 x["state"] = re.search(r"state=([\w-]+)", networks.start("youtube", "client-id", "client-secret"))[1]
-        known = set(self.bodies(a, MARK)) | {"/api/login", "/api/join", "/api/hello", "/api/state", "/api/providers", "/api/file"}
-        exact = set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS)
+        known = set(self.bodies(a, MARK)) | {"/api/login", "/api/join", "/api/hello", "/api/state", "/api/providers", "/api/news", "/api/file"}
+        exact = (set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS) | set(sharing.ACTIONS) | set(moving.ACTIONS) | set(push.ACTIONS)) - {"/api/shared/"}
         self.assertEqual(exact - known, set(), "add the new endpoint to Apart.bodies")
         patterns = {x for m in re.findall(r'fullmatch\(r"/api/\(?([a-z|]+)', source) for x in m.split("|")}
-        self.assertEqual(patterns, {"talk", "task", "project", "history", "post", "creation", "file"}, "add the new address to Apart.gets")
+        self.assertEqual(patterns, {"talk", "task", "project", "history", "post", "creation", "take", "file"}, "add the new address to Apart.gets")
         for path in known - {"/api/login", "/api/join", "/api/hello"}:  # nothing without signing in
             self.assertEqual((self.ask("", path)[0], self.ask("", path, {})[0]), (401, 401), path)
         # each keeps an own session, because an attack may not end the other's
@@ -325,17 +349,47 @@ class Apart(People):
 
         def loop():
             seen.add(core.person())
+        self.supervised((loop,), lambda: len(seen) == 2)
+        self.assertEqual(seen, set(people.everyone()))
+
+    def supervised(self, loops, done):
+        """Runs the engine with these loops until done() or 10 seconds."""
         stop = threading.Event()
-        with mock.patch.object(central, "LOOPS", (loop,)):
-            supervisor = threading.Thread(target=central.supervise, args=(stop,), daemon=True)
-            supervisor.start()
-            for _ in range(100):
-                if len(seen) == 2:
+        with mock.patch.object(central, "LOOPS", loops):
+            engine = threading.Thread(target=central.supervise, args=(stop,))
+            engine.start()
+            for _ in range(200):
+                if done():
                     break
                 time.sleep(0.05)
-            stop.set()  # left running, it would work on the databases of the next tests
-            supervisor.join()
-        self.assertEqual(seen, set(people.everyone()))
+            stop.set()
+            engine.join()
+
+    def test_long_work_holds_nobody_and_idle_people_cost_no_threads(self):
+        ana = self.sign("Ana")[2]
+        for name in ("Bruno", "Carla", "Davi", "Elisa"):
+            self.newcomer(ana, name)
+        free, passed, twice, threads = threading.Event(), [], [], set()
+
+        def video():
+            twice.append(core.person())
+            free.wait(20)
+
+        def light():
+            passed.append(core.person())
+            threads.add(threading.get_ident())
+        self.supervised((light,), lambda: len(passed) >= 5)
+        self.assertLessEqual(len(threads), central.READY)
+        passed.clear()
+        self.supervised((video, light), lambda: len(set(passed)) == 5 and len(twice) == 5)
+        self.assertEqual((sorted(set(passed)), sorted(twice)), (people.everyone(), people.everyone()))  # a pass still going never starts again
+        free.set()
+
+    def test_sign_in_survives_a_restart(self):
+        ana = self.sign("Ana")[2]
+        people.start()
+        self.assertEqual(self.ask(ana, "/api/state")[0], 200)
+        self.assertNotIn(ana.partition("=")[2], str([tuple(r) for r in people.rows("SELECT * FROM sessions")]))
 
 
 class Upgrade(unittest.TestCase):

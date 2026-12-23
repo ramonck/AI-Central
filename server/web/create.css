@@ -1,5 +1,5 @@
 #create{margin-bottom:16px;border-color:var(--brand)}#create h2{margin:0 0 4px;font-size:18px}#create small{margin-bottom:12px}#create .actions{align-items:center}#create .actions small{margin:0;flex:1 1 160px}
-#columns>div:first-child>#projects,#columns>div:first-child>#create,#columns>div:first-child>#creationsBox,#columns>div:first-child>#quick{order:0}
+#columns>div:first-child>#create,#columns>div:first-child>#creationsBox,#columns>div:first-child>#quick{order:0}
 #quick,#ownProject{margin-bottom:12px}#ownProject #newProject{margin:0}
 .creation{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
 .creation>button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:none;border:0;padding:14px 16px}.creation>button>span:first-child{min-width:0}.creation .title{font-weight:600}

@@ -1,10 +1,12 @@
 """What each stage of a creation asks the AI (flow in creation.py, rules in docs/creation.md)."""
 import json
+import re
 
 import film
 import history
 import projects
 from orchestrator import computers
+from parallel import ASK_PARTS
 
 PAGES = {"app", "animation", "drawing", "video"}  # video: an animated page, when there is no service of pictures and voice. film: a real video file
 ALONE = "Nobody can answer questions now: decide yourself what is missing and write it down as an assumption."
@@ -29,7 +31,7 @@ research and what the prototype showed. At most 80 lines of Markdown, in the lan
 content or behaviour in detail{ids}, assumptions. {alone}
 End with the line EVALS: and 4 to 10 lines that decide if the result is right, each one specific and checkable by itself, in this format:
 E1 [{kinds}] what must be true
-{kinds_help}""",
+{kinds_help}{parts}""",
     "tests": """The page does not exist yet. Write its tests from the spec, one or more for each of these evals:
 {evals}
 Plain JavaScript that runs inside the finished page after it loads. Available: check('E1: name', async () => {{ throw or return false when wrong }}) and \
@@ -86,7 +88,7 @@ def material(c, project):
     elif stage == "spec":
         words = SAY[stage].format(
             alone=ALONE, ids=", and the id of every element and the name of every global function that tests will use" if page else "", kinds="test or review" if page else "review",
-            kinds_help="[test]: JavaScript in the page can prove it. [review]: only a reader can judge it." if page else "")
+            kinds_help="[test]: JavaScript in the page can prove it. [review]: only a reader can judge it." if page else "", parts="\nBefore the line EVALS: " + ASK_PARTS if c["type"] == "folder" else "")
         more = {"Analysis": c["analysis"], "Research": c["research"], "What the prototype showed when it ran": c["findings"],
                 "Prototype": (c["prototype"] or "")[:12_000], "Current version": (c["result"] or "")[:12_000]}
         options.update(level=c["level"], criteria="It covers everything the owner asked and invents no obligation. Its evals together prove the request was met, and each can be checked.")
@@ -105,3 +107,10 @@ def material(c, project):
         more["Why the last attempt was not accepted"] = c["notes"]
     options["files"] = stage == "analysis" or options.get("edit", False)  # the other stages do not need to look at the files
     return f"{words}\n\nREQUEST:\n{c['request'][:5000]}", brief(c, **more), options
+
+
+def field(text, name):
+    """What an answer says on its line NAME:, or nothing."""
+    found = re.search(rf"^[\W_]*{name}[\W_]*:[ \t*_]*(.*)$", text, re.M | re.I)
+    value = found[1].strip(" *_`") if found else ""
+    return "" if re.match(r"(none|nenhuma?|ninguna?|no|n/a|não|-)\b\W*$", value, re.I) else value

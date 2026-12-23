@@ -24,7 +24,7 @@ const span = (s) => {
 const called = (n) => (n === '' ? t('you') : n === '*' ? 'Skynet' : n);
 function hue(n) {
   const i = data.ais.findIndex((a) => a.name === n);
-  return n === '' ? '#edf1f4' : n === '*' ? '#ff4d4d' : HUES[i] || '#9caab5';
+  return n === '' ? 'var(--text)' : n === '*' ? '#ff4d4d' : HUES[i] || 'var(--soft)';
 }
 const paint = (e, n) => {
   e.style.setProperty('--who', hue(n));
@@ -52,6 +52,14 @@ function waitText(k) {
     return t('w_offline', w.computers.join(', ')) + (w.then && w.until > data.now ? t('w_then', clockTime(w.until), w.then) : '');
   return t('w_' + w.code, w.ai, w.until && clockTime(w.until));
 }
+const meter = (part, color) => {
+  const m = el('div', 'meter'),
+    i = el('i');
+  i.style.width = Math.min(100, part * 100) + '%';
+  if (color) i.style.background = color;
+  m.append(i);
+  return m;
+};
 function drawCosts() {
   $('demo').hidden = !data.demo;
   const { paid, included } = data.costs,
@@ -62,14 +70,6 @@ function drawCosts() {
     x.append(el('small', '', label), el('b', '', value));
     if (note) x.append(note instanceof Node ? note : el('small', '', note));
     return x;
-  };
-  const meter = (part, color) => {
-    const m = el('div', 'meter'),
-      i = el('i');
-    i.style.width = Math.min(100, part * 100) + '%';
-    if (color) i.style.background = color;
-    m.append(i);
-    return m;
   };
   const month = tile(
       t('this_month'),
@@ -304,8 +304,10 @@ function drawTalk() {
   feed.scrollTop = stick ? feed.scrollHeight : scroll;
   tick();
 }
-const liveTask = () =>
-  data.tasks.find((k) => k.status === 'running') || data.tasks.find((k) => k.status === 'queued' && !k.waiting) || data.tasks[0];
+const liveTask = () => {
+  const mine = data.tasks.filter(isHere);
+  return mine.find((k) => k.status === 'running') || mine.find((k) => k.status === 'queued' && !k.waiting) || mine[0];
+};
 function tick() {
   if (data)
     document.querySelectorAll('[data-since]').forEach((e) => {

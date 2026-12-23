@@ -10,7 +10,7 @@ It works with a single AI or with many. None is mandatory.
 
 **Set it up:** [what the server needs](#what-the-server-needs) · [how it fits together](#how-it-fits-together) · [the steps, with links](#the-steps)
 
-- **Small server:** Python only, no dependencies. It used 30 to 46 MB of memory in tests.
+- **Small server:** Python only, no dependencies. In tests it used 33 MB of memory for one person and 61 MB with 50 accounts.
 - **Files in a request:** photos, PDF, Word, Excel, PowerPoint and text, up to 25 MB each, by button, drag or paste, also on the phone. The AI receives only the text that matters to the request, and pictures go only to an AI that proved it can see them. Files are encrypted, belong only to who attached them, and are erased with their task (30 days) or with the schedule that uses them.
 - **Schedules:** daily or weekly tasks, showing in advance which AIs will work.
 - **Reviews:** a second AI can check the result.
@@ -39,11 +39,15 @@ The page shows, live, what each AI says to the others, the step each task is in,
 
 **Money appears only for pay-per-use AIs**, such as OpenRouter and other API keys. Monthly plans, such as Claude and ChatGPT, show tokens and, when Claude Code reports it, the share of the quota used. They never count as spending. Providers charge in dollars; the page in Portuguese shows reais, converted with the daily selling rate of the Central Bank of Brazil (PTAX), without card taxes.
 
+**Monthly plans are used evenly**, so that all of them last until their limits reset. The right AI for the task comes first; among those that can do it, the one with most room starts. Skynet reads the five-hour and weekly limits from Claude Code, Codex and Muse Code on your computer, without using tokens. A plan that does not report its limits is compared by tokens, and the page marks it as an estimate. When no plan can do the task, a pay-per-use AI takes it, within your cap. If an AI fails or reaches its limit before changing any file, another one takes the task, at most twice. You can switch the balance off on the page.
+
 When a provider does not report the cost, fill in its prices when adding the AI and the page shows an estimate, marked with ≈, that also counts towards the cap. Without prices it says "cost not reported".
 
 ## Projects
 
-Each project is a folder on the page with its own repository, context, spec and history.
+![The sidebar with the projects, in the light and dark themes, with invented data](docs/themes.png)
+
+The projects are on the left: click one to open it, or "New project" to start another. Each has its own repository, context, spec and history. The button at the foot of the sidebar switches between the light and dark themes. "Settings" is where you add, change, test and remove AIs at any time.
 
 - **Starts from GitHub:** paste the address of a private or public repository, or choose it from the list after connecting GitHub on the page. Public ones can be read without connecting.
 - **No computer needed:** AIs by API read the repository straight from GitHub. Their changes go to a separate branch and arrive as a pull request, never on the main branch. Claude Code and Codex still work on your computer: when a connected folder comes from the same repository, Skynet recognizes it, and changes are saved in that folder.
@@ -73,7 +77,25 @@ What each AI can do:
 |---|---|---|---|
 | Claude Code | yes | yes | yes, in Git folders |
 | Codex (ChatGPT) | yes | excerpts, if shared | yes, if shared, in Git folders |
+| Muse Code (Meta) | yes, without web research | excerpts, if shared | yes, if shared, in Git folders |
 | API | yes, from what the model knows | excerpts, if shared | yes, if shared, in Git folders |
+
+## Optimized for AI first
+
+An AI pays for everything it reads, so a messy repository makes every request expensive. When a project's repository comes in, Skynet measures it with plain rules, without using tokens: context file, index, size of the files and complexity.
+
+- **Not ready?** Optimizing is the project's first task, before any other request. An AI writes a short `AGENTS.md` with the index and, when it is safe, divides large files and complex functions.
+- **Safe means proved:** code is only moved in a connected folder whose tests (`check`) pass before and after, no function may disappear, and tests cannot be changed. Otherwise only the index is written, and the page says why. In projects that work straight on GitHub, the index arrives as a pull request.
+- **Before and after** are on the project's page, with what the optimization used. "Undo" takes everything back for 30 days, unless you changed the same lines later.
+- Projects you already had are measured for free, and optimized only when you send the next request.
+
+## Several AIs at once
+
+- A large request is divided into parts with separate files. The parts run together, and one last task checks the whole.
+- Your computer runs up to 3 tasks at the same time (`parallel` in `config.json`). API AIs also work side by side.
+- Each task that changes files works in its own copy of the project and brings back only what it changed. If someone changed the same lines meanwhile, it starts again from the current files instead of overwriting them.
+- The cost of each paid call is reserved before it starts, so simultaneous calls do not pass the monthly cap together. The reservation is an estimate.
+- Projects with submodules or Git LFS cannot be copied this way: one task at a time changes them, and their code is not reorganized.
 
 ## Quality check
 
@@ -93,6 +115,20 @@ Skynet checks the work before delivering it. The effort follows the task:
 - The page shows the cost of the checks in each task and in the month.
 - A check reduces mistakes. It does not guarantee there are none.
 
+## Coming from another AI
+
+Open "Come from another AI" in the sidebar. You do not start from zero:
+
+- **Conversations:** ask Claude or ChatGPT for the export of your data and choose the .zip on the page. It is read on your device, and only the conversations you pick go to your server, encrypted, into the history of a project. From long ones come the beginning and the end. Up to 300 per project.
+- **About you:** copy a ready question, send it to your old AI and paste its answer. Every request takes it along, with any AI. Up to 3,000 characters, because it uses tokens each time.
+- **Leaving is just as easy:** "Download everything", inside the context of a project, gives you its context, spec and whole history in one text file.
+
+## On your phone
+
+Open the page on the phone and add it to the home screen. Then click your name and turn notifications on: Skynet tells you when something is ready, did not work, was posted or needs you, even with the page closed. On iPhone and iPad this works only from the home screen (iOS 16.4 or later).
+
+What passes through Apple, Google, Mozilla or Microsoft is an empty signal. The phone then asks your server what happened; outside the private network, it only says that there is news.
+
 ## Several people
 
 One server serves up to 50 people, and each has their own things.
@@ -100,6 +136,7 @@ One server serves up to 50 people, and each has their own things.
 - **Coming in:** the page asks who you are. Whoever installed the server chooses a name at the first sign-in, with the password created during installation. By default the session ends with the browser; "Only I use this device" keeps it for 7 days.
 - **Who can have an account:** only people invited by whoever installed the server. Click your name, then "Invite someone": the link works once, for 7 days.
 - **What is yours:** projects, history, AI keys, GitHub access, computers, assistants, channels, language, spending and cap. Each person has a separate database file. Nobody sees or uses what is yours on the page, not even whoever installed the server.
+- **Sharing a project:** off until you turn it on, in the project, one person at a time. "Only see" shows the context, spec and history. "See and send requests" also lets the person ask: the request runs on their AIs and their cap, and the answer goes into the history of the project. Guests do not change files or your spec.
 - **The limit of that:** whoever controls the machine as root can read everything on it. Only join a server of someone you trust. Free models installed on the server itself, such as Ollama, can be used by everyone.
 - **Private network:** each person needs Tailscale access to the server. Share only this machine with them.
 - **Forgotten password:** `sudo skynet as NAME password`. Other commands also accept `as NAME`; without it, they are for whoever installed the server. `sudo skynet people` lists the accounts.
@@ -115,7 +152,7 @@ A small cloud server (VPS), a mini PC or an old computer that stays on.
 |---|---|---|
 | System | Debian 11+ or Ubuntu 22.04+, with systemd | The installer uses `apt` and systemd |
 | Processor | 1 core | 2 cores make channel videos faster. No graphics card needed |
-| Memory | 1 GB | Skynet used 30 MB idle and 46 MB with API tasks running. Making a video added up to 170 MB. The service never passes 800 MB |
+| Memory | 1 GB | Idle, Skynet used 33 MB with one person and 61 MB with 50 accounts. Large texts, files and videos are read from disk in pieces. Making a video added up to 170 MB, one at a time. The service never passes 800 MB |
 | Disk | 10 GB | Skynet itself takes under 1 MB. The rest is for the system, ffmpeg, history, videos and temporary copies of repositories (up to 400 MB each) |
 | Software | Python 3.9+ | Already in these systems. The installer adds ffmpeg, used only by channels |
 | Network | Internet access, going out | No port to open on the router or firewall: Tailscale makes the private connection |
@@ -191,9 +228,9 @@ Open the address shown by `sudo tailscale serve status`. Then turn Tailscale off
 
 ### 3. Connect at least one AI
 
-**Subscriptions (Claude or ChatGPT), on your computer:**
+**Subscriptions (Claude, ChatGPT or Muse Code), on your computer:**
 
-1. Install [Python 3.9+](https://www.python.org/downloads/) (on Windows, not the Microsoft Store one) and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), or both. Log in once.
+1. Install [Python 3.9+](https://www.python.org/downloads/) (on Windows, not the Microsoft Store one) and [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), [Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions), or more than one. Log in once. Muse Code must be signed in with its subscription (`muse login`): with an API key it would charge per use, so Skynet does not use it.
 2. On the page, under "Computers", type a name and create a token. It is shown once.
 3. [Download this repository](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), unzip it and open the `computer` folder.
 4. Windows: double-click `install.py`. Mac or Linux: run `python3 install.py` in that folder.
@@ -205,7 +242,7 @@ If you used `worker.py` in an open window before, close that window.
 
 **APIs, with no computer needed.** Open the web page: it asks for the service and its key, checks the key, shows the models and tests the one you choose with one tiny question.
 
-DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok and Ollama (free models on the same machine) are built in. Qwen, Kimi, GLM and MiniMax have separate options for accounts in China. Any other service with an OpenAI-style chat completions endpoint works by its `https://` address. An address inside your own network can only be added on the server: `sudo skynet provider my-ai http://127.0.0.1:1234/v1`
+DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, Muse (Meta), OpenAI, Gemini, Grok and Ollama (free models on the same machine) are built in. Qwen, Kimi, GLM and MiniMax have separate options for accounts in China. Any other service with an OpenAI-style chat completions endpoint works by its `https://` address. An address inside your own network can only be added on the server: `sudo skynet provider my-ai http://127.0.0.1:1234/v1`
 
 The page never shows a saved key again. The monthly cap, `sudo skynet cap 5`, adds up the cost the provider reports. OpenRouter reports it; DeepSeek and others may not. So **always set a spending limit at the provider too**.
 
@@ -267,7 +304,8 @@ Every post carries the network's label for content made with AI where the networ
 ## Security
 
 - The AIs have no terminal. Only the `check` command you set runs on its own. Claude stays inside the project folder and cannot read `.env`, `.pem` or `.key` files.
-- Claude and ChatGPT logins stay on your computers. API keys stay on the server, readable only by the service and root.
+- Muse Code runs with all its tools off, and with the option that lets Meta train on your content off.
+- Claude, ChatGPT and Muse Code logins stay on your computers. API keys stay on the server, readable only by the service and root.
 - Common secret formats are removed from results and excerpts. This filter cannot catch everything, so keep secrets out of projects.
 - Whoever controls the server can read tasks and create new ones, within the limits of each `config.json`.
 - Lost a token? Create it again with the same name, or run `sudo skynet revoke NAME`.
@@ -278,6 +316,6 @@ Every post carries the network's label for content made with AI where the networ
 
 ## Status
 
-Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code and Codex programs were tested only on Linux, with simulated model answers. The API providers were tested against a simulated service only. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing. Images and video are not supported yet.
+Early version. The tests, including the installer, run on Windows, Mac and Linux at every change, with a simulated AI. The real Claude Code, Codex and Muse Code programs were tested only on Linux, with simulated model answers. The API providers were tested against a simulated service only. Tailscale, real accounts and a real restart of a Windows or Mac computer still need testing. Images and video are not supported yet.
 
 Tests: `python3 -m unittest discover tests`

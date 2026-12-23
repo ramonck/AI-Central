@@ -4,8 +4,9 @@ import time
 
 import attachments
 from core import LEVELS, OFFLINE_AFTER, Refused, home, insert, lock, one, sql
-from orchestrator import ASK, check_level, computers, model_for, plan, reassess
+from orchestrator import ASK, check_level, choose, computers, gave_up, model_for, plan, ready_ais, reassess
 from quality import NEED_CONTEXT, after_work, check_prompt, fix_prompt, judge, question, release_stuck
+from moving import about_context
 from projects import by_id, context_for, ensure, folder
 from talk import CENTRAL, OWNER, say
 
@@ -57,7 +58,7 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
     project, computer, context = folder(project, edit) if files else None, computer or None, ""
     check(project, prompt, edit, computer)
     if row:
-        context = context_for(row, prompt, past=parent is None and not creation)
+        context = "" if purpose == "tidy" else context_for(row, prompt, past=parent is None and not creation)
     elif chat and parent is None:
         context = chat_context()
     if parent is not None:  # follow-up: carry a short, capped context instead of the whole history
@@ -65,7 +66,8 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
         answer = before["result"] or ""
         answer = answer[-5000:] if before["cut"] else answer[:5000]  # to go on from a cut answer, its end is what matters
         context += f"Earlier request:\n{before['prompt'][:1500]}\n\nEarlier answer:\n{answer}\n\nNew request:\n"
-    elif context:
+    context = about_context(origin, step) + context
+    if context and parent is None:
         context += "Request:\n"
     if extra:
         context += extra
@@ -83,7 +85,7 @@ def create_task(prompt, project=None, kind="text", level=None, ai=None, review=F
         attachments.link([f["id"] for f in given], "task", task_id)
         if given:
             sql("UPDATE history SET text=? WHERE task_id=? AND kind='request'", prompt.strip() + attachments.names(given), task_id)
-        say(task_id, OWNER, CENTRAL, "ask", prompt.split("\n\nREQUEST:\n", 1)[-1] if creation else prompt.strip())
+        say(task_id, *((CENTRAL, p["ai"]) if purpose == "tidy" else (OWNER, CENTRAL)), "ask", prompt.split("\n\nREQUEST:\n", 1)[-1] if creation else prompt.strip())
         say(task_id, CENTRAL, p["ai"], "assign", p["level"], model_for(p["ai"], p["level"]))
         return task_id, p
 
@@ -109,8 +111,37 @@ def full_prompt(t):
         + t["prompt"] + (fix_prompt(t) if t["rounds"] else "")
 
 
-def finish(task_id, status, result, tokens=None, cost=None, **checks):
-    """A stage ended. `checks` is what the computer found: problems, diff, tested (see quality.after_work)."""
+def known_via(name):
+    row = one("SELECT via FROM ais WHERE name=?", name)
+    return row and row["via"]
+
+
+def take_over(t, untouched, gone):
+    """An AI failed. When nothing was changed yet, another one does the task, at most twice, so that it is neither lost nor repeated forever."""
+    failed = gave_up(t)
+    untouched = untouched or known_via(t["ai"]) == "api"  # it never opens files: the computer was only choosing excerpts
+    if t["stage"] != "do" or t["cancel"] or len(failed) > 1 or (t["edit"] and not untouched) or (t["rounds"] and t["result"]):
+        return None
+    if gone:  # not the AI's fault: the same one may do it when the computer is back
+        failed, who = failed + ["*"], t["ai"]
+    elif t["pinned"]:
+        return None
+    else:
+        failed = failed + [t["ai"]]
+        try:
+            who = choose(t["kind"], t["level"], t["project"], t["computer"], urgent=bool(t["urgent"]), created=t["created"], edit=bool(t["edit"]), skip=failed,
+                         see=bool(t["pictures"]))
+        except Refused:
+            return None
+        if who not in {a["name"] for a in ready_ais(t["project"], t["level"])}:
+            return None
+    sql("UPDATE tasks SET status='queued', ai=?, gave_up=?, executor=NULL, action=NULL WHERE id=?", who, "\n".join(failed), t["id"])
+    return who
+
+
+def finish(task_id, status, result, tokens=None, cost=None, untouched=False, gone=False, **checks):
+    """A stage ended. `untouched`: no file was changed. `gone`: the computer disappeared. `checks` is what the computer found:
+    problems, diff, tested (see quality.after_work)."""
     with lock:
         t = one("SELECT * FROM tasks WHERE id=? AND status='running'", task_id)
         if not t:
@@ -133,6 +164,12 @@ def finish(task_id, status, result, tokens=None, cost=None, **checks):
             status, result = "failed", "Even the highest level could not do this well. Try splitting the task."
         if status == "done" and t["stage"] == "do" and ASK in result[:40]:
             return question(t, result, tell)
+        who = take_over(t, untouched, gone) if status == "failed" and not checks.get("problems") else None
+        if who:
+            tell(CENTRAL, "failed", result)
+            if who != ai:
+                say(task_id, CENTRAL, who, "switch", ai, model_for(who, level))
+            return reassess()
         after_work(t, status, result, tell, **checks)
 
 
@@ -140,7 +177,7 @@ def housekeeping():
     now = time.time()
     with lock:
         for t in sql("SELECT id FROM tasks WHERE status='running' AND beat<?", now - OFFLINE_AFTER):
-            finish(t["id"], "failed", "The computer stopped responding. Check the project before trying again.")
+            finish(t["id"], "failed", "The computer stopped responding. Check the project before trying again.", gone=True)
         release_stuck()
         sql("DELETE FROM tasks WHERE finished<?", now - KEEP_DAYS * 86400)
         sql("DELETE FROM messages WHERE task NOT IN (SELECT id FROM tasks)")
@@ -172,7 +209,7 @@ def new_chat():
 def erase(ids):
     """Remove every text of these tasks. The rows stay for a while, only with numbers, so that the costs add up."""
     for i in ids:
-        sql("UPDATE tasks SET chat=3, prompt='', context=NULL, result=NULL, files=NULL, patch=NULL, action=NULL, run=NULL, notes=NULL, criteria=NULL WHERE id=?", i)
+        sql("UPDATE tasks SET chat=3, prompt='', context=NULL, result=NULL, files=NULL, patch=NULL, action=NULL, run=NULL, notes=NULL, criteria=NULL, rules=NULL WHERE id=?", i)
         sql("DELETE FROM messages WHERE task=?", i)
         attachments.unlink("task", i)
 
@@ -185,6 +222,7 @@ def delete_project(project_id):
     with lock:
         erase([t["id"] for t in sql("SELECT id FROM tasks WHERE project_id=?", project_id)])
         sql("DELETE FROM tasks WHERE project_id=?", project_id)  # a computer still working on one is told to stop
+        sql("DELETE FROM chores WHERE project_id=?", project_id)
         sql("DELETE FROM creations WHERE project_id=?", project_id)
         sql("DELETE FROM history WHERE project_id=?", project_id)
         sql("DELETE FROM schedules WHERE project=?", row["name"])

@@ -20,6 +20,7 @@ PRESETS = {
     "minimax": ("MiniMax", "https://api.minimax.io/v1", "https://platform.minimax.io", "MiniMax-M4"),
     "minimax-china": ("MiniMax (China)", "https://api.minimax.cn/v1", "https://platform.minimax.cn", "MiniMax-M4"),
     "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/keys", ""),
+    "muse": ("Muse (Meta)", "https://api.meta.ai/v1", "https://dev.meta.ai/", "muse-spark-1.3"),
     "openai": ("OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys", ""),
     "gemini": ("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "https://aistudio.google.com/apikey", ""),
     "grok": ("Grok", "https://api.x.ai/v1", "https://console.x.ai", ""),

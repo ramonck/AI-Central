@@ -6,6 +6,7 @@ import time
 import attachments
 import film
 import history
+import parallel
 import projects
 import spec
 from core import Refused, insert, lock, one, sql
@@ -13,8 +14,8 @@ from created import IN_BROWSER, find, scorecard, to_run
 from orchestrator import choose
 from pages import clean_report, page_in, tests_in
 from script import Bad
-from stages import ALONE, PAGES, material, may_edit
-from tasks import MAX_PROMPT, cancel_task, create_task
+from stages import ALONE, PAGES, field, material, may_edit
+from tasks import MAX_PROMPT, create_task
 
 TRIES, MAX_ASKS, MAX_ACTIVE = 3, 2, 10
 WITH_FILES = ("analysis", "spec", "build")  # the other stages work from what these wrote
@@ -65,13 +66,17 @@ def ask(c):
     project = projects.by_id(c["project_id"])
     prompt, extra, options = material(c, project)
     kind, files = options.pop("kind"), options.pop("files")
+    given = [f["id"] for f in attachments.of("creation", c["id"])] if c["stage"] in WITH_FILES else ()
+    if c["stage"] == "build" and c["parts"]:  # several AIs at once; if that fails, one of them goes on from there
+        task = parallel.build(prompt, project["name"], json.loads(c["parts"]), kind=kind, urgent=bool(c["urgent"]), origin="creation", purpose="create",
+                              creation=c["id"], step=c["stage"], attached=given, **options)  # the spec goes with each part by itself
+        return put(c, task=task, parts=None, wait=None)
     # an AI that cannot take code, search the web or open the files may still do it as text
     tries = [(kind, files)] + ([] if options.get("edit") else [("text", files), ("text", False)])
     for i, (kind, files) in enumerate(tries):
         try:
             task, _ = create_task(prompt, project["name"], kind, urgent=bool(c["urgent"]), origin="creation", purpose="create", extra=extra,
-                                  creation=c["id"], step=c["stage"], files=files,
-                                  attached=[f["id"] for f in attachments.of("creation", c["id"])] if c["stage"] in WITH_FILES else (), **options)
+                                  creation=c["id"], step=c["stage"], files=files, attached=given, **options)
             return put(c, task=task, wait=None)
         except Refused as e:
             if e.code not in ("no_ai_ready", "no_project_ai", "no_project") or i == len(tries) - 1:
@@ -97,12 +102,6 @@ def again(c, why):
         return finish(c)
     put(c, status="failed", notes=why[:4000], finished=time.time())
     history.remember(c["project_id"], "failure", "", why[:4000])
-
-
-def field(text, name):
-    found = re.search(rf"^[\W_]*{name}[\W_]*:[ \t*_]*(.*)$", text, re.M | re.I)
-    value = found[1].strip(" *_`") if found else ""
-    return "" if re.match(r"(none|nenhuma?|ninguna?|no|n/a|não|-)\b\W*$", value, re.I) else value
 
 
 def after_analysis(c, t):
@@ -144,6 +143,7 @@ def after_prototype(c, t):
 def after_spec(c, t):
     text, _, tail = re.sub(r"\r", "", t["result"]).rpartition("EVALS")
     page = c["type"] in PAGES
+    text, parts = parallel.cut_parts(text) if c["type"] == "folder" else (text, [])
     evals = [{"id": f"E{n}", "how": "test" if page and how.lower().startswith("t") else "review", "text": what.strip()[:400]}
              for n, how, what in re.findall(r"^[\W_]*E(\d{1,2})\W+(test|review)\b\W*(.+)$", tail, re.M | re.I)][:12]
     if not evals or not text.strip(" #*_\n"):
@@ -152,7 +152,7 @@ def after_spec(c, t):
     if len(whole) > projects.MAX_SPEC:
         return again(c, f"The spec is too long. Limit: {projects.MAX_SPEC} characters.")
     spec.accept(c["project_id"], whole, author=t["ai"])
-    go(c, "tests" if any(e["how"] == "test" for e in evals) else "build", spec=whole, evals=json.dumps(evals), tests=None)
+    go(c, "tests" if any(e["how"] == "test" for e in evals) else "build", spec=whole, evals=json.dumps(evals), tests=None, parts=json.dumps(parts) if parts else None)
 
 
 def after_tests(c, t):
@@ -210,7 +210,8 @@ def step(c):
         t = one("SELECT * FROM tasks WHERE id=?", c["task"])
         if t and not t["finished"]:
             return
-        put(c, task=None, cost=c["cost"] + (t["cost"] or 0 if t else 0), tokens=c["tokens"] + (t["tokens"] or 0 if t else 0))
+        cost, tokens = parallel.used(t) if t else (0, 0)
+        put(c, task=None, cost=c["cost"] + cost, tokens=c["tokens"] + tokens)
         c = find(c["id"])
         if t and t["status"] == "cancelled":
             return put(c, status="cancelled", finished=time.time())
@@ -314,7 +315,7 @@ def cancel(creation_id):
         if c["status"] in ("running", "question"):
             put(c, status="cancelled", finished=time.time(), task=None)
             if c["task"]:
-                cancel_task(c["task"])
+                parallel.cancel(c["task"])
 
 
 def act(what, d):

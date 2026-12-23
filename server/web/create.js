@@ -9,11 +9,11 @@ const stageName = (s, c) => t('st_' + (s === 'prototype' && c?.prototype_ask ===
 function drawCreations() {
   const p = here(),
     list = p ? data.creations.filter((c) => c.project_id === p.id) : [];
-  $('create').hidden = place === 'chat';
+  $('create').hidden = place === 'chat' || !!inShared();
   $('creationsBox').hidden = !p;
   $('ownProject').hidden = place !== 'new';
-  $('quick').hidden = place === 'new';
-  if (place === 'chat') $('quick').open = true;
+  $('quick').hidden = place === 'new' || inShared()?.role === 'see';
+  if (place === 'chat' || inShared()) $('quick').open = true;
   $('createPrompt').placeholder = t('create_ph');
   const edits = p && (p.github ? p.push : data.computers.some((c) => c.projects.some((x) => x.name === p.repo && x.edit)));
   $('createNote').textContent = !p ? t('create_new') : edits ? t(p.github ? 'create_github' : 'create_folder') : '';

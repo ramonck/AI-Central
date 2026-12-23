@@ -14,7 +14,7 @@ class Uncertain(ApiError):
 
 
 def fetch(url, headers=None, body=None, method=None, timeout=120):
-    """Returns (headers, bytes). body: dict (sent as JSON), bytes or None. Raises ApiError; its status is 0 when there was no answer."""
+    """Returns (headers, bytes). body: dict (sent as JSON), bytes, an open file (give its Content-Length) or None. Raises ApiError; its status is 0 when there was no answer."""
     headers = {"User-Agent": "skynet/1.0", **(headers or {})}
     if isinstance(body, dict):
         headers["Content-Type"], body = "application/json; charset=UTF-8", json.dumps(body).encode()

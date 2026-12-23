@@ -38,7 +38,10 @@ def start(unlock=True):
           PRAGMA secure_delete=ON;
           CREATE TABLE IF NOT EXISTS people(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, key TEXT UNIQUE, password TEXT, created REAL, seen REAL, lang TEXT, theme TEXT);
           CREATE TABLE IF NOT EXISTS invites(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE, created REAL);
+          CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, ends REAL, person INTEGER, password TEXT);
           CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY, person INTEGER, name TEXT, type TEXT, UNIQUE(person, name));
+          CREATE TABLE IF NOT EXISTS shares(id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER, project INTEGER, guest INTEGER, role TEXT,
+            UNIQUE(owner, project, guest));
         """)
         with acting(1):
             _db.execute("BEGIN IMMEDIATE")
@@ -58,6 +61,7 @@ def start(unlock=True):
                 old.rename(core.home() / "channels")
         for p in rows("SELECT id FROM people WHERE id>1"):
             open_db(unlock, who=p["id"])
+        core.sweep(everyone())
 
 
 def demo():
@@ -72,6 +76,14 @@ def everyone():
 def find(who):
     found = rows("SELECT * FROM people WHERE id=?", who)
     return found[0] if found else None
+
+
+def current():
+    """The account this thread works for."""
+    p = find(person())
+    if not p:
+        raise core.Gone("The account was removed.")
+    return p
 
 
 def key_of(name):
@@ -132,7 +144,7 @@ def set_password(who, password):
 
 
 def change_password(old, new):
-    if not right_password(find(person()), old):
+    if not right_password(current(), old):
         raise Refused("wrong_password", "Wrong password.")
     set_password(person(), new)
 
@@ -184,6 +196,8 @@ def erase(who):
         raise Refused("first_person", "The person who installed the server cannot be removed.")
     with lock:
         rows("DELETE FROM tokens WHERE person=?", who)
+        rows("DELETE FROM shares WHERE owner=? OR guest=?", who, who)
+        rows("DELETE FROM sessions WHERE person=?", who)
         rows("DELETE FROM people WHERE id=?", who)
         core.erase_person(who)
 
@@ -194,7 +208,7 @@ def remove(who, password):
         only_first()
     if type(who) is not int or not find(who):
         raise Refused("no_person", "Person not found.")
-    if not right_password(find(person()), password):
+    if not right_password(current(), password):
         raise Refused("wrong_password", "Wrong password.")
     erase(who)
 
@@ -237,7 +251,7 @@ def prefer(d):
 
 def me():
     """What the page shows about whoever signed in. Only the first person sees who else has an account, and never what they have."""
-    p = find(person())
+    p = current()
     out = {"id": p["id"], "name": p["name"], "lang": p["lang"], "theme": p["theme"] or "", "tokens": [dict(t) for t in rows("SELECT name, type FROM tokens WHERE person=? ORDER BY name", person())]}
     if p["id"] == 1:
         out["people"] = [dict(x) for x in rows("SELECT id, name, created, seen FROM people WHERE id>1 ORDER BY key")]

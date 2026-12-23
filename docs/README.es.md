@@ -10,7 +10,7 @@ Funciona con una sola IA o con varias. Ninguna es obligatoria.
 
 **Cómo montarlo:** [qué necesita el servidor](#qué-necesita-el-servidor) · [cómo encajan las partes](#cómo-encajan-las-partes) · [los pasos, con enlaces](#los-pasos)
 
-- **Servidor ligero:** solo Python, sin dependencias. Usó de 30 a 46 MB de memoria en las pruebas.
+- **Servidor ligero:** solo Python, sin dependencias. En las pruebas usó 33 MB de memoria con una persona y 61 MB con 50 cuentas.
 - **Archivos en el pedido:** fotos, PDF, Word, Excel, PowerPoint y texto, hasta 25 MB cada uno, con el botón, arrastrando o pegando, también en el teléfono. La IA recibe solo el texto que importa para el pedido, y las imágenes van solo a una IA que demostró que ve. Los archivos se cifran, son solo de quien los adjuntó y se borran con su tarea (30 días) o con la agenda que los usa.
 - **Agenda:** tareas diarias o semanales, mostrando antes qué IA trabajarán.
 - **Revisión:** una segunda IA puede comprobar el resultado.
@@ -39,11 +39,15 @@ La página muestra, en vivo, qué dice cada IA a las demás, en qué etapa está
 
 **Solo aparece dinero para las IA de pago por uso**, como OpenRouter y otras claves de API. Los planes mensuales, como Claude y ChatGPT, muestran los tokens y, cuando Claude Code lo informa, qué parte de la cuota se usó. Nunca cuentan como gasto. Los proveedores cobran en dólares; la página en portugués muestra reales, convertidos con la cotización diaria de venta del Banco Central de Brasil (PTAX), sin impuestos de la tarjeta.
 
+**Las suscripciones se usan por igual**, para que todas duren hasta que se renueven sus límites. La IA adecuada para la tarea va primero; entre las que pueden hacerla, empieza la que tiene más margen. Skynet lee los límites de cinco horas y semanales en Claude Code, Codex y Muse Code en tu computadora, sin gastar tokens. Una suscripción que no informa sus límites se compara por tokens, y la página lo marca como estimación. Cuando ninguna suscripción puede hacer la tarea, la toma una IA de pago por uso, dentro de tu límite. Si una IA falla o alcanza su límite antes de cambiar algún archivo, otra toma la tarea, como máximo dos veces. El equilibrio se puede desactivar en la página.
+
 Cuando un proveedor no informa el costo, completa los precios al añadir la IA y la página muestra una estimación, marcada con ≈, que también cuenta para el límite. Sin precios aparece "costo no informado".
 
 ## Proyectos
 
-Cada proyecto es una carpeta en la página, con su repositorio, contexto, especificación e historial.
+![La barra lateral con los proyectos, en los temas claro y oscuro, con datos inventados](themes.png)
+
+Los proyectos están a la izquierda: haz clic en uno para abrirlo, o en "Nuevo proyecto" para empezar otro. Cada uno tiene su repositorio, contexto, especificación e historial. El botón al pie de la barra cambia entre el tema claro y el oscuro. En "Ajustes" agregas, cambias, pruebas y quitas IA cuando quieras.
 
 - **Empieza en GitHub:** pega la dirección de un repositorio privado o público, o elígelo de la lista después de conectar GitHub en la página. Los públicos se pueden leer sin conectar.
 - **No hace falta una computadora:** las IA por API leen el repositorio directamente de GitHub. Los cambios van a una rama separada y llegan en un pull request, nunca a la rama principal. Claude Code y Codex siguen trabajando en tu computadora: cuando una carpeta conectada viene del mismo repositorio, Skynet la reconoce, y los cambios se guardan en esa carpeta.
@@ -73,7 +77,25 @@ Qué puede hacer cada IA:
 |---|---|---|---|
 | Claude Code | sí | sí | sí, en carpetas con Git |
 | Codex (ChatGPT) | sí | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
+| Muse Code (Meta) | sí, sin búsqueda web | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
 | API | sí, con lo que el modelo ya sabe | fragmentos, si se comparte | sí, si se comparte, en carpetas con Git |
+
+## Optimizado para IA antes de todo
+
+Una IA paga por todo lo que lee, así que un repositorio desordenado encarece todos los pedidos. Cuando entra el repositorio de un proyecto, Skynet lo mide con reglas simples, sin gastar tokens: archivo de contexto, índice, tamaño de los archivos y complejidad.
+
+- **¿No está listo?** Optimizar es la primera tarea del proyecto, antes de cualquier pedido. Una IA escribe un `AGENTS.md` corto con el índice y, cuando es seguro, divide archivos grandes y funciones complejas.
+- **Seguro quiere decir probado:** el código solo cambia de lugar en una carpeta conectada cuyas pruebas (`check`) pasan antes y después, ninguna función puede desaparecer y las pruebas no se pueden cambiar. Si no, solo se escribe el índice, y la página dice por qué. En los proyectos que trabajan directo en GitHub, el índice llega en un pull request.
+- **El antes y el después** están en la página del proyecto, con lo que usó la optimización. "Deshacer" lo revierte todo durante 30 días, salvo que hayas cambiado las mismas líneas después.
+- Los proyectos que ya tenías se miden gratis y solo se optimizan cuando envías el próximo pedido.
+
+## Varias IA al mismo tiempo
+
+- Un pedido grande se divide en partes con archivos separados. Las partes se ejecutan juntas, y una última tarea revisa el conjunto.
+- Tu computadora hace hasta 3 tareas a la vez (`parallel` en `config.json`). Las IA por API también trabajan en paralelo.
+- Cada tarea que cambia archivos trabaja en su propia copia del proyecto y trae de vuelta solo lo que cambió. Si alguien cambió las mismas líneas mientras tanto, empieza de nuevo desde los archivos actuales, en vez de sobrescribirlos.
+- El costo de cada llamada de pago se reserva antes de empezar, para que las llamadas simultáneas no pasen juntas el límite del mes. La reserva es una estimación.
+- Los proyectos con submódulos o Git LFS no se pueden copiar así: solo una tarea a la vez cambia los archivos, y su código no se reorganiza.
 
 ## Verificación de calidad
 
@@ -93,6 +115,20 @@ Skynet verifica el trabajo antes de entregarlo. El esfuerzo acompaña a la tarea
 - La página muestra el costo de las verificaciones en cada tarea y en el mes.
 - La verificación reduce errores. No garantiza que no haya ninguno.
 
+## Si vienes de otra IA
+
+Abre "Vengo de otra IA" en el menú lateral. No empiezas de cero:
+
+- **Conversaciones:** pide a Claude o a ChatGPT la exportación de tus datos y elige el .zip en la página. Se lee en tu dispositivo, y solo las conversaciones que elijas van a tu servidor, cifradas, al historial de un proyecto. De las largas vienen el comienzo y el final. Hasta 300 por proyecto.
+- **Sobre ti:** copia una pregunta lista, envíala a tu IA anterior y pega la respuesta. Cada pedido la lleva consigo, con cualquier IA. Hasta 3.000 caracteres, porque gasta tokens cada vez.
+- **Irse es igual de fácil:** "Descargar todo", dentro del contexto de un proyecto, te da el contexto, la especificación y todo el historial en un archivo de texto.
+
+## En el teléfono
+
+Abre la página en el teléfono y añádela a la pantalla de inicio. Luego toca tu nombre y activa los avisos: Skynet te avisa cuando algo está listo, no funcionó, se publicó o te necesita, aunque la página esté cerrada. En iPhone y iPad solo funciona desde la pantalla de inicio (iOS 16.4 o posterior).
+
+Por Apple, Google, Mozilla o Microsoft pasa una señal vacía. El teléfono pregunta entonces a tu servidor qué pasó; fuera de la red privada, solo dice que hay novedades.
+
 ## Varias personas
 
 Un servidor atiende hasta 50 personas, y cada una tiene sus propias cosas.
@@ -100,6 +136,7 @@ Un servidor atiende hasta 50 personas, y cada una tiene sus propias cosas.
 - **Entrar:** la página pregunta quién eres. Quien instaló el servidor elige un nombre la primera vez, con la contraseña creada en la instalación. Por defecto la sesión termina con el navegador; "Solo yo uso este dispositivo" la mantiene 7 días.
 - **Quién puede tener cuenta:** solo quien reciba una invitación de quien instaló el servidor. Haz clic en tu nombre y en "Invitar a alguien": el enlace sirve una vez, durante 7 días.
 - **Lo que es tuyo:** proyectos, historial, claves de IA, acceso a GitHub, computadoras, asistentes, canales, idioma, gastos y tope. Cada persona tiene un archivo de base de datos separado. En la página, nadie ve ni usa lo tuyo, ni siquiera quien instaló el servidor.
+- **Compartir un proyecto:** desactivado hasta que lo actives, en el propio proyecto, una persona a la vez. "Solo ver" muestra el contexto, la especificación y el historial. "Ver y hacer pedidos" también deja pedir: el pedido usa las IA y el tope de esa persona, y la respuesta entra en el historial del proyecto. Las personas invitadas no cambian archivos ni tu especificación.
 - **El límite de eso:** quien controla la máquina como root puede leer todo en ella. Entra solo en el servidor de alguien de confianza. Los modelos gratuitos instalados en el propio servidor, como los de Ollama, los pueden usar todos.
 - **Red privada:** cada persona necesita acceso al servidor por Tailscale. Comparte con ella solo esta máquina.
 - **Contraseña olvidada:** `sudo skynet as NOMBRE password`. Los demás comandos también aceptan `as NOMBRE`; sin eso, son para quien instaló el servidor. `sudo skynet people` lista las cuentas.
@@ -115,7 +152,7 @@ Un servidor pequeño en la nube (VPS), un mini PC o una computadora vieja que qu
 |---|---|---|
 | Sistema | Debian 11+ o Ubuntu 22.04+, con systemd | El instalador usa `apt` y systemd |
 | Procesador | 1 núcleo | Con 2 núcleos, los videos de los canales se hacen más rápido. No necesita tarjeta gráfica |
-| Memoria | 1 GB | Skynet usó 30 MB en reposo y 46 MB con tareas por API en curso. Hacer un video sumó hasta 170 MB. El servicio nunca pasa de 800 MB |
+| Memoria | 1 GB | En reposo, Skynet usó 33 MB con una persona y 61 MB con 50 cuentas. Los textos, archivos y videos grandes se leen del disco por partes. Hacer un video sumó hasta 170 MB, uno a la vez. El servicio nunca pasa de 800 MB |
 | Disco | 10 GB | Skynet ocupa menos de 1 MB. El resto es para el sistema, ffmpeg, el historial, los videos y las copias temporales de repositorios (hasta 400 MB cada una) |
 | Programas | Python 3.9+ | Ya viene en estos sistemas. El instalador añade ffmpeg, que solo usan los canales |
 | Red | Acceso a internet, de salida | Ningún puerto que abrir en el router o el firewall: Tailscale hace la conexión privada |
@@ -191,9 +228,9 @@ Abre la dirección que muestra `sudo tailscale serve status`. Después apaga Tai
 
 ### 3. Conecta al menos una IA
 
-**Suscripciones (Claude o ChatGPT), en tu computadora:**
+**Suscripciones (Claude, ChatGPT o Muse Code), en tu computadora:**
 
-1. Instala [Python 3.9+](https://www.python.org/downloads/) (en Windows, no uses el de Microsoft Store) y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) o ambos. Inicia sesión una vez.
+1. Instala [Python 3.9+](https://www.python.org/downloads/) (en Windows, no uses el de Microsoft Store) y [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex), [Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions) o más de uno. Inicia sesión una vez. Muse Code debe entrar con la suscripción (`muse login`): con una clave de API cobraría por uso, así que Skynet no lo usa.
 2. En la página, en "Computadoras", escribe un nombre y crea el token. Se muestra una sola vez.
 3. [Descarga este repositorio](https://github.com/ramonck/AI-Central/archive/refs/heads/main.zip), descomprímelo y abre la carpeta `computer`.
 4. Windows: haz doble clic en `install.py`. Mac o Linux: ejecuta `python3 install.py` en esa carpeta.
@@ -205,7 +242,7 @@ Si antes usabas `worker.py` en una ventana abierta, ciérrala.
 
 **API, sin necesidad de computadora.** Abre la página web: pide el servicio y la clave, comprueba la clave, muestra los modelos y prueba el elegido con una pregunta mínima.
 
-DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, OpenAI, Gemini, Grok y Ollama (modelos gratuitos en la misma máquina) ya vienen listos. Qwen, Kimi, GLM y MiniMax tienen opciones separadas para cuentas en China. Cualquier otro servicio con endpoint de chat completions al estilo de OpenAI funciona con su dirección `https://`. Una dirección dentro de tu red solo se puede añadir en el servidor: `sudo skynet provider mi-ia http://127.0.0.1:1234/v1`
+DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenRouter, Muse (Meta), OpenAI, Gemini, Grok y Ollama (modelos gratuitos en la misma máquina) ya vienen listos. Qwen, Kimi, GLM y MiniMax tienen opciones separadas para cuentas en China. Cualquier otro servicio con endpoint de chat completions al estilo de OpenAI funciona con su dirección `https://`. Una dirección dentro de tu red solo se puede añadir en el servidor: `sudo skynet provider mi-ia http://127.0.0.1:1234/v1`
 
 La página nunca vuelve a mostrar una clave guardada. El límite del mes, `sudo skynet cap 5`, suma el costo que informa el proveedor. OpenRouter lo informa; DeepSeek y otros pueden no hacerlo. Por eso, **define siempre un límite de gasto también en el proveedor**.
 
@@ -267,7 +304,8 @@ Cada publicación lleva el aviso de contenido hecho con IA, en las redes cuya AP
 ## Seguridad
 
 - Las IA no tienen terminal. Solo el comando `check` que tú definas se ejecuta solo. Claude permanece en la carpeta del proyecto y no lee archivos `.env`, `.pem` ni `.key`.
-- Los inicios de sesión de Claude y ChatGPT quedan en tus computadoras. Las claves de API quedan en el servidor, legibles solo por el servicio y root.
+- Muse Code funciona con todas sus herramientas desactivadas y sin permitir que Meta entrene con tu contenido.
+- Los inicios de sesión de Claude, ChatGPT y Muse Code quedan en tus computadoras. Las claves de API quedan en el servidor, legibles solo por el servicio y root.
 - Los secretos en formatos comunes se eliminan de los resultados y fragmentos. El filtro no detecta todo, así que no guardes secretos en los proyectos.
 - Quien controle el servidor puede leer las tareas y crear otras, dentro de los límites de cada `config.json`.
 - ¿Perdiste un token? Créalo de nuevo con el mismo nombre o ejecuta `sudo skynet revoke NOMBRE`.
@@ -278,6 +316,6 @@ Cada publicación lleva el aviso de contenido hecho con IA, en las redes cuya AP
 
 ## Estado
 
-Versión inicial. Las pruebas, incluido el instalador, corren en Windows, Mac y Linux con cada cambio, con una IA simulada. Los programas reales de Claude Code y Codex se probaron solo en Linux, con respuestas simuladas de los modelos. Los proveedores de API se probaron solo con un servicio simulado. Falta probar Tailscale, cuentas reales y reiniciar de verdad una computadora Windows o Mac. Todavía no admite imágenes ni video.
+Versión inicial. Las pruebas, incluido el instalador, corren en Windows, Mac y Linux con cada cambio, con una IA simulada. Los programas reales de Claude Code, Codex y Muse Code se probaron solo en Linux, con respuestas simuladas de los modelos. Los proveedores de API se probaron solo con un servicio simulado. Falta probar Tailscale, cuentas reales y reiniciar de verdad una computadora Windows o Mac. Todavía no admite imágenes ni video.
 
 Pruebas: `python3 -m unittest discover tests`

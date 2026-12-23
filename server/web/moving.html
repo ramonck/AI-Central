@@ -1,0 +1,25 @@
+    <section id="movingBox" data-in="moving">
+      <p data-t="mv_intro"></p>
+      <form id="bringForm">
+        <h3 data-t="mv_chats"></h3>
+        <p data-t="mv_chats_help"></p>
+        <p><a href="https://support.claude.com/en/articles/9450526-export-your-claude-data" target="_blank" rel="noopener noreferrer" data-t="mv_from_claude"></a><a href="https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data" target="_blank" rel="noopener noreferrer" data-t="mv_from_chatgpt"></a></p>
+        <label><span data-t="mv_file"></span><input id="exportFile" type="file" accept=".zip,.json" multiple></label>
+        <p id="readState" class="plan" role="status"></p>
+        <div id="pick" hidden>
+          <label><span data-t="mv_search"></span><input id="chatSearch" type="search" maxlength="100" autocomplete="off"></label>
+          <label class="check"><input type="checkbox" id="allChats"><span data-t="mv_all"></span></label>
+          <div class="list" id="chatList"></div>
+          <label><span data-t="mv_where"></span><select id="bringTo"></select></label>
+          <button class="main" id="bringGo"></button>
+        </div>
+        <p class="error" id="bringError" role="alert"></p>
+      </form>
+      <form id="aboutForm">
+        <h3 data-t="mv_about"></h3>
+        <p data-t="mv_about_help"></p>
+        <div class="actions"><button type="button" id="copyAsk" data-t="mv_copy"></button></div>
+        <textarea id="aboutText" maxlength="3000" data-label="mv_about"></textarea>
+        <button class="main" data-t="save"></button><p id="aboutDone" class="plan" role="status"></p><p class="error" id="aboutError" role="alert"></p>
+      </form>
+    </section>

@@ -3,6 +3,7 @@ function draw() {
   const d = data,
     focus = document.activeElement?.dataset?.id;
   drawCosts();
+  drawBalance();
   drawChannels();
   drawProjects();
   carryFiles();
@@ -24,6 +25,7 @@ function draw() {
             k.level && t(k.level),
             k.reviewer && t('reviews', k.reviewer),
             k.purpose?.startsWith('spec') && t('spec'),
+            ...pieceText(k),
             k.cut && t('cut'),
             k.tokens > 0 && k.tokens.toLocaleString(lang) + ' tokens',
             (k.cost > 0 || k.unpriced) && (k.unpriced ? t('no_price') : costText(k.ai, k.cost)),
@@ -78,9 +80,11 @@ function draw() {
     'no_tasks',
   );
   if (focus) document.querySelector(`[data-id="${focus}"]`)?.focus();
+  const timed = d.schedules.filter(scheduledHere);
+  $('schedulesBox').hidden = (place === 'chat' || !!inShared()) && !timed.length;
   fillList(
     'schedules',
-    d.schedules.map((s) =>
+    timed.map((s) =>
       row(
         [
           el('span', 'title', s.prompt),
@@ -100,6 +104,7 @@ function draw() {
       off = a.via !== 'api' && !d.computers.some((c) => c.vias.includes(a.via)),
       asleep = a.via !== 'api' && !d.computers.some((c) => c.online && c.vias.includes(a.via)),
       actions = [button(t(a.enabled ? 'disable' : 'enable'), '/api/ai/enable', { name: a.name, enabled: !a.enabled })];
+    if (a.via === 'api') actions.unshift(...changeButtons(a));
     if (a.via === 'api') actions.push(button(t('remove'), '/api/ai/remove', { name: a.name }, t('sure_remove', a.name)));
     if (a.via === 'claude') {
       const m = el('select');
@@ -131,10 +136,11 @@ function draw() {
         el(
           'small',
           '',
-          [...a.kinds.map((k) => t(k)), t(a.paid ? 'paid' : 'subscription'), a.level && t(a.level), a.provider, a.via === 'api' && a.model]
+          [...a.kinds.map((k) => t(k)), (a.sees || d.computers.some((c) => a.via !== 'muse' && c.vias.includes(a.via) && c.vias.includes('pictures'))) && t('sees'), t(a.paid ? 'paid' : 'subscription'), a.level && t(a.level), a.provider, a.via === 'api' && a.model]
             .filter(Boolean)
             .join(', '),
         ),
+        ...(tried[a.name] ? [el('small', tried[a.name].ok ? 'good' : 'failed', tried[a.name].text())] : []),
       ],
       actions,
     );
@@ -152,7 +158,7 @@ function draw() {
       row([
         el('strong', '', c.name + ' '),
         el('span', 'state ' + (c.online ? 'on' : 'off'), t(c.online ? 'online' : 'offline')),
-        el('small', '', c.vias.map((v) => (v === 'claude' ? 'Claude' : 'ChatGPT')).join(', ')),
+        el('small', '', c.vias.filter((v) => v !== 'pictures').map((v) => ({ claude: 'Claude', codex: 'ChatGPT', muse: 'Muse Code' })[v] || v).join(', ')),
         el('small', '', c.projects.filter((p) => !p.name.includes('/')).map((p) => p.name + (p.edit ? '' : ` (${t('read_only_tag')})`)).join(', ') || t('no_projects')),
       ], [button(t('disconnect'), '/api/computer/remove', { name: c.name }, t('sure_disconnect', c.name))]),
     ),
@@ -160,5 +166,8 @@ function draw() {
   );
   placeConnect();
   drawPeople();
+  drawMoving();
+  drawPhone();
+  openWanted();
   fill('ai', [['', t('auto_ai')], ...d.ais.filter((a) => a.enabled).map((a) => [a.name, a.name])]);
 }
