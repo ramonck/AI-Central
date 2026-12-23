@@ -72,6 +72,16 @@ class Http(Server):
         self.assertEqual(self.call(self.web, "POST", "/worker/ran", report)[0], 401)
         self.assertIsNone(json.loads(self.call(self.web, "POST", "/worker/next", {}, Authorization="Bearer pc-token")[1])["page"])
 
+    def test_a_project_is_downloaded_in_pieces(self):
+        p = core.insert("INSERT INTO projects(name,repo,created) VALUES('Café','site',1)")
+        for n in range(3):
+            core.sql("INSERT INTO history(project_id,kind,author,text,created) VALUES(?,'answer','Claude',?,1)", p, f"ação {n} " * 20_000)
+        self.assertEqual(self.call(self.web, "GET", f"/api/take/{p}")[0], 401)
+        cookie = self.call(self.web, "POST", "/api/login", {"name": "Ana", "password": "a long password"}, **self.page())[2].split(";")[0]
+        status, data, _ = self.call(self.web, "GET", f"/api/take/{p}", Cookie=cookie)
+        self.assertEqual((status, data.decode().count("ação 2")), (200, 20_000))
+        self.assertEqual(self.call(self.web, "GET", "/api/take/999", Cookie=cookie)[0], 404)
+
     def test_web_login(self):
         self.assertEqual(self.call(self.web, "GET", "/api/state")[0], 401)
         good = {"name": "Ana", "password": "a long password"}

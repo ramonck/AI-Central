@@ -60,7 +60,7 @@ class Moving(Base):
         projects.save(self.id, "site", "A bakery")
         moving.bring(self.id, "Claude", [self.chat("Old talk")])
         history.remember(self.id, "answer", "Claude", "New answer")
-        text = moving.take(self.id)
+        text = "".join(moving.take(self.id))
         self.assertTrue(text.startswith("# site\n"))
         self.assertIn("A bakery", text)
         self.assertLess(text.index("Old talk"), text.index("New answer"))

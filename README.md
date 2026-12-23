@@ -10,7 +10,7 @@ It works with a single AI or with many. None is mandatory.
 
 **Set it up:** [what the server needs](#what-the-server-needs) · [how it fits together](#how-it-fits-together) · [the steps, with links](#the-steps)
 
-- **Small server:** Python only, no dependencies. In tests it used 33 MB of memory for one person and 61 MB with 50 accounts.
+- **Small server:** Python only, no dependencies. In tests it used 34 MB of memory for one person and 66 MB with 50 accounts.
 - **Files in a request:** photos, PDF, Word, Excel, PowerPoint and text, up to 25 MB each, by button, drag or paste, also on the phone. The AI receives only the text that matters to the request, and pictures go only to an AI that proved it can see them. Files are encrypted, belong only to who attached them, and are erased with their task (30 days) or with the schedule that uses them.
 - **Schedules:** daily or weekly tasks, showing in advance which AIs will work.
 - **Reviews:** a second AI can check the result.
@@ -152,7 +152,7 @@ A small cloud server (VPS), a mini PC or an old computer that stays on.
 |---|---|---|
 | System | Debian 11+ or Ubuntu 22.04+, with systemd | The installer uses `apt` and systemd |
 | Processor | 1 core | 2 cores make channel videos faster. No graphics card needed |
-| Memory | 1 GB | Idle, Skynet used 33 MB with one person and 61 MB with 50 accounts. Large texts, files and videos are read from disk in pieces. Making a video added up to 170 MB, one at a time. The service never passes 800 MB |
+| Memory | 1 GB | Idle, Skynet used 34 MB with one person and 66 MB with 50 accounts, and 79 MB with 49 of them running tasks. Large texts, files and videos are read from disk in pieces. Making a video added up to 170 MB, one at a time. The service never passes 800 MB |
 | Disk | 10 GB | Skynet itself takes under 1 MB. The rest is for the system, ffmpeg, history, videos and temporary copies of repositories (up to 400 MB each) |
 | Software | Python 3.9+ | Already in these systems. The installer adds ffmpeg, used only by channels |
 | Network | Internet access, going out | No port to open on the router or firewall: Tailscale makes the private connection |
