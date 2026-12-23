@@ -18,9 +18,11 @@ import attachments
 import central
 import core
 import github
+import moving
 import networks
 import people
 import projects
+import push
 import schedules
 import sharing
 import spec
@@ -138,8 +140,8 @@ class Apart(People):
     def setUp(self):
         super().setUp()
         found = lambda address: {"name": github.name_of(address), "private": True, "push": True}
-        for name, value in (("API", "http://127.0.0.1:1"), ("look", found)):
-            p = mock.patch.object(github, name, value)
+        for module, name, value in ((github, "API", "http://127.0.0.1:1"), (github, "look", found), (push, "fetch", lambda *a, **k: None)):
+            p = mock.patch.object(module, name, value)
             p.start()
             self.addCleanup(p.stop)
 
@@ -156,6 +158,9 @@ class Apart(People):
             core.sql("UPDATE tasks SET status='done', finished=?, result=? WHERE id=?", time.time(), mark + " result", t)
             schedules.create_schedule(mark + " schedule", "daily", "08:00")
             core.sql("INSERT INTO spending VALUES('2026-12',4)")
+            moving.save_about(mark + " about")
+            moving.bring(p, "Claude", [{"text": mark + " old chat", "at": 1}])
+            push.add("https://web.push.apple.com/" + mark)
             account = networks.save_account("youtube", mark, mark, {"client": "c", "secret": mark, "refresh": "r"})
             c = core.insert("INSERT INTO channels(name,idea,format,language,accounts,characters,enabled,frequency,hour,next) "
                             "VALUES(?,?,'drawing','en','[]','[]',0,'daily','08:00',1)", mark, mark)
@@ -215,6 +220,11 @@ class Apart(People):
             "/api/account/instagram": [{"token": "x" * 30}],
             "/api/account/remove": [{"id": a["account"]}],
             "/api/media": [{"address": "https://127.0.0.1:1"}],
+            "/api/about": [{"text": "z"}],
+            "/api/bring": [{"id": p, "source": "Claude", "chats": [{"text": "z", "at": 1}]}],
+            "/api/push/add": [{"address": "https://web.push.apple.com/z"}],
+            "/api/push/remove": [{"address": "https://web.push.apple.com/" + mark}],
+            "/api/push/test": [{}],
             "/api/share": [{"id": p, "name": "Bruno", "role": "ask"}, {"id": p, "name": "Ana", "role": "ask"}],
             "/api/share/remove": [{"id": p, "person": 1}],
             "/api/shared/ask": [{"id": i, "prompt": "x"} for i in range(1, 5)],
@@ -232,9 +242,9 @@ class Apart(People):
         }
 
     def gets(self, a):
-        n = {"talk": "task", "task": "task", "project": "project", "post": "episode", "creation": "creation", "file": "file"}
+        n = {"talk": "task", "task": "task", "project": "project", "take": "project", "post": "episode", "creation": "creation", "file": "file"}
         ids = lambda kind: {a[n[kind]]} if kind in n else set(range(1, 40))
-        return ["/api/state", "/api/providers", "/api/hello", "/api/github"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post", "creation", "file") for i in ids(k) | set(range(1, 9))] + \
+        return ["/api/state", "/api/providers", "/api/hello", "/api/github", "/api/about", "/api/news"] + [f"/api/{k}/{i}" for k in ("talk", "task", "project", "history", "post", "creation", "take", "file") for i in ids(k) | set(range(1, 9))] + \
             [f"/made/{i}/{x}" for i in {a["creation"]} | set(range(1, 9)) for x in ("page", "prototype", "run")] + \
             [f"/api/shared/{i}{end}" for i in range(1, 5) for end in ("", "/1", "?before=99")]
 
@@ -255,7 +265,7 @@ class Apart(People):
                 self.assertNotIn(mark, said, path)
         for path in self.gets(a):  # and again, after all he created
             said = str(self.ask(cookie, path)[1])
-            self.assertFalse(re.search(re.escape(mark) + r"(-KEY| spec| result| chat| task| schedule)", said), path)
+            self.assertFalse(re.search(re.escape(mark) + r"(-KEY| spec| result| chat| task| schedule| about| old chat)", said), path)
         self.assertEqual(self.everything(a["who"]), before)
         self.assertEqual((tuple(people.find(a["who"])), [tuple(t) for t in people.rows("SELECT * FROM tokens WHERE person=?", a["who"])]), (account, tokens))
 
@@ -269,11 +279,11 @@ class Apart(People):
         for x in (a, b):
             with core.acting(x["who"]):
                 x["state"] = re.search(r"state=([\w-]+)", networks.start("youtube", "client-id", "client-secret"))[1]
-        known = set(self.bodies(a, MARK)) | {"/api/login", "/api/join", "/api/hello", "/api/state", "/api/providers", "/api/file"}
-        exact = (set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS) | set(sharing.ACTIONS)) - {"/api/shared/"}
+        known = set(self.bodies(a, MARK)) | {"/api/login", "/api/join", "/api/hello", "/api/state", "/api/providers", "/api/news", "/api/file"}
+        exact = (set(re.findall(r'"(/api/[a-z/]+)"', source)) | set(people.ACTIONS) | set(sharing.ACTIONS) | set(moving.ACTIONS) | set(push.ACTIONS)) - {"/api/shared/"}
         self.assertEqual(exact - known, set(), "add the new endpoint to Apart.bodies")
         patterns = {x for m in re.findall(r'fullmatch\(r"/api/\(?([a-z|]+)', source) for x in m.split("|")}
-        self.assertEqual(patterns, {"talk", "task", "project", "history", "post", "creation", "file"}, "add the new address to Apart.gets")
+        self.assertEqual(patterns, {"talk", "task", "project", "history", "post", "creation", "take", "file"}, "add the new address to Apart.gets")
         for path in known - {"/api/login", "/api/join", "/api/hello"}:  # nothing without signing in
             self.assertEqual((self.ask("", path)[0], self.ask("", path, {})[0]), (401, 401), path)
         # each keeps an own session, because an attack may not end the other's

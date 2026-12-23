@@ -10,10 +10,12 @@ import channels
 import github
 import history
 import media
+import moving
 import networks
 import optimize
 import people
 import projects
+import push
 import sharing
 import spec
 import studio
@@ -100,9 +102,10 @@ class ConnectorHandler(Handler):
 
 
 # Every file in web/ is public and served as is: add a page file there and link it in index.html.
-TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
+TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp",
+         ".webmanifest": "application/manifest+json"}
 PAGES = {f.name: f for f in (HERE / "web").iterdir() if f.suffix in TYPES}
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'self'; "
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'self'; manifest-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 OPTIONS = ("attached", "project", "kind", "level", "ai", "review", "edit", "computer", "urgent")
 
@@ -143,6 +146,16 @@ class WebHandler(Uploads, Computers, SignIn, Handler):
         m = re.fullmatch(r"/api/file/(\d{1,12})", self.path)
         if m:
             return self.send_attached(int(m[1]))
+        if self.path == "/api/news":
+            return self.send(200, dict(push.news(), lang=people.me()["lang"] or "en"))
+        if self.path == "/api/about":
+            return self.send(200, {"text": moving.about(), "push_key": push.public_key()})
+        m = re.fullmatch(r"/api/take/(\d{1,12})", self.path)
+        if m:
+            try:
+                return self.send(200, moving.take(int(m[1])).encode(), "text/markdown", [("Content-Disposition", 'attachment; filename="skynet.md"')])
+            except Refused as e:
+                return self.fail(404, e.code, str(e))
         if self.path == "/api/github":  # the key itself never leaves the server
             try:
                 return self.send(200, github.repositories())
@@ -193,9 +206,9 @@ class WebHandler(Uploads, Computers, SignIn, Handler):
 
     def act(self, d):
         options = {k: d[k] for k in OPTIONS if d.get(k) not in (None, "")}
-        action = people.ACTIONS.get(self.path) or sharing.ACTIONS.get(self.path)
-        if action:
-            return action(d) or {"ok": True}
+        for actions in (people.ACTIONS, moving.ACTIONS, push.ACTIONS, sharing.ACTIONS):
+            if self.path in actions:
+                return actions[self.path](d) or {"ok": True}
         if self.path == "/api/task":
             if d.get("frequency"):
                 options.update(frequency=d["frequency"], hour=d.get("hour"), day=d.get("day"))
