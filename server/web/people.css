@@ -10,6 +10,6 @@
 #inviteBox button, #tokenBox button { margin-top: 8px }
 #newComputer { margin-top: 12px }
 #newComputer small { margin-bottom: 10px }
-#capForm { border: 0; padding: 12px 0 0; display: flex; gap: 8px; align-items: end }
+#capForm { border: 0; padding: 4px 16px 16px; display: flex; gap: 8px; align-items: end }
 #capForm label { flex: 1; margin: 0 }
 #loginLang { width: auto; display: block; margin: 20px auto 0 }

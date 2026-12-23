@@ -13,7 +13,7 @@
 .place .running { color: var(--blue) }
 .place .wait { color: var(--orange) }
 .place:hover, #addProject:hover, #nav footer button:hover { border-color: var(--line); background: var(--bg) }
-.place[aria-current], #addProject[aria-current], #me[aria-current] { background: var(--pick); border-color: var(--brand); font-weight: 600 }
+.place[aria-current], #addProject[aria-current], #nav footer #me[aria-current] { background: var(--pick); border-color: var(--brand); font-weight: 600 }
 #nav footer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px }
 #nav footer button, #nav footer select { font-size: 14px; padding: 8px 10px }
 #theme { grid-column: 1 / -1; text-align: left }
