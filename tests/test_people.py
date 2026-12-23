@@ -306,12 +306,16 @@ class Apart(People):
 
         def loop():
             seen.add(core.person())
+        stop = threading.Event()
         with mock.patch.object(central, "LOOPS", (loop,)):
-            threading.Thread(target=central.supervise, daemon=True).start()
+            supervisor = threading.Thread(target=central.supervise, args=(stop,), daemon=True)
+            supervisor.start()
             for _ in range(100):
                 if len(seen) == 2:
                     break
                 time.sleep(0.05)
+            stop.set()  # left running, it would work on the databases of the next tests
+            supervisor.join()
         self.assertEqual(seen, set(people.everyone()))
 
 
