@@ -1,0 +1,88 @@
+"""What the AIs see of a project: file list, map, excerpts and secret removal."""
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+SECRETS = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"
+    r"|\b(?:sk|pk|rk)[-_][A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}"
+    r"|\bAKIA[0-9A-Z]{16}\b|\bAIza[A-Za-z0-9_-]{30,}|\bxox[a-z]-[A-Za-z0-9-]{10,}"
+    r"|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"
+    r"|(?<=://)[^\s/:@]+:[^\s/@]+(?=@)", re.S)
+FIELDS = re.compile(r"(?i)\b([a-z0-9_]*(?:senha|contrasena|password|passwd|secret|token|api_?key)[\"']?\s*[=:]\s*[\"']?)([^\s\"',;]{6,})")
+
+SKIP = {"node_modules", "dist", "build", "vendor", "venv", "__pycache__", "target", "coverage"}
+SENSITIVE = re.compile(r"(^|/)\.env|\.(pem|key|p12|pfx)$|(^|/)id_(rsa|ed25519)", re.I)
+SYMBOL = re.compile(r"^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class|function|func|fn|interface|struct)\s+([A-Za-z_]\w*)", re.M)
+CODE = {".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".go", ".rs", ".php", ".java", ".kt", ".swift", ".rb", ".cs"}
+
+
+def redact(text):
+    return FIELDS.sub(r"\1[redacted]", SECRETS.sub("[redacted]", text))
+
+
+def list_files(folder):
+    names, git = [], shutil.which("git") if (folder / ".git").exists() else None
+    if git:
+        out = subprocess.run([git, "ls-files", "-z", "-co", "--exclude-standard"], cwd=folder, capture_output=True, timeout=30).stdout
+        names = [n for n in out.decode("utf-8", "replace").split("\0") if n]
+    if not names:
+        for root, folders, files in os.walk(folder):
+            folders[:] = sorted(d for d in folders if d not in SKIP and not d.startswith("."))
+            names += [(Path(root) / f).relative_to(folder).as_posix() for f in files]
+            if len(names) > 5000:
+                break
+    return sorted((n for n in names if not SENSITIVE.search(n) and not SKIP & set(n.split("/")[:-1])), key=lambda n: (n.count("/"), n))
+
+
+def key_words(task):
+    return {w[:6] for w in re.findall(r"\w{4,}", task.lower())}
+
+
+def excerpts(folder, limit, task):
+    """For AIs that cannot open files: the project map plus the files that best match the task, with secrets removed."""
+    words, scored, root = key_words(task), [], folder.resolve()
+    for n in list_files(folder):
+        path = folder / n
+        try:
+            if path.is_symlink() or root not in path.resolve().parents or path.stat().st_size > 200_000:
+                continue
+            text = path.read_text("utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        low = text.lower()
+        scored.append((sum(3 * (w in n.lower()) + (w in low) for w in words) / (1 + len(text) / 20_000), n, text))
+    parts = [project_map(folder, limit // 6, task)]
+    room = limit - len(parts[0])
+    for score, n, text in sorted(scored, key=lambda x: -x[0]):
+        if score <= 0 or room < 500:
+            break
+        piece = f"\n=== {n} ===\n{redact(text)[:min(8000, room - 100)]}"
+        parts.append(piece)
+        room -= len(piece)
+    return "\n".join(parts)
+
+
+def project_map(folder, limit, task=""):
+    """A short index (files and main names) so the AI finds things without exploring everything.
+    Small projects go in whole and always identical, which helps prompt caching. Large ones keep what matches the task."""
+    lines = []
+    for n in list_files(folder):
+        path, symbols = folder / n, []
+        try:
+            if path.suffix in CODE and not path.is_symlink() and path.stat().st_size < 200_000:
+                symbols = list(dict.fromkeys(SYMBOL.findall(path.read_text("utf-8", "ignore"))))[:8]
+        except OSError:
+            pass
+        lines.append(n + (": " + " ".join(symbols) if symbols else ""))
+    if sum(len(line) + 1 for line in lines) <= limit:
+        return "\n".join(lines)
+    words, chosen, used = key_words(task), set(), 0
+    for line in sorted(lines, key=lambda line: -sum(w in line.lower() for w in words)):
+        if used + len(line) + 1 > limit:
+            break
+        chosen.add(line)
+        used += len(line) + 1
+    return "\n".join([line for line in lines if line in chosen] + [f"({len(lines) - len(chosen)} more files; use Glob)"])

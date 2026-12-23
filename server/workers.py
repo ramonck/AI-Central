@@ -1,0 +1,72 @@
+"""What the computers call: next task, heartbeat, report."""
+import json
+import time
+
+from core import Refused, VALID_NAME, lock, one, sql
+from orchestrator import model_for, reassess
+from tasks import finish, full_prompt, housekeeping
+
+def next_task(pc, projects, vias):
+    """Record that a computer is alive and hand it the next task it can do."""
+    housekeeping()
+    vias = [v for v in ("claude", "codex") if isinstance(vias, list) and v in vias]
+    clean = [{"name": p["name"], "edit": p.get("edit") is True, "share": p.get("share") is True} for p in (projects[:200] if isinstance(projects, list) else [])
+             if isinstance(p, dict) and VALID_NAME.match(str(p.get("name", "")))]
+    allowed, shared = {p["name"]: p["edit"] for p in clean}, {p["name"] for p in clean if p["share"]}
+    with lock:
+        sql("INSERT INTO computers VALUES(?,?,?,?) ON CONFLICT(name) DO UPDATE SET projects=excluded.projects, vias=excluded.vias, "
+            "beat=excluded.beat", pc, json.dumps(clean), json.dumps(vias), time.time())
+        reassess()
+        for t in sql("SELECT * FROM tasks WHERE status='queued' ORDER BY id"):
+            reviewing = t["stage"] == "review"
+            name = t["reviewer"] if reviewing else t["ai"]
+            ai = one("SELECT * FROM ais WHERE name=? AND enabled=1 AND paused_until<?", name, time.time())
+            project = None if reviewing else t["project"]
+            # an API AI works on the server, but a computer must first pick the project excerpts
+            gather = bool(ai and ai["via"] == "api" and project and t["files"] is None)
+            if not ai or (ai["via"] not in vias and not gather):
+                continue
+            if project and ai["via"] != "claude" and project not in shared:
+                continue
+            if project and (project not in allowed or (t["edit"] and not allowed[project]) or t["computer"] not in (None, pc)):
+                continue
+            now, level = time.time(), "medium" if reviewing else t["level"]
+            sql("UPDATE tasks SET status='running', executor=?, started=?, beat=?, action='' WHERE id=?", pc, now, now, t["id"])
+            return {"id": t["id"], "via": ai["via"], "gather": gather, "project": project, "prompt": full_prompt(t), "edit": bool(t["edit"]) and not reviewing,
+                    "level": level, "model": model_for(name, level), "web": not project and not reviewing and t["kind"] == "research"}
+    return None
+
+
+def heartbeat(pc, task_id, action):
+    with lock:
+        sql("UPDATE computers SET beat=? WHERE name=?", time.time(), pc)
+        t = one("SELECT * FROM tasks WHERE id=? AND executor=? AND status='running'", task_id, pc)
+        if not t:
+            return True
+        sql("UPDATE tasks SET beat=?, action=? WHERE id=?", time.time(), str(action or "")[:200], task_id)
+        return bool(t["cancel"])
+
+
+def report(pc, task_id, status, result="", tokens=0, resets=None):
+    """Besides the normal endings: 'escalate' (needs a stronger model), 'gathered' (project excerpts) and 'no_quota' (subscription limit reached)."""
+    if status not in ("done", "failed", "cancelled", "escalate", "gathered", "no_quota"):
+        raise Refused("bad_request", "Invalid status.")
+    with lock:
+        t = one("SELECT * FROM tasks WHERE id=? AND executor=? AND status='running'", task_id, pc)
+        if not t:
+            return
+        sql("UPDATE tasks SET tokens=tokens+? WHERE id=?", tokens if type(tokens) is int and 0 <= tokens < 10**12 else 0, task_id)
+        if status == "gathered":
+            if t["cancel"]:
+                return finish(task_id, "cancelled", "")
+            sql("UPDATE tasks SET status='queued', executor=NULL, action=NULL, files=? WHERE id=?", str(result)[:40_000], task_id)
+            return None
+        if status != "no_quota":
+            return finish(task_id, status, str(result))
+        now = time.time()
+        resets = resets if isinstance(resets, (int, float)) and now < resets < now + 8 * 86400 else now + 3600
+        sql("UPDATE ais SET paused_until=? WHERE name=?", resets, t["reviewer"] if t["stage"] == "review" else t["ai"])
+        if t["cancel"]:
+            return finish(task_id, "cancelled", "")
+        sql("UPDATE tasks SET status='queued', executor=NULL, action=NULL WHERE id=?", task_id)
+        reassess()

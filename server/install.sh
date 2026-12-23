@@ -7,8 +7,10 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' || { echo "Python 3
 ZONE="${CENTRAL_TZ:-$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)}"
 python3 -c 'import sys, zoneinfo; zoneinfo.ZoneInfo(sys.argv[1])' "$ZONE" || { echo "Unknown time zone: $ZONE"; exit 1; }
 id aicentral >/dev/null 2>&1 || useradd --system --home-dir /var/lib/ai-central --shell /usr/sbin/nologin aicentral
-install -d -m 755 /opt/ai-central
-install -m 644 central.py index.html /opt/ai-central/
+rm -rf /opt/ai-central
+install -d -m 755 /opt/ai-central/web
+install -m 644 ./*.py /opt/ai-central/
+install -m 644 web/* /opt/ai-central/web/
 install -d -m 700 -o aicentral -g aicentral /var/lib/ai-central
 cat > /usr/local/bin/ai-central <<'S'
 #!/bin/sh

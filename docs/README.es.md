@@ -1,4 +1,4 @@
-[English](README.md) | [Português](README.pt-BR.md) | Español
+[English](../README.md) | [Português](README.pt-BR.md) | Español
 
 # AI Central
 
@@ -117,7 +117,7 @@ El servidor no puede cambiar estos permisos.
 
 - Claude recibe un prompt corto, solo las herramientas necesarias y un mapa pequeño del proyecto. En una prueba, el contexto inicial bajó de 97.000 a unos 12.000 caracteres.
 - Al continuar una conversación, solo van el último pedido y la respuesta acortada.
-- Ten un `CLAUDE.md` corto en cada proyecto.
+- Ten un `AGENTS.md` corto en cada proyecto.
 - Desactiva el uso extra de pago en tus cuentas de Claude y ChatGPT. Si está activo, pueden cobrar en lugar de avisar que se agotó el límite.
 
 ## Seguridad
