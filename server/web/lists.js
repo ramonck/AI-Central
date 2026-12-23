@@ -3,9 +3,10 @@ function draw() {
   const d = data,
     focus = document.activeElement?.dataset?.id;
   drawCosts();
+  drawProjects();
   fillList(
     'tasks',
-    d.tasks.map((k) => {
+    d.tasks.filter(isHere).map((k) => {
       const x = el('div', 'task'),
         b = el('button'),
         s = el('span');
@@ -20,7 +21,7 @@ function draw() {
             k.ai,
             k.level && t(k.level),
             k.reviewer && t('reviews', k.reviewer),
-            k.project,
+            k.purpose?.startsWith('spec') && t('spec'),
             k.cut && t('cut'),
             k.tokens > 0 && k.tokens.toLocaleString(lang) + ' tokens',
             (k.cost > 0 || k.unpriced) && (k.unpriced ? t('no_price') : costText(k.ai, k.cost)),
@@ -53,10 +54,7 @@ function draw() {
             parent = k.id;
             $('follow').hidden = false;
             $('followText').textContent = t('following', k.prompt.slice(0, 80));
-            if (k.project) {
-              $('project').value = k.project;
-              $('kind').value = k.kind;
-            }
+            $('kind').value = k.kind;
             if (k.cut) $('prompt').value = t('cut_prompt');
             $('prompt').focus();
             preview();
@@ -154,6 +152,5 @@ function draw() {
     'no_computers',
   );
   placeConnect();
-  fill('project', [['', t('no_project')], ...[...new Set(d.computers.flatMap((c) => c.projects.map((p) => p.name)))].map((n) => [n, n])]);
   fill('ai', [['', t('auto_ai')], ...d.ais.filter((a) => a.enabled).map((a) => [a.name, a.name])]);
 }

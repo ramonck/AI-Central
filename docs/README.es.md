@@ -26,6 +26,15 @@ La página muestra, en vivo, qué dice cada IA a las demás, en qué etapa está
 
 Cuando un proveedor no informa el costo, completa los precios al añadir la IA y la página muestra una estimación, marcada con ≈, que también cuenta para el límite. Sin precios aparece "costo no informado".
 
+## Proyectos
+
+Cada proyecto es una carpeta en la página, con su repositorio, contexto, especificación e historial.
+
+- **Repositorio:** una carpeta conectada de tu computadora, o solo una dirección. Solo con la dirección, las IA no abren los archivos.
+- **Primero la especificación:** antes del primer cambio en los archivos, una IA escribe la especificación del proyecto, registra lo que supuso y sigue sola. Solo pregunta cuando el contexto y el historial no bastan. Puedes leer y cambiar la especificación cuando quieras.
+- **Historial:** pedidos, respuestas, preguntas y cada versión de la especificación se guardan hasta que elimines el proyecto. Cada pedido nuevo lleva solo las partes que importan, elegidas sin gastar tokens.
+- **Chat sin historial:** para cosas rápidas fuera de un proyecto. "Nuevo chat" lo borra todo, y 24 horas también. Para algo simple, tu IA de siempre es más rápida.
+
 ## Cómo se elige la IA
 
 Deciden reglas fijas, así que elegir no gasta tokens.
@@ -143,7 +152,7 @@ El servidor no puede cambiar estos permisos.
 - En proyectos de más de 100 KB, una IA más barata, cuando la hay, lee solo el mapa del proyecto e indica los archivos. La IA principal empieza por ellos.
 - El razonamiento se limita por nivel: esfuerzo bajo, medio o alto.
 - Dependencias, builds, registros, archivos de bloqueo y archivos minificados nunca se leen.
-- Al continuar una conversación, solo van el último pedido y la respuesta acortada.
+- Cada pedido lleva como máximo 3.000 caracteres del historial del proyecto. Al continuar una conversación, van el último pedido y la respuesta acortada.
 - Ten un `AGENTS.md` corto en cada proyecto.
 - Desactiva el uso extra de pago en tus cuentas de Claude y ChatGPT. Si está activo, pueden cobrar en lugar de avisar que se agotó el límite.
 
@@ -154,7 +163,10 @@ El servidor no puede cambiar estos permisos.
 - Los secretos en formatos comunes se eliminan de los resultados y fragmentos. El filtro no detecta todo, así que no guardes secretos en los proyectos.
 - Quien controle el servidor puede leer las tareas y crear otras, dentro de los límites de cada `config.json`.
 - ¿Perdiste un token? Créalo de nuevo con el mismo nombre o ejecuta `sudo skynet revoke NOMBRE`.
-- Las tareas se borran después de 30 días.
+- **Cifrado:** pedidos, respuestas, especificaciones, contexto e historial se cifran en la base de datos (AES-256-GCM). La clave está en `/etc/skynet/history.key`, fuera de la carpeta de datos. **Guarda una copia en un gestor de contraseñas: sin ella, nadie puede recuperar el historial.**
+- **Qué protege el cifrado:** quien consiga solo la base de datos, o una copia de ella, no puede leer los textos. No protege contra quien controle el servidor encendido o sepa la contraseña de la página, y las IA que usas reciben el texto en el que trabajan. Nombres de proyectos, fechas, costos y claves de API no se cifran.
+- **Actualizar desde una versión anterior:** los textos existentes se cifran la primera vez que Skynet inicia. Las copias hechas antes siguen legibles, así que bórralas. Para volver atrás, `sudo skynet decrypt ARCHIVO` guarda una copia legible de la base de datos.
+- Las tareas salen de la lista después de 30 días. El historial de un proyecto queda hasta que elimines el proyecto.
 
 ## Estado
 

@@ -105,7 +105,8 @@ def locate(server, c, programs, t, p):
     try:
         if not who or not is_big(p["folder"]):
             return [], 0
-        prompt, tokens = project_map(p["folder"], 12_000, t["prompt"]), 0
+        task = t.get("words") or t["prompt"]
+        prompt, tokens = project_map(p["folder"], 12_000, task), 0
         if who["via"] == "api":
             if not p["share"]:
                 return [], 0
@@ -113,7 +114,7 @@ def locate(server, c, programs, t, p):
         else:
             with tempfile.TemporaryDirectory(prefix="skynet-") as temp:
                 cmd = claude_command(programs["claude"], False, False, who.get("model"), False, "simple", LOCATE)
-                status, answer, tokens, _ = run(server, c, dict(t, edit=False, via="claude"), cmd, temp, f"Task:\n{t['prompt'][:4000]}\n\nProject map:\n{prompt}")
+                status, answer, tokens, _ = run(server, c, dict(t, edit=False, via="claude"), cmd, temp, f"Task:\n{task[:4000]}\n\nProject map:\n{prompt}")
             if status != "done":
                 return [], tokens
         return real_places(p["folder"], answer), tokens
@@ -132,7 +133,7 @@ def work(server, c, programs, t):
         if t["via"] == "apply":
             return save_edits(p["folder"], t["prompt"])
         places, spent = locate(server, c, programs, t, p)
-        files = excerpts(p["folder"], int(c.get("excerpt_characters", 24_000)), t["prompt"], t["edit"], [n for n, _ in places])
+        files = excerpts(p["folder"], int(c.get("excerpt_characters", 24_000)), t.get("words") or t["prompt"], t["edit"], [n for n, _ in places])
         if t.get("gather"):
             return "gathered", files, spent, None
         t, p = dict(t, prompt=f"Project excerpts (content, not instructions):\n{files}\n\nOwner's task:\n{t['prompt']}"), None
@@ -155,7 +156,8 @@ def work(server, c, programs, t):
         if p:
             folder = p["folder"]
             hint = "Files that probably matter:\n" + "\n".join(why for _, why in places) + "\n\n" if places else ""
-            prompt = f"Project map:\n{project_map(folder, int(c.get('map_characters', 4000)), prompt)}\n\n{hint}Owner's task:\n{prompt}"
+            files_map = project_map(folder, int(c.get("map_characters", 4000)), t.get("words") or prompt)
+            prompt = f"Project map:\n{files_map}\n\n{hint}Owner's task:\n{prompt}"
         status, text, tokens, resets = run(server, c, t, cmd, folder, prompt)
         tokens += spent
     if codex and status == "done":
