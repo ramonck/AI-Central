@@ -41,7 +41,7 @@ def waiting(t):
     if not applying and not ai["paid"] and (t["review"] if reviewing else not t["pinned"]):  # after WAIT, choose() may hand it to a pay-per-use AI
         try:
             other = choose(t["kind"], "medium" if reviewing else t["level"], project, None if reviewing else t["computer"],
-                           exclude=t["ai"] if reviewing else None, urgent=True, edit=bool(t["edit"]) and not reviewing, skip=() if reviewing else gave_up(t),
+                           exclude=t["ai"] if reviewing else None, urgent=True, edit=bool(t["edit"]) and not reviewing, skip=gave_up(t),
                            see=bool(t["pictures"]) and not reviewing)
             if known_ai(other)["paid"]:
                 out.update(then=other, until=t["created"] + WAIT)
