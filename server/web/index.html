@@ -52,25 +52,25 @@
       <form id="channel" hidden>
         <div class="actions" id="examples"></div>
         <label><span data-t="name"></span><input id="cName" maxlength="60" autocomplete="off" required></label>
-        <label><span data-t="c_idea"></span><textarea id="cIdea" maxlength="3000" required></textarea></label>
+        <label><span data-t="ch_idea"></span><textarea id="cIdea" maxlength="3000" required></textarea></label>
         <div class="grid">
-          <label><span data-t="c_format"></span><select id="cFormat" data-o="video drawing"></select></label>
-          <label id="cScenesBox"><span data-t="c_scenes"></span><input id="cScenes" type="number" min="3" max="12" value="6" required></label>
-          <label><span data-t="c_language"></span><select id="cLanguage"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select></label>
+          <label><span data-t="ch_format"></span><select id="cFormat" data-o="video drawing"></select></label>
+          <label id="cScenesBox"><span data-t="ch_scenes"></span><input id="cScenes" type="number" min="3" max="12" value="6" required></label>
+          <label><span data-t="ch_language"></span><select id="cLanguage"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select></label>
           <label><span data-t="when"></span><select id="cFrequency" data-o="daily weekly"></select></label>
           <label id="cDayBox" hidden><span data-t="day"></span><select id="cDay" data-o="monday tuesday wednesday thursday friday saturday sunday"></select></label>
           <label><span data-t="hour"></span><input id="cHour" type="time" value="18:00" required></label>
         </div>
         <div class="checks">
-          <label class="check"><input type="checkbox" id="cSerial" checked><span data-t="c_serial"></span></label>
-          <label class="check"><input type="checkbox" id="cKids"><span data-t="c_kids"></span></label>
+          <label class="check"><input type="checkbox" id="cSerial" checked><span data-t="ch_serial"></span></label>
+          <label class="check"><input type="checkbox" id="cKids"><span data-t="ch_kids"></span></label>
         </div>
-        <p data-t="c_where"></p><div class="checks" id="cAccounts"></div>
+        <p data-t="ch_where"></p><div class="checks" id="cAccounts"></div>
         <p class="plan" id="cCost" role="status"></p>
         <div class="actions"><button class="main" data-t="save"></button><button type="button" id="cClose" data-t="back"></button></div>
         <p class="error" id="channelError" role="alert"></p>
       </form>
-      <details id="setup"><summary data-t="c_setup"></summary>
+      <details id="setup"><summary data-t="ch_setup"></summary>
         <h3 data-t="s_title"></h3>
         <form id="studio">
           <p id="studioHelp" data-t="s_help"></p>

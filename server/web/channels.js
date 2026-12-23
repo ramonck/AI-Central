@@ -30,10 +30,10 @@ function drawPost(e) {
     } else m.alt = e.title?.title || '';
     box.append(m);
   }
-  side.append(el('span', 'title', (e.trial ? t('c_test') : t('c_post', e.number)) + (e.title ? ': ' + e.title.title : '')));
+  side.append(el('span', 'title', (e.trial ? t('ch_test') : t('ch_post', e.number)) + (e.title ? ': ' + e.title.title : '')));
   side.append(el('small', '', [e.finished && ago(e.finished), e.cost > 0 && 'US$ ' + e.cost.toFixed(2)].filter(Boolean).join(', ')));
-  if (e.stage === 'failed') side.append(el('small', 'failed', e.problem === 'paused' ? t('c_paused') : t('c_failed', e.problem)));
-  if (e.unseen) side.append(el('small', 'off', t('c_unseen')));
+  if (e.stage === 'failed') side.append(el('small', 'failed', e.problem === 'paused' ? t('ch_paused') : t('ch_failed', e.problem)));
+  if (e.unseen) side.append(el('small', 'off', t('ch_unseen')));
   for (const [id, x] of Object.entries(e.links)) {
     const a = data.channels.accounts.find((a) => a.id === +id),
       line = el('small', { public: 'on', failed: 'failed', unknown: 'off', inbox: 'off' }[x.state] || '');
@@ -42,7 +42,7 @@ function drawPost(e) {
     side.append(line);
   }
   if (e.title && e.file) {
-    const c = el('button', 'copy', t('c_copy'));
+    const c = el('button', 'copy', t('ch_copy'));
     c.type = 'button';
     c.onclick = () => navigator.clipboard?.writeText(e.title.text);
     side.append(c);
@@ -57,19 +57,19 @@ function drawChannel(c) {
     act = (text, action, question) => button(text, '/api/channel/action', { id: c.id, action }, question);
   const left = el('span');
   left.append(el('span', 'title', c.name), el('small', '', [t(c.format), ...names].join(', ')));
-  if (c.characters.length) left.append(el('small', '', t('c_cast', c.characters.map((p) => p.name).join(', '))));
-  top.append(left, el('span', 'state ' + (c.enabled ? 'on' : 'off'), c.enabled ? t('c_on', clock(c.next)) : t('c_off')));
-  const change = el('button', '', t('c_edit'));
+  if (c.characters.length) left.append(el('small', '', t('ch_cast', c.characters.map((p) => p.name).join(', '))));
+  top.append(left, el('span', 'state ' + (c.enabled ? 'on' : 'off'), c.enabled ? t('ch_on', clock(c.next)) : t('ch_off')));
+  const change = el('button', '', t('ch_edit'));
   change.type = 'button';
   change.onclick = () => openChannel(c);
   const buttons = el('div', 'actions'),
     busy = c.episodes.find((e) => STEPS.includes(e.stage));
-  buttons.append(c.enabled ? act(t('c_turn_off'), 'pause') : act(t('c_turn_on'), 'resume', t('c_on_ask', c.name)));
-  if (!busy) buttons.append(act(t('c_trial'), 'trial'), act(t('c_now'), 'now', t('c_now_ask', names.join(', ') || '?')));
-  buttons.append(change, act(t('delete'), 'delete', t('c_delete_ask', c.name)));
+  buttons.append(c.enabled ? act(t('ch_turn_off'), 'pause') : act(t('ch_turn_on'), 'resume', t('ch_on_ask', c.name)));
+  if (!busy) buttons.append(act(t('ch_trial'), 'trial'), act(t('ch_now'), 'now', t('ch_now_ask', names.join(', ') || '?')));
+  buttons.append(change, act(t('delete'), 'delete', t('ch_delete_ask', c.name)));
   box.append(top, buttons);
   if (busy) {
-    const steps = el('ol', 'steps'),
+    const steps = el('ol', 'stages'),
       at = STEPS.indexOf(busy.stage);
     STEPS.slice(0, busy.trial ? 3 : 4).forEach((s, i) => steps.append(el('li', i < at ? 'past' : i === at ? 'here' : '', t('step_' + s))));
     box.append(steps);
@@ -102,7 +102,7 @@ function drawChannels() {
           l.append(i, el('span', '', accountName(a)));
           return l;
         })
-      : [el('small', '', t('c_no_accounts'))]),
+      : [el('small', '', t('ch_no_accounts'))]),
   );
   $('examples').replaceChildren(
     ...['story', 'drawing'].map((k) => {
@@ -130,7 +130,7 @@ function shape() {
   if (!s?.image_model) return void ($('cCost').textContent = t('e_studio_missing'));
   const post = scenes * s.image_price + (video ? (scenes * 6 * s.voice_price) / 60 : 0),
     month = post * ($('cFrequency').value === 'weekly' ? 4.3 : 30);
-  $('cCost').textContent = t('c_cost', post.toFixed(2), month.toFixed(2)) + (month > data.cap ? t('c_over_cap', data.cap) : '');
+  $('cCost').textContent = t('ch_cost', post.toFixed(2), month.toFixed(2)) + (month > data.cap ? t('ch_over_cap', data.cap) : '');
 }
 function openChannel(c) {
   editing = c?.id ?? null;
@@ -229,7 +229,7 @@ $('aNetwork').onchange = () => {
   $('accountError').textContent = '';
   drawAccountForm();
 };
-function connected() {
+function accountDone() {
   for (const id of ['aClient', 'aSecret', 'aBack', 'aMedia']) $(id).value = '';
   $('aBackBox').hidden = true;
   refresh();
@@ -239,7 +239,7 @@ $('account').onsubmit = async (e) => {
   const network = $('aNetwork').value;
   if (network === 'instagram') {
     if (!data.channels.media && !(await submit('accountError', '/api/media', { address: $('aMedia').value }))) return;
-    if (await submit('accountError', '/api/account/instagram', { token: $('aSecret').value })) connected();
+    if (await submit('accountError', '/api/account/instagram', { token: $('aSecret').value })) accountDone();
     else refresh();
     return;
   }
@@ -249,5 +249,5 @@ $('account').onsubmit = async (e) => {
   $('aBackBox').hidden = false;
 };
 $('aFinish').onclick = async () => {
-  if (await submit('accountError', '/api/account/finish', { address: $('aBack').value })) connected();
+  if (await submit('accountError', '/api/account/finish', { address: $('aBack').value })) accountDone();
 };
