@@ -55,7 +55,7 @@ function card(c, isOpen) {
   return node;
 }
 function stages(c) {
-  const names = ['analysis', c.research_ask && 'research', c.prototype_ask && 'prototype', 'spec', c.tested && 'tests', 'build', c.tested && 'check', 'end'].filter(Boolean),
+  const names = ['analysis', c.research_ask && 'research', c.prototype_ask && 'prototype', 'spec', c.tested && 'tests', 'build', c.type === 'film' && 'film', c.tested && 'check', 'end'].filter(Boolean),
     now = names.indexOf({ trial: 'prototype', audit: 'tests' }[c.stage] || c.stage),
     steps = el('ol', 'steps');
   names.forEach((n, i) =>
@@ -128,11 +128,20 @@ function details(c, d) {
   const out = [],
     ended = ['done', 'doubt'].includes(c.status),
     file = (c.title || 'skynet').replace(/[^\p{L}\p{N} _-]/gu, '');
-  if (ended && d.page) {
+  if (ended && d.film) {
+    const v = el('video', 'film'),
+      a = el('div', 'actions');
+    v.src = `/made/${c.id}/video`;
+    v.controls = true;
+    v.preload = 'metadata';
+    a.append(link(t('download'), v.src, file + '.mp4'));
+    out.push(v, a);
+  } else if (ended && d.page) {
     const a = el('div', 'actions');
     a.append(link(t('open_full'), `/made/${c.id}/page`), link(t('download'), `/made/${c.id}/page`, file + '.html'));
     out.push(frame(`/made/${c.id}/page`, t('result_of', c.title)), a);
-  } else if (ended && d.result) {
+    if (c.type === 'video') out.push(el('small', '', t('film_how')));
+  } else if (ended && d.result && c.type !== 'film') {
     out.push(el('pre', '', d.result));
     if (c.type === 'document') out.push(link(t('download'), URL.createObjectURL(new Blob([d.result], { type: 'text/markdown' })), file + '.md'));
   }
@@ -142,7 +151,7 @@ function details(c, d) {
       const li = el('li', e.ok ? 'yes' : e.ok === false ? 'no' : 'none');
       li.append(
         el('b', '', e.ok ? '✓' : e.ok === false ? '✗' : '?'),
-        el('span', '', e.id === 'opens' ? (e.ok ? t('opens_ok') : t('opens_bad', e.text)) : e.text),
+        el('span', '', e.id === 'opens' ? (e.ok ? t('opens_ok') : t('opens_bad', e.text)) : e.id === 'film' ? t('film_ok') : e.id === 'pictures' ? (e.ok === false ? t('pictures_bad', e.text) : t('pictures_ok')) : e.text),
         el('small', '', e.ok == null ? t('not_checked') : t('by_' + e.how)),
       );
       list.append(li);

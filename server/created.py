@@ -3,6 +3,7 @@ import json
 import re
 
 import attachments
+import film
 from core import Refused, one, sql
 from pages import runnable
 from stages import PAGES
@@ -28,7 +29,9 @@ def scorecard(c):
         else:
             ok = {"ok": True, "fixed": True, "doubt": False if named.search(c["check_notes"] or "") else None}.get(c["verify"])
         out.append(dict(e, ok=ok))
-    if report:
+    if report and "pictures" in report:
+        out += film.evals(report)
+    elif report:
         out.append({"id": "opens", "how": "test", "text": "\n".join(report["errors"]), "ok": not report["errors"]})
     return out
 
@@ -53,7 +56,7 @@ def overview():
 def detail(creation_id):
     c = find(creation_id)
     return {"id": c["id"], "request": c["request"], "analysis": c["analysis"], "research": c["research"], "findings": c["findings"], "spec": c["spec"],
-            "tests": c["tests"], "evals": scorecard(c), "result": None if c["type"] in PAGES else c["result"], "page": bool(c["type"] in PAGES and c["result"])}
+            "tests": c["tests"], "evals": scorecard(c), "result": None if c["type"] in PAGES else c["result"], "film": bool(c["type"] == "film" and film.file_of(c["id"])), "page": bool(c["type"] in PAGES and c["result"])}
 
 
 def page_at(path):
