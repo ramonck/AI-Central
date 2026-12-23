@@ -28,7 +28,7 @@ sure_remove_me:'Delete your account, with all your projects, history and keys? I
 computer_name:'Name of the computer|Nome do computador|Nombre de la computadora',
 computer_help:'Each computer works only for whoever connected it.|Cada computador trabalha só para quem conectou.|Cada computadora trabaja solo para quien la conectó.',
 add_computer:'Create token|Criar token|Crear token',
-token_help:'Paste this token in config.json on that computer. It will not be shown again.|Cole este token no config.json desse computador. Ele não aparece de novo.|Pega este token en config.json en esa computadora. No se mostrará de nuevo.',
+token_help:'On that computer, open install.py from the computer folder and paste this token. It will not be shown again.|Nesse computador, abra o install.py da pasta computer e cole este token. Ele não aparece de novo.|En esa computadora, abre install.py de la carpeta computer y pega este token. No se mostrará de nuevo.',
 cancel_invite:'Cancel invitation|Cancelar convite|Cancelar invitación',
 disconnect:'Disconnect|Desconectar|Desconectar',
 sure_disconnect:'Disconnect {0}? Its token stops working.|Desconectar {0}? O token dele para de funcionar.|¿Desconectar {0}? Su token dejará de funcionar.',
